@@ -1,0 +1,12 @@
+{
+ "workflows": {
+  "code-quality-report.yml": {"label": "Code quality"},
+  "docs.yml": {"group": "Build"},
+  "python-refactor.yml": {"label": "Refactor preview"},
+  "python-static.yml": {"label": "Python static"},
+  "renovate-entrypoint.yml": {"label": "Renovate"}
+ },
+ "extra": [
+  {"path": "github-code-scanning/codeql", "label": "CodeQL"}
+ ]
+}
