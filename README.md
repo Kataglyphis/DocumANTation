@@ -79,7 +79,7 @@ does the same. Prerequisites, every target, live rebuilds and the docs site:
 | The Pandoc and LuaLaTeX stages of each target | [docs/build-pipeline.md](docs/build-pipeline.md) |
 | Tooling, the image's dependencies and their pins | [docs/project-info.md](docs/project-info.md) |
 | Update dependencies with Renovate | [docs/project-info.md](docs/project-info.md#dependency-updates) |
-| CI quality reports, Ruff/ty and refactor previews | [Shared quality tooling](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/code-quality-tooling.md) |
+| Quality reports, Ruff, ty, refactor previews | [quality tooling](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/code-quality-tooling.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
 | The brand and the files generated from it | [style/README.md](style/README.md) |
 | CV profiles and cover letters | [data/cv/README.md](data/cv/README.md) |
