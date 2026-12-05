@@ -1,0 +1,6 @@
+# Repo specifics for the hub's quality-report.sh and agents-drift gate.
+schema_version = 1
+
+[docs]
+build_list = "docs/index.rst"
+source = "docs"

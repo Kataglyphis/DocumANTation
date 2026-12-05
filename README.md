@@ -80,6 +80,7 @@ does the same. Prerequisites, every target, live rebuilds and the docs site:
 | Tooling, the image's dependencies and their pins | [docs/project-info.md](docs/project-info.md) |
 | Update dependencies with Renovate | [docs/project-info.md](docs/project-info.md#dependency-updates) |
 | Quality reports, Ruff, ty, refactor previews | [quality tooling](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/code-quality-tooling.md) |
+| Known work | [BACKLOG.md](BACKLOG.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
 | The brand and the files generated from it | [style/README.md](style/README.md) |
 | CV profiles and cover letters | [data/cv/README.md](data/cv/README.md) |

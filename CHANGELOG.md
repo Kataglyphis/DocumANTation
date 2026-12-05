@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `AGENTS.md` takes the family template's six sections, as the code repositories' do: what this is,
+  the hub's links, the submodule pins with the version table, the conventions and pitfalls, the
+  commands with every workflow, the docs. No rule changed; the workflow history and a restated
+  `pyproject.toml` left it. The hub's `agents-drift` gate is on, reading `docs/index.rst` as the
+  build list. `BACKLOG.md` joins the layout.
 - Fix the docs theme's prose spacing: `white-space: pre-wrap` on every article section rendered
   each source newline as a blank line, so cards opened with an empty band, lists and toctrees
   spread out. Only inline code keeps pre-wrap now, and wrapping uses `break-word`, so a narrow

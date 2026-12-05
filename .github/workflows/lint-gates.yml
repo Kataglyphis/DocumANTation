@@ -16,4 +16,6 @@ jobs:
     with:
       submodules: 'true'
       ratchets: true
+      # AGENTS.md keeps the family template's six sections and names every workflow.
+      agents-drift: true
       hub-checkout: true
