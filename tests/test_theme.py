@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -408,3 +409,25 @@ def test_a_value_already_in_conf_py_still_wins(conf):
     setup_theme(conf, author="Passed In")
     assert conf["author"] == "Set In Conf"
     assert conf["copyright"] == "2000, Set In Conf"
+
+
+def _css_rules(css: str) -> list[tuple[str, str]]:
+    body = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [(sel.strip(), decl) for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", body)]
+
+
+def test_prose_containers_keep_normal_white_space():
+    # pre-wrap on a section rendered each source newline as a blank line: cards, lists, toctrees.
+    for selector, decl in _css_rules(brand_css_path().read_text("utf-8")):
+        if "pre-wrap" not in decl and "white-space: pre" not in decl:
+            continue
+        for part in selector.split(","):
+            last = part.strip().split()[-1]
+            assert last in {"code", ".docutils.literal", "span.pre", "pre"}, part
+
+
+def test_wrapping_never_splits_a_word_to_shrink_a_column():
+    # anywhere and break-all let a table column shrink below one word: "ruf/f", "TOO/L".
+    css = brand_css_path().read_text("utf-8")
+    assert "overflow-wrap: anywhere" not in css
+    assert "word-break: break-all" not in css

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix the docs theme's prose spacing: `white-space: pre-wrap` on every article section rendered
+  each source newline as a blank line, so cards opened with an empty band, lists and toctrees
+  spread out. Only inline code keeps pre-wrap now, and wrapping uses `break-word`, so a narrow
+  table column no longer splits a word (`ruf`/`f`). Two theme tests hold both.
 - Add the bilingual `inference-mle` profile and `make cv-inference-mle` target for a remote
   Senior ML Engineer, Inference brief. A new `\cvshowservingdetail` flag, off by default, adds
   the vLLM deployment's TP2×PP3 layout and worst-case latency figure to the coding-agent bullet.
