@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `AGENTS.md` takes the family template's six sections, as the code repositories' do: what this is,
+  the hub's links, the submodule pins with the version table, the conventions and pitfalls, the
+  commands with every workflow, the docs. No rule changed; the workflow history and a restated
+  `pyproject.toml` left it. The hub's `agents-drift` gate is on, reading `docs/index.rst` as the
+  build list. `BACKLOG.md` joins the layout.
 - Add the bilingual `inference-mle` profile and `make cv-inference-mle` target for a remote
   Senior ML Engineer, Inference brief. A new `\cvshowservingdetail` flag, off by default, adds
   the vLLM deployment's TP2×PP3 layout and worst-case latency figure to the coding-agent bullet.
