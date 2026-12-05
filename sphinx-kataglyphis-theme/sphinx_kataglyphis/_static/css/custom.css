@@ -455,17 +455,22 @@ html[data-theme="light"] #pst-primary-sidebar-modal {
 .bd-article-container section .docutils.literal,
 .pst-scrollable-table-container th,
 .pst-scrollable-table-container td {
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
   hyphens: none !important;
+}
+
+/* Only inline code keeps its spaces: on a section, pre-wrap rendered every source newline as a blank line. */
+.bd-article-container section code,
+.bd-article-container section .docutils.literal {
   white-space: pre-wrap !important;
 }
 
-/* Inline code: aggressive break to force long unbroken strings to wrap */
+/* Inline code wraps only when it must: break-all split short names like ruff in a table cell. */
 .bd-article-container section span.pre {
   white-space: pre-wrap !important;
-  word-break: break-all !important;
-  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
   hyphens: none !important;
 }
 
