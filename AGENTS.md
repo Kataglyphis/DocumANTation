@@ -237,6 +237,8 @@ never passed to pandoc, so such a subdirectory needs its own preset (that is wha
 
 ## 5. Build, run, test
 
+Prefer local runs: [how](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/consumer-image-contract.md#run-it-locally-first).
+
 ### Quick commands
 
 ```bash
