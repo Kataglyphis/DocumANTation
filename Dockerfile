@@ -21,7 +21,7 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
     rm -rf /var/lib/apt/lists/*
 
 # Pinned uv installer (reproducible; avoids "curl | sh" pulling a moving target).
-ARG UV_VERSION=0.13.7
+ARG UV_VERSION=0.13.13
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
 
 # Delete the project metadata after install, or a runtime `uv run` finds it at / and spawns a stray .venv.
@@ -35,10 +35,10 @@ RUN uv python install "${PYTHON_VERSION}" && \
     uv pip install -r /tmp/requirements.txt && \
     rm -rf /tmp/deps /tmp/requirements.txt
 
-ARG PANDOC_VERSION=3.13
+ARG PANDOC_VERSION=3.14
 # SHA256 of the official pandoc .deb releases (verify tamper-free downloads).
-ARG PANDOC_SHA256_AMD64=7e3736f255090296ca5d1a14291a76b9b3c43cd385011b1621a4d0c16091a70f
-ARG PANDOC_SHA256_ARM64=e55b480eb76997812b44c3f65f641c84214e623bc40b70a6b6d16ee00bfcca23
+ARG PANDOC_SHA256_AMD64=dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915
+ARG PANDOC_SHA256_ARM64=3e8e676a641ff752284d474951fe7a7f4a08c04cb3915fe0b20049c1be27f6c4
 ARG TARGETARCH
 RUN set -eu; \
     case "$TARGETARCH" in \
