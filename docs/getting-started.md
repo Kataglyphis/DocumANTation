@@ -78,7 +78,7 @@ of its own ([why a separate target](overview.md#demo)).
 ./scripts/build_in_container.sh example
 ```
 
-Writes `data/out/example_output.pdf` from `data/example/chapters/` in one Pandoc call, with no
+Writes data/out/example_output.pdf (build output) from `data/example/chapters/` in one Pandoc call, with no
 bibliography, glossary or nomenclature pass. Replace its Markdown with your own to start a
 project.
 
@@ -89,8 +89,8 @@ and cover letter for Scaleway's HDV Backend Software Engineer (Python / DevOps) 
 
 `make letter-skillcorner-cv STRICT_WARNINGS=1` builds the English SkillCorner application letter.
 
-`make cv-chipiron-ai STRICT_WARNINGS=1` builds the English Chipiron AI Engineer application
-as `data/out/CV_Jonas_Heinle_Chipiron_AI_Engineer.pdf`.
+`make cv-chipiron-ai STRICT_WARNINGS=1` builds the English Chipiron AI Engineer application:
+data/out/CV_Jonas_Heinle_Chipiron_AI_Engineer.pdf (build output).
 `make letter-chipiron-ai STRICT_WARNINGS=1` builds its matching English cover letter.
 
 The Scaleway profile includes the shared, opt-in repository-maintenance fact; selection and

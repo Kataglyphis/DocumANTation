@@ -14,8 +14,8 @@ echo "==> Creating target directory..."
 mkdir -p "${TARGET_DIR}"
 
 echo "==> Copying updated .sty files..."
-cp -r "${SOURCE_DIR}/awesome-beamer" "${TARGET_DIR}/"
-cp -r "${SOURCE_DIR}/smile" "${TARGET_DIR}/"
+cp -R "${SOURCE_DIR}/awesome-beamer" "${TARGET_DIR}/"
+cp -R "${SOURCE_DIR}/smile" "${TARGET_DIR}/"
 cp "${SOURCE_DIR}/awesome-beamer/beamerthemeawesome.sty" "${TARGET_DIR}/"
 cp "${SOURCE_DIR}/smile/smile.sty" "${TARGET_DIR}/"
 

@@ -67,16 +67,16 @@ submodule: it vendors this repository, so a link back would be a cycle.
 
 The `Dockerfile` and `uv.lock` are authoritative; this table is a snapshot, and
 `tests/test_docs_versions.py` fails when its Ubuntu, Pandoc, uv or Python row drifts from the Dockerfile.
-Pandoc, uv and Python are synced from ANTfrastructure's `linux/scripts/01-core/versions.env` by its
-`docs/scripts/sync_versions.py`: bump them there, never in the Dockerfile
+Pandoc, uv and Python are synced from ANTfrastructure's linux/scripts/01-core/versions.env by its
+docs/scripts/sync_versions.py: bump them there, never in the Dockerfile
 ([how](docs/project-info.md#external-dependencies)).
 
 | Component | Version | Source |
 |-----------|---------|--------|
 | Ubuntu | 26.04 | `FROM ubuntu:26.04` in Dockerfile |
-| Pandoc | 3.13 | `ARG PANDOC_VERSION` in Dockerfile, SHA256-verified .deb (synced from ANTfrastructure) |
+| Pandoc | 3.14 | `ARG PANDOC_VERSION` in Dockerfile, SHA256-verified .deb (synced from ANTfrastructure) |
 | TeX Live | 2025 | Ubuntu 26.04 repos (`texlive-full`, deliberate) |
-| uv | 0.13.7 | `ARG UV_VERSION` in Dockerfile, pinned installer (synced from ANTfrastructure) |
+| uv | 0.13.13 | `ARG UV_VERSION` in Dockerfile, pinned installer (synced from ANTfrastructure) |
 | Pygments | >=2.17, pinned in `uv.lock` | `pyproject.toml` runtime dependency |
 | Python | 3.15.2 | `ARG PYTHON_VERSION` in Dockerfile, uv-managed (synced from ANTfrastructure); CI runs the family image's X.Y and X.Yt |
 
@@ -95,8 +95,8 @@ Pandoc, uv and Python are synced from ANTfrastructure's `linux/scripts/01-core/v
 #### Code Style
 
 - **Type annotations required** on all functions (`str | None` unions)
-- **Comments: one line, only the why**, and none where the logic is obvious: the family rule in [`ANTfrastructure/AGENTS.md` § Comments](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/AGENTS.md#comments-one-line-only-the-why)
-- **Search with `rg`**, not `grep -r`: the family rule in [`ANTfrastructure/AGENTS.md` § Searching the tree](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/AGENTS.md#searching-the-tree-ripgrep-rg).
+- **Comments: one line, only the why**, and none where the logic is obvious: the family rule in [ANTfrastructure/AGENTS.md § Comments](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/AGENTS.md#comments-one-line-only-the-why)
+- **Search with `rg`**, not `grep -r`: the family rule in [ANTfrastructure/AGENTS.md § Searching the tree](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/AGENTS.md#searching-the-tree-ripgrep-rg).
 - `pathlib.Path` for every path operation (not `os.path` or string concatenation)
 - Every `subprocess.run()` call **must** use `check=True`
 - Every public-API function **must** have a docstring: one summary line, Google-style Args/Returns only where not obvious
@@ -181,7 +181,7 @@ No document sets a colour or a font; they come from `style/brand.json`
 #### Pandoc Metadata
 
 - `md2pdfLib/pandoc/base.yml` is the metadata source for `book`
-- A document type's own `pandoc/metadata.yml` holds the extra metadata its preset needs (for
+- A document type's own pandoc/metadata.yml holds the extra metadata its preset needs (for
   example `presentation`)
 - `documentclass:` paths are relative to the project root
 - Syntax highlighting themes are set in `md2pdfLib/presets.py` through Pandoc's
