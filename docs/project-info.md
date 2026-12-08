@@ -33,7 +33,7 @@ the image's Pandoc and uv pins; the image itself is built locally with `nerdctl 
 workflow.
 
 `PANDOC_VERSION` and `UV_VERSION` in the `Dockerfile` are ARG defaults synced from
-ANTfrastructure's `linux/scripts/01-core/versions.env`. Bump them there, not in the `Dockerfile`,
+ANTfrastructure's linux/scripts/01-core/versions.env. Bump them there, not in the `Dockerfile`,
 and run `python3 docs/scripts/sync_versions.py --write` **in the ANTfrastructure checkout** (the
 script lives there, not here). It rewrites the copy in that checkout's
 `third_party/DocumANTation` submodule, and the bump is committed here from there.
