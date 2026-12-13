@@ -1,4 +1,4 @@
-"""Draw every Kataglyphis repository's logo into images/logos/ (stdlib only).
+"""Draw every Kataglyphis repository's logo into images/logos/ and the theme (stdlib only).
 
 Run from anywhere: `python scripts/make_repo_logos.py`. Each repository copies its own file to
 `images/logo.svg`; images/logos/README.md lists which logo belongs to which repository.
@@ -12,6 +12,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "images" / "logos"
+# The family menu's copies: an installed theme cannot reach images/; test_family.py compares them.
+PACKAGED = (
+    Path(__file__).resolve().parents[1]
+    / "sphinx-kataglyphis-theme"
+    / "sphinx_kataglyphis"
+    / "_static"
+    / "kataglyphis-family"
+)
 MINT, DEEP, FAR = "#6af0ad", "#0e271c", "#3aa77a"
 
 # The ant from above, head up, origin mid-body; all six legs sit on the thorax, as on the insect.
@@ -734,9 +742,10 @@ LOGOS: dict[str, Callable[[], str]] = {
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, draw in LOGOS.items():
-        (OUT / f"{name}.svg").write_text(draw(), encoding="utf-8", newline="\n")
+    for out in (OUT, PACKAGED):
+        out.mkdir(parents=True, exist_ok=True)
+        for name, draw in LOGOS.items():
+            (out / f"{name}.svg").write_text(draw(), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

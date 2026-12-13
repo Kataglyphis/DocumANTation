@@ -10,6 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".svg")
+FAMILY_LOGOS = "sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/kataglyphis-family"
 
 # Copies a mount boundary forces; keep each reason, it says when a copy can go.
 DUPLICATED_ON_PURPOSE = {
@@ -29,6 +30,12 @@ DUPLICATED_ON_PURPOSE = {
             "md2pdfLib/presentation/images/logo.png",
         }
     ),
+}
+
+# The family menu's logos: an installed theme cannot reach images/; make_repo_logos.py writes both.
+DUPLICATED_ON_PURPOSE |= {
+    frozenset({f"images/logos/{p.name}", f"{FAMILY_LOGOS}/{p.name}"})
+    for p in (REPO_ROOT / "images" / "logos").glob("*.svg")
 }
 
 # Assets nothing names today, kept for a stated reason rather than deleted.

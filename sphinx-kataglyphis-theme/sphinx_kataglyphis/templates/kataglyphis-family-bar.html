@@ -1,0 +1,39 @@
+{#- The family menu: a <details>, so it opens without JavaScript; kataglyphis-family.js adds Escape and closing on a click elsewhere. #}
+{%- set family = kataglyphis_family %}
+{%- set here = family.current %}
+<nav class="kg-family d-print-none" aria-label="{{ family.name }} projects">
+  <div class="kg-family__inner bd-page-width">
+    <a class="kg-family__home" href="{{ family.overview }}">
+      <img class="kg-family__tile" src="{{ family.logo_src }}" alt="" width="22" height="22">
+      <span>{{ family.name }}</span>
+    </a>
+    <span class="kg-family__sep" aria-hidden="true">/</span>
+    <details class="kg-family__switch">
+      <summary class="kg-family__current" aria-label="{{ here.name if here else 'Projects' }}: switch to another {{ family.name }} site">
+        {%- if here %}
+        <img class="kg-family__tile" src="{{ here.logo_src }}" alt="" width="22" height="22">
+        {%- endif %}
+        <span class="kg-family__label">{{ here.name if here else "Projects" }}</span>
+        <svg class="kg-family__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="kg-family__panel">
+        <ul class="kg-family__list">
+          {%- for site in family.sites %}
+          <li>
+            <a class="kg-family__site" href="{{ site.href }}"{% if site.current %} aria-current="true"{% endif %}>
+              <img class="kg-family__logo" src="{{ site.logo_src }}" alt="" width="40" height="40" loading="lazy">
+              <span class="kg-family__text">
+                <span class="kg-family__name">{{ site.name }}</span>
+                <span class="kg-family__summary">{{ site.summary }}</span>
+              </span>
+              {%- if site.current %}
+              <svg class="kg-family__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              {%- endif %}
+            </a>
+          </li>
+          {%- endfor %}
+        </ul>
+      </div>
+    </details>
+  </div>
+</nav>

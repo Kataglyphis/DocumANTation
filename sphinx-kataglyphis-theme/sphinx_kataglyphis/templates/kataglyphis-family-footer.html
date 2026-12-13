@@ -1,0 +1,10 @@
+{#- The family line in every footer: the shared pages live once, on the hub's site. #}
+{%- if kataglyphis_family %}
+{%- set family = kataglyphis_family %}
+<p class="kg-family-footer">
+  Part of the <a href="{{ family.overview }}">{{ family.name }} family</a>:
+  {%- for link in family.shared %}
+  <a href="{{ link.url }}">{{ link.title }}</a>{{ "," if not loop.last and loop.revindex > 2 else (" and" if not loop.last else ".") }}
+  {%- endfor %}
+</p>
+{%- endif %}

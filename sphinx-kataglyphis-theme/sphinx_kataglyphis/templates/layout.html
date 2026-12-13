@@ -1,0 +1,6 @@
+{%- extends "!layout.html" %}
+{#- sphinx_kataglyphis.family: the family menu above the book theme's page, on every page. #}
+{%- block docs_navbar %}
+{%- if kataglyphis_family %}{% include "kataglyphis-family-bar.html" %}{% endif %}
+{{ super() }}
+{%- endblock docs_navbar %}

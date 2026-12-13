@@ -20,15 +20,12 @@
   --brand-surface-border: #dcefe5;
   --brand-surface-gradient-from: #fbfefd;
   --brand-surface-gradient-to: #f3fbf7;
-  --brand-card-gradient-from: #ffffff;
-  --brand-card-gradient-to: #f1fbf5;
 
   /* dark-mode palette */
   --brand-dark-link: #22d3ee;
   --brand-dark-link-hover: #67e8f9;
   --brand-dark-text-base: #e7efe9;
   --brand-dark-text-muted: #b8cbc0;
-  --brand-dark-hero-text: #000000;
   --brand-dark-surface-gradient-from: #101712;
   --brand-dark-surface-gradient-to: #0d1410;
   --brand-dark-surface-border: #2b3b33;
@@ -88,18 +85,29 @@ html[data-theme="dark"] {
   max-width: 100%;
 }
 
-/* -- Cards ------------------------------------------------------ */
+/* -- Cards: flat, the hover tints instead of lifting --------------- */
 
-.sd-card {
-  border-radius: 14px;
+/* .bd-content: pydata's own card border has that specificity; sd-shadow-sm's shadow is !important. */
+.bd-content .sd-card,
+.bd-content .sd-card.sd-shadow-sm {
+  border-radius: 12px;
   border: 1px solid var(--brand-surface-border);
-  box-shadow: 0 6px 18px rgba(32, 78, 56, 0.08);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: none !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.sd-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 26px rgba(32, 78, 56, 0.14);
+.bd-content .sd-card:hover {
+  border-color: var(--brand-accent-strong);
+  background-color: var(--brand-accent-soft);
+}
+
+html[data-theme="dark"] .bd-content .sd-card {
+  border-color: var(--brand-dark-surface-border);
+}
+
+html[data-theme="dark"] .bd-content .sd-card:hover {
+  border-color: var(--brand-accent);
+  background-color: var(--brand-dark-sidebar-link-hover-bg);
 }
 
 .sd-card-header {
@@ -107,16 +115,15 @@ html[data-theme="dark"] {
   border-bottom: 2px solid var(--brand-accent-strong);
 }
 
-/* -- Hero section ----------------------------------------------- */
+/* -- Hero: the tagline under a start page's title, as a lead paragraph -- */
 
 .hero-section {
-  border: 1px solid var(--brand-surface-border);
-  border-radius: 16px;
-  padding: 1rem 1.2rem 0.2rem;
-  margin-bottom: 1.4rem;
-  background: linear-gradient(140deg, var(--brand-card-gradient-from) 10%, var(--brand-card-gradient-to) 100%);
-  box-shadow: 0 8px 24px rgba(33, 82, 59, 0.1);
-  border-left: 4px solid var(--brand-accent-strong);
+  max-width: 38em;
+  margin: 0.25rem 0 2rem;
+  color: var(--pst-color-text-muted);
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1.55;
 }
 
 /* -- Headings: green underline accent --------------------------- */
@@ -343,10 +350,10 @@ html[data-theme="light"] .bd-sidebar-primary .nav-link.active {
   font-weight: 600;
 }
 
-/* -- Sidebar caption text (green tint) -------------------------- */
+/* -- Sidebar caption text: deep green, mint reads too faint on white -- */
 
 .bd-sidebar-primary .caption-text {
-  color: var(--brand-accent-strong) !important;
+  color: var(--brand-accent-deep) !important;
   font-weight: 600 !important;
   letter-spacing: 0.04em;
 }
@@ -365,15 +372,21 @@ html[data-theme="light"] .bd-sidebar-primary .nav-link.active {
 
 nav#pst-page-toc-nav .nav-link.active {
   border-left: 3px solid var(--brand-accent-strong);
-  color: var(--brand-accent-strong) !important;
+  color: var(--brand-accent-deep) !important;
   font-weight: 600;
 }
 
-/* -- Card titles in green --------------------------------------- */
+/* -- Card titles: deep green on light, mint on dark ------------- */
 
 .sd-card-title {
-  color: var(--brand-accent-strong) !important;
+  color: var(--brand-accent-deep) !important;
   font-weight: 600;
+}
+
+html[data-theme="dark"] .sd-card-title,
+html[data-theme="dark"] nav#pst-page-toc-nav .nav-link.active,
+html[data-theme="dark"] .bd-sidebar-primary .caption-text {
+  color: var(--brand-accent) !important;
 }
 
 /* -- Dark theme specific overrides ------------------------------ */
@@ -400,11 +413,7 @@ html[data-theme="dark"] .bd-sidebar-primary .nav-link.active {
 }
 
 html[data-theme="dark"] .hero-section {
-  color: var(--brand-dark-hero-text) !important;
-}
-
-html[data-theme="dark"] .hero-section a {
-  color: var(--brand-accent-strong) !important;
+  color: var(--brand-dark-text-muted);
 }
 
 /* -- Primary sidebar dialog fix: slide from left, not centered - */
@@ -646,4 +655,244 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
   border-bottom-color: var(--brand-accent);
 }
 
+/* -- The family menu: every Kataglyphis site, above every page --- */
 
+.kg-family {
+  position: relative;
+  /* Over the sticky article header, under the sidebar and search dialogs. */
+  z-index: 1025;
+  background: var(--brand-accent-deep);
+  color: var(--brand-white);
+  font-family: var(--brand-font-main);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.kg-family__inner {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: 0 auto;
+  padding: 0 0.75rem;
+}
+
+.kg-family .kg-family__home,
+.kg-family .kg-family__current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  color: var(--brand-white);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kg-family .kg-family__home {
+  opacity: 0.85;
+}
+
+.kg-family .kg-family__home:hover,
+.kg-family .kg-family__current:hover,
+.kg-family__switch[open] .kg-family__current {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--brand-white);
+  opacity: 1;
+}
+
+.kg-family .kg-family__home:focus-visible,
+.kg-family .kg-family__current:focus-visible,
+.kg-family .kg-family__site:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+.kg-family__sep {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.kg-family__tile {
+  display: block;
+  border-radius: 5px;
+}
+
+.kg-family__switch {
+  position: relative;
+}
+
+.kg-family__current {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.kg-family__current::-webkit-details-marker {
+  display: none;
+}
+
+.kg-family__chevron {
+  transition: transform 0.15s ease;
+}
+
+.kg-family__switch[open] .kg-family__chevron {
+  transform: rotate(180deg);
+}
+
+.kg-family__panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 4.5rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+  border: 1px solid var(--brand-surface-border);
+  border-radius: 12px;
+  background: var(--brand-white);
+  color: var(--brand-text-main);
+  box-shadow: 0 18px 40px rgba(14, 39, 28, 0.18);
+}
+
+.kg-family__switch[open] .kg-family__panel {
+  animation: kg-family-open 0.14s ease-out;
+}
+
+@keyframes kg-family-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.kg-family__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kg-family .kg-family__site {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.kg-family .kg-family__site:hover,
+.kg-family .kg-family__site[aria-current] {
+  background: var(--brand-accent-soft);
+  color: inherit;
+}
+
+.kg-family__logo {
+  display: block;
+  flex: none;
+  border-radius: 9px;
+}
+
+.kg-family__site[aria-current] .kg-family__logo {
+  box-shadow: 0 0 0 2px var(--brand-white), 0 0 0 4px var(--brand-accent-strong);
+}
+
+.kg-family__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.kg-family__name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.kg-family__summary {
+  color: var(--pst-color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.kg-family__check {
+  flex: none;
+  margin-left: auto;
+  color: var(--brand-accent-deep);
+}
+
+html[data-theme="dark"] .kg-family {
+  background: var(--brand-dark-surface-gradient-to);
+  box-shadow: inset 0 -1px 0 var(--brand-dark-surface-border);
+}
+
+html[data-theme="dark"] .kg-family__panel {
+  border-color: var(--brand-dark-surface-border);
+  background: var(--brand-dark-surface-gradient-from);
+  color: var(--brand-dark-text-base);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="dark"] .kg-family .kg-family__site:hover,
+html[data-theme="dark"] .kg-family .kg-family__site[aria-current] {
+  background: var(--brand-dark-sidebar-link-active-bg);
+}
+
+html[data-theme="dark"] .kg-family__site[aria-current] .kg-family__logo {
+  box-shadow: 0 0 0 2px var(--brand-dark-surface-gradient-from), 0 0 0 4px var(--brand-accent);
+}
+
+html[data-theme="dark"] .kg-family__summary {
+  color: var(--brand-dark-text-muted);
+}
+
+html[data-theme="dark"] .kg-family__check {
+  color: var(--brand-accent);
+}
+
+/* Narrow screens: the family keeps its logo, the panel spans the width, one column. */
+@media (max-width: 599.98px) {
+  .kg-family__home span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kg-family__switch {
+    position: static;
+  }
+
+  .kg-family__panel {
+    top: calc(100% + 0.25rem);
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+  }
+
+  .kg-family__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-family__chevron,
+  .kg-family__switch[open] .kg-family__panel {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* -- The family line in the footer ------------------------------- */
+
+.kg-family-footer {
+  margin: 0;
+  color: var(--pst-color-text-muted);
+  font-size: 0.875rem;
+}
