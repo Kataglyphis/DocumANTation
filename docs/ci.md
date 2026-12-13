@@ -1,0 +1,35 @@
+# CI and releases
+
+What each workflow runs, and how a theme release is made. Nothing in CI compiles LaTeX, so
+build the documents locally before a release
+([Build pipeline § Strict warning checks](build-pipeline.md#strict-warning-checks)).
+
+## Workflows
+
+| Workflow | Runs |
+| --- | --- |
+| `linux-x64.yml` | `scripts/ci-checks.sh` in the family image, on its Python X.Y and X.Yt: brand drift, Ruff, ty, ShellCheck and the tests |
+| `docs.yml` | This site with `sphinx-build -W` on every push and pull request; GitHub Pages deploys `develop` |
+| `release.yml` | Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
+| `lint-gates.yml` | The hub's lint gates, with the ratchets and `agents-drift` |
+| `python-static.yml` | The hub's strict Ruff and ty lane |
+| `python-refactor.yml` | The hub's refactor preview |
+| `code-quality-report.yml` | The hub's code quality measurements |
+| `security-audit.yml` | The hub's lockfile audit, on pushes and weekly |
+| `submodule-pins.yml` | The hub's pin suite over `awesome-beamer` and `smile` |
+| `renovate-entrypoint.yml` | Checks the Renovate wrapper and the shared preset |
+
+No workflow builds the `Dockerfile` or a document. The `texlive-full` image is about 8.5 GB, and
+building it on every push cost more than it caught.
+
+## Releasing the theme
+
+Every push to `main` is a release. `release.yml` runs the Linux lane, then
+`scripts/build-theme-dist.sh` in the family image. The hub's `release-publish.yml` then publishes
+`v<version>` with the wheel and the sdist.
+
+1. Raise `sphinx-kataglyphis-theme/VERSION.txt`.
+2. Add a `## <version>` section to `CHANGELOG.md`.
+3. The owner moves `main`.
+
+Prove a change to the release with a dry run: `gh workflow run release.yml --ref develop -f dry-run=true`.

@@ -155,10 +155,14 @@ nerdctl run --rm --entrypoint "" \
   pandoc_all sh -c '. md2pdf/bin/activate && uv run python /md2pdfLib/build.py beamer'
 ```
 
-> **`--entrypoint ""` is optional.** The image has had no `ENTRYPOINT` since 2026-05-22
-> (`23734a7`), only a `CMD` that opens an interactive shell, so a command after the image name
-> replaces that `CMD` with or without the flag (measured 2026-09-25). The wrapper scripts still
-> pass it; it is harmless.
+To debug one stage, keep the mounts and change only the command after `activate &&`:
+
+| Command | Builds |
+| --- | --- |
+| `uv run python /md2pdfLib/build.py {book\|beamer\|demo\|example\|pptx}` | a Pandoc target, without glossaries |
+| `./md2pdfLib/scripts/compile_with_glossaries.sh --type book` | the book through the full TeX pipeline |
+
+`--entrypoint ""` is optional: the image has no `ENTRYPOINT`, only a `CMD` that opens a shell.
 
 An interactive shell in the container:
 
@@ -173,4 +177,5 @@ nerdctl run --rm -it \
 
 - Repository structure and shared components: [Overview](overview.md)
 - TeX and Pandoc compilation stages: [Build Pipeline](build-pipeline.md)
-- Rules and quick commands for agents/contributors: [AGENTS.md](https://github.com/Kataglyphis/DocumANTation/blob/develop/AGENTS.md)
+- The docs theme and the family menu: [The docs theme](docs-theme.md)
+- Rules and commands for agents and contributors: [AGENTS.md](https://github.com/Kataglyphis/DocumANTation/blob/develop/AGENTS.md)

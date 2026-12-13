@@ -16,15 +16,35 @@ wrapper uses the same tracked-file helper for the existing type-check directorie
 `ANTFRASTRUCTURE_DIR=../ANTfrastructure bash scripts/check-python-types.sh` from this repo when
 ANTfrastructure is checked out beside it. Reports go to ignored `logs/code-quality/`.
 
-Before adding Bash or PowerShell behavior, search this repository, its direct submodules and the
-separate ANTfrastructure checkout. Reuse or extend the shared owner with project-specific values;
-[AGENTS.md](../AGENTS.md) holds the contributor rule.
+`tests/test_brand_divs_filter.py` drives `md2pdfLib/common/filters/brand-divs.lua` through a real
+`pandoc` and skips where none is installed. CI installs the Dockerfile's Pandoc first. Locally, run
+it in the image:
+
+```bash
+nerdctl run --rm --entrypoint "" -v "$(pwd):/repo" -w /repo pandoc_all \
+  sh -c '. /md2pdf/bin/activate && uv pip install -q pytest && python -m pytest tests/test_brand_divs_filter.py -o addopts=""'
+```
 
 ## External Dependencies
 
 The `pandoc_all` container image carries everything the builds need: chiefly `pandoc` for the
 Markdown conversion and TeX Live/LuaLaTeX for the PDFs, plus the `awesome-beamer` and `smile`
 presentation-theme submodules.
+
+| Component | Version | Source |
+| --- | --- | --- |
+| Ubuntu | 26.04 | `FROM ubuntu:26.04` in the `Dockerfile` |
+| Pandoc | 3.14 | `ARG PANDOC_VERSION`, a SHA256-checked `.deb`, synced from ANTfrastructure |
+| TeX Live | 2025 | Ubuntu's `texlive-full`, on purpose |
+| uv | 0.13.13 | `ARG UV_VERSION`, a pinned installer, synced from ANTfrastructure |
+| Pygments | >=2.17, locked in `uv.lock` | a runtime dependency in `pyproject.toml` |
+| Python | 3.15.2 | `ARG PYTHON_VERSION`, uv-managed, synced from ANTfrastructure |
+
+The `Dockerfile` and `uv.lock` are authoritative; `tests/test_docs_versions.py` fails when the
+Ubuntu, Pandoc, uv or Python row differs from the `Dockerfile`.
+
+Keep `texlive-full`; do not split it into collections. A document may pull in any LaTeX package,
+and a missing collection fails a build late and obscurely.
 
 **ANTfrastructure** keeps the full list, with each component's version, upstream and license:
 [Third-Party Software & Licenses](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/third-party-licenses.md#documentation-image-pandoc_all),

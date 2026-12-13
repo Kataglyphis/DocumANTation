@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The docs theme adds the Kataglyphis family menu to every page of every site: a bar above the
+  header with a switcher of all family sites, the current one marked. Every footer gets one line
+  to the hub's contributing, licence and contact. `sphinx_kataglyphis/family.json` is the one list
+  of the sites, with their logos, which `make_repo_logos.py` now also writes into the theme. No
+  `conf.py` changes; `tests/test_family.py` holds both.
+- The theme's start page is calmer: the hero is a lead paragraph, the cards are flat and tint on
+  hover, and the card and caption greens are dark enough on white.
+- `AGENTS.md` keeps rules and commands only. The pptx package, the strict gate, adding a document
+  type, the version table, the workflows and the release moved to `docs/build-pipeline.md`,
+  `docs/project-info.md` and the new `docs/ci.md` and `docs/docs-theme.md`.
 - `AGENTS.md` takes the family template's six sections, as the code repositories' do: what this is,
   the hub's links, the submodule pins with the version table, the conventions and pitfalls, the
   commands with every workflow, the docs. No rule changed; the workflow history and a restated
