@@ -85,8 +85,7 @@ LaTeX, Pandoc and the brand:
   rest. Never repeat a value in both a metadata file and preset arguments.
 - A new metadata file goes into `YAML_TARGETS` in `style/generate_style.py`, or it builds without the
   brand ([adding a document type](docs/build-pipeline.md#adding-a-document-type)).
-- Keep a real portfolio in a private repository; `data/portfolio/` holds the neutral example only
-  ([how](docs/getting-started.md#portfolio)).
+- Keep a real portfolio in a private repository ([how](docs/getting-started.md#portfolio)).
 - CV facts stay in the shared bilingual sections; profiles and their provenance are in
   `data/cv/profiles/README.md`.
 

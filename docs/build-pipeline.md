@@ -94,12 +94,12 @@ make cv-all   # both published variants
 
 ## Portfolio
 
-`portfolio` is a direct two-pass LuaLaTeX build of `<PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex`, by default
-`data/portfolio/portfolio.tex`. The look is `md2pdfLib/portfolio/latex/brand-portfolio.sty`, which
-takes its colours, fonts and contact details from the generated brand files.
+`portfolio` runs LuaLaTeX twice on `<PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex`. The default is
+`data/portfolio/portfolio.tex`. The look is in `md2pdfLib/portfolio/latex/brand-portfolio.sty`.
+Its colours, fonts and contact details come from the generated brand files.
 
-With `PORTFOLIO_DIR` outside this repository, the container mounts that directory over
-`/data/portfolio`, and its `out/` over `/data/out`, so nothing of a private deck lands here.
+`PORTFOLIO_DIR` may lie outside this repository. The container then mounts it as `/data/portfolio`.
+Its `out/` becomes `/data/out`. Nothing of a private deck lands here.
 
 ## Strict Warning Checks
 

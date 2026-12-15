@@ -21,9 +21,9 @@
 
 [**Docs site**](https://kataglyphis.github.io/DocumANTation/)
 
-Write in Markdown and build a print-ready book, Beamer slides, a PowerPoint deck, a bilingual CV,
-a letter and a portfolio in one container. Every output takes its colours, fonts, code palette and author details
-from one `style/brand.json`. The same brand ships as `sphinx-kataglyphis-theme`, the theme and
+Write in Markdown and build a print-ready book, Beamer slides, a PowerPoint deck, a bilingual CV and
+a letter in one container. It also builds portfolio slides. Every output takes its colours, fonts, code
+palette and author details from one `style/brand.json`. The same brand ships as `sphinx-kataglyphis-theme`, the theme and
 family menu of every Kataglyphis docs site.
 
 <p align="center">

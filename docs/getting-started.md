@@ -113,15 +113,15 @@ both.
 ./scripts/build_in_container.sh portfolio    # the example in data/portfolio/
 ```
 
-This repository is public, so a real portfolio belongs in a private one. Copy the example there, add
-this repository as a submodule and build from outside:
+This repository is public. Keep a real portfolio in a private one. Copy the example there and add
+this repository as a submodule. Then build from outside:
 
 ```bash
 PORTFOLIO_DIR=. PORTFOLIO_DOC=my_deck third_party/DocumANTation/scripts/build_in_container.sh portfolio
 ```
 
-The PDF lands in that repository's `out/`. The commands a deck can use are listed, each with its
-arguments, in `md2pdfLib/portfolio/latex/brand-portfolio.sty`.
+The PDF lands in that repository's `out/`. `md2pdfLib/portfolio/latex/brand-portfolio.sty` lists the
+slide commands.
 
 With `make` installed:
 
