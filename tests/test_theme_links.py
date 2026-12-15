@@ -65,6 +65,15 @@ def _hrefs(html: str) -> set[str]:
     return set(re.findall(r'href="([^"]+)"', html))
 
 
+def test_a_link_reaches_an_html_anchor_of_another_page(tmp_path, capsys):
+    docs = _repository(tmp_path, "[kept](page.md#kept) [inline](page.md#inline)\n")
+    text = '# Page\n\n<a id="kept"></a>\n\n## Renamed\n\n- <a id="inline"></a>An entry.\n'
+    (docs / "page.md").write_text(text, encoding="utf-8")
+    code, html, warnings = _build(docs, tmp_path, capsys, f"repository_url={REPO_URL!r}")
+    assert (code, warnings) == (0, "")
+    assert {"page.html#kept", "page.html#inline"} <= _hrefs(html)
+
+
 def test_links_resolve_on_the_site_or_on_github(tmp_path, capsys):
     docs = _repository(tmp_path)
     code, html, warnings = _build(docs, tmp_path, capsys, f"repository_url={REPO_URL!r}")

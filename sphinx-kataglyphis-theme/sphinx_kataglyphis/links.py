@@ -15,6 +15,8 @@ from sphinx.application import Sphinx
 from sphinx.transforms import SphinxTransform
 
 HREF_ATTR = "kataglyphis_href"
+# An anchor a page sets in HTML, so a section keeps its link when its heading changes.
+_HTML_ANCHOR = re.compile(r'<a\s+(?:id|name)="([^"]+)"')
 _WRAPPED_FLAG = "_kataglyphis_keeps_href"
 SUBMODULE_BRANCH = "develop"
 # An export (git archive) has no .git; .gitmodules and .github are tracked and live at the root.
@@ -169,6 +171,14 @@ def _keep_hrefs_of_path_links() -> None:
     setattr(SphinxRenderer, _WRAPPED_FLAG, True)
 
 
+def html_anchors(app: Sphinx, doctree: nodes.document) -> None:
+    """Let `page.md#anchor` links reach a page's HTML anchors, which MyST reports as unknown."""
+    slugs = app.env.metadata[app.env.docname].setdefault("myst_slugs", {})
+    for node in doctree.findall(nodes.raw):
+        for anchor in _HTML_ANCHOR.findall(node.astext()):
+            slugs.setdefault(anchor, (node.line or 0, anchor, ""))
+
+
 def exhale_tree_anchors(
     app: Sphinx, relative_path: Path, parent_docname: str, content: list[str]
 ) -> None:
@@ -191,6 +201,7 @@ def exhale_tree_without_jquery(app: Sphinx) -> None:
 def setup(app: Sphinx) -> dict[str, Any]:
     app.add_config_value("kataglyphis_repository_links", True, "env", bool)
     app.add_config_value("kataglyphis_repository_branch", "develop", "env", str)
+    app.connect("doctree-read", html_anchors)
     app.connect("include-read", exhale_tree_anchors)
     # After Exhale's own builder-inited (priority 500), which adds its tree view's static dir.
     app.connect("builder-inited", exhale_tree_without_jquery, priority=900)

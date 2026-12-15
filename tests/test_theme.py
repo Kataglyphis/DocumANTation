@@ -22,6 +22,27 @@ from sphinx_kataglyphis import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+# The brand font
+
+
+def test_the_font_is_served_by_the_site_itself():
+    """Every @font-face file ships with the theme, and no sheet asks a font host for one."""
+    css = brand_css_path().parent
+    faces = re.findall(r"url\('([^']+)'\)", (css / "fonts.css").read_text(encoding="utf-8"))
+    assert faces
+    for face in faces:
+        assert (css / face).resolve().is_file(), face
+    for sheet in (*css.glob("*.css"), dartdoc_css_path(), REPO_ROOT / "style" / "brand.css"):
+        assert "://fonts." not in sheet.read_text(encoding="utf-8"), sheet.name
+
+
+def test_text_and_headings_use_the_brand_font():
+    """pydata reads these two; without them every page shows the system font."""
+    css = brand_css_path().read_text(encoding="utf-8")
+    for name in ("base", "heading"):
+        assert f"--pst-font-family-{name}: var(--brand-font-main);" in css
+
+
 # brand()
 
 
@@ -149,7 +170,7 @@ def test_extras_extend_rather_than_replace(conf):
         html_css_files_extra=["css/mine.css"],
     )
     assert {"myst_parser", "sphinx_design", "sphinx.ext.autodoc"} <= set(conf["extensions"])
-    assert conf["html_css_files"] == ["css/custom.css", "css/mine.css"]
+    assert conf["html_css_files"] == ["css/fonts.css", "css/custom.css", "css/mine.css"]
     assert conf["html_theme_options"]["show_toc_level"] == 9
     # Extending options must not drop the rest of the baseline.
     assert conf["html_theme_options"]["pygments_light_style"] == "kataglyphis-dark"

@@ -201,9 +201,6 @@ def render_css_block(brand: dict) -> str:
     lines = [
         CSS_START,
         f"/* {NOTE} */",
-        f"@import url('https://fonts.googleapis.com/css2?family={fonts['main']}"
-        f":wght@{fonts['main_weights']}&display=swap');",
-        "",
         ":root {",
         f"  --brand-font-main: '{fonts['main']}', sans-serif;",
         # No fonts.mono: it names a TeX font no browser has, so the web keeps generic monospace.
@@ -461,9 +458,6 @@ def render_dartdoc_css(brand: dict) -> str:
             [
                 DARTDOC_CSS_START,
                 f"/* {NOTE} */",
-                f"@import url('https://fonts.googleapis.com/css2?family={fonts['main']}"
-                f":wght@{fonts['main_weights']}&display=swap');",
-                "",
                 root_block,
                 "",
                 _dartdoc_theme_block(brand, ".light-theme", DARTDOC_LIGHT_VARS),

@@ -100,7 +100,6 @@ RAW_BRAND = {
     },
     "fonts": {
         "main": "Roboto",
-        "main_weights": "400;700",
         "mono": "Latin Modern Mono",
         "mono_options": ["Scale=1", "BoldFont=lmmonolt10-bold.otf"],
         "mono_fallback": ["FreeMono:mode=node;"],
@@ -186,9 +185,8 @@ def test_latex_mono_carries_its_options():
 # CSS
 
 
-def test_css_block_carries_fonts_import_and_every_token():
+def test_css_block_carries_the_font_and_every_token():
     out = render_css_block(BRAND)
-    assert "family=Roboto:wght@400;700" in out
     assert "--brand-font-main: 'Roboto', sans-serif;" in out
     assert "--brand-accent: #6af0ad;" in out
     assert "--brand-text-on-accent: #ffffff;" in out  # alias resolved

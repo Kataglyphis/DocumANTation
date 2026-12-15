@@ -31,7 +31,7 @@
       "repo": "Kataglyphis/OxidANT",
       "summary": "The Rust workspace",
       "logo": "oxidant",
-      "pages": null
+      "pages": ""
     },
     {
       "name": "AccelerANTgine",
@@ -63,7 +63,7 @@
       "repo": "Kataglyphis/ANThology",
       "summary": "Shared Flutter UI package",
       "logo": "anthology",
-      "pages": null
+      "pages": ""
     },
     {
       "name": "jotrockenmitlocken",
@@ -71,7 +71,7 @@
       "repo": "Kataglyphis/jotrockenmitlocken",
       "summary": "Website and blog, a Flutter web app",
       "logo": "jotrockenmitlocken",
-      "pages": null
+      "pages": ""
     },
     {
       "name": "WebDavClient",
