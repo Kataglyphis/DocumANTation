@@ -3,6 +3,17 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# A portfolio deck may live in another, private repository; its output then lands in that directory's out/.
+PORTFOLIO_DIR="$(cd "${PORTFOLIO_DIR:-${PROJECT_ROOT}/data/portfolio}" && pwd)"
+PORTFOLIO_DOC="${PORTFOLIO_DOC:-portfolio}"
+# Git Bash would rewrite the container paths, so the host paths become Windows ones here and the rest stays as written.
+case "$(uname -s)" in
+    MINGW*|MSYS*)
+        PROJECT_ROOT="$(cygpath -m "$PROJECT_ROOT")"
+        PORTFOLIO_DIR="$(cygpath -m "$PORTFOLIO_DIR")"
+        export MSYS_NO_PATHCONV=1
+        ;;
+esac
 CONTAINER_RUNTIME="${CONTAINER_RUNTIME:-nerdctl}"
 IMAGE="${IMAGE:-pandoc_all}"
 STRICT_WARNINGS="${STRICT_WARNINGS:-0}"
@@ -21,13 +32,16 @@ identity_value() {
 }
 
 usage() {
-    printf 'Usage: %s <book|beamer|demo|example|pptx|cv|letter>\n' "$0" >&2
+    printf 'Usage: %s <book|beamer|demo|example|pptx|cv|letter|portfolio>\n' "$0" >&2
     printf '       letter: the cover letter data/cv/letters/<CV_PROFILE>.tex, typeset with that CV profile\n' >&2
+    printf '       portfolio: the project slides <PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex\n' >&2
     printf 'Environment: CONTAINER_RUNTIME=<nerdctl|docker> IMAGE=<container-image> STRICT_WARNINGS=0|1\n' >&2
     printf '             CV_LANG=<english|german>          (cv target only)\n' >&2
     printf '             CV_PROFILE=<data/cv/profiles/*>   (cv target only, default: default)\n' >&2
     printf '             CV_JOB_SUFFIX=<tag>               (cv target only, default: the language)\n' >&2
     printf '             CV_JOB=<output basename>          (cv target only, overrides both)\n' >&2
+    printf '             PORTFOLIO_DIR=<directory>         (portfolio only, default: data/portfolio)\n' >&2
+    printf '             PORTFOLIO_DOC=<basename>          (portfolio only, default: portfolio)\n' >&2
     exit 2
 }
 
@@ -43,6 +57,7 @@ strict_step() {
 }
 
 TARGET="$1"
+MOUNTS=(-v "${PROJECT_ROOT}/md2pdfLib:/md2pdfLib" -v "${PROJECT_ROOT}/data:/data")
 
 case "$TARGET" in
     book)
@@ -115,18 +130,31 @@ case "$TARGET" in
         CMD+=" && ${CV_RUN} && ${CV_RUN}"
         strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/${CV_JOB}.log --format latex"
         ;;
+    portfolio)
+        if [ ! -f "${PORTFOLIO_DIR}/${PORTFOLIO_DOC}.tex" ]; then
+            printf 'No portfolio %s/%s.tex\n' "$PORTFOLIO_DIR" "$PORTFOLIO_DOC" >&2
+            exit 2
+        fi
+        if [ "$PORTFOLIO_DIR" != "${PROJECT_ROOT}/data/portfolio" ]; then
+            mkdir -p "${PORTFOLIO_DIR}/out"
+            MOUNTS+=(-v "${PORTFOLIO_DIR}:/data/portfolio" -v "${PORTFOLIO_DIR}/out:/data/out")
+        fi
+        PORTFOLIO_RUN="lualatex -interaction=nonstopmode -halt-on-error -output-directory=/data/out '${PORTFOLIO_DOC}.tex'"
+        # Twice: the dark pages and the page count come from the first pass's aux file.
+        CMD="mkdir -p /data/out && cd /data/portfolio && ${PORTFOLIO_RUN} && ${PORTFOLIO_RUN}"
+        strict_step ". /md2pdf/bin/activate && uv run python /md2pdfLib/check_build_log.py '/data/out/${PORTFOLIO_DOC}.log' --format latex"
+        ;;
     *)
         usage
         ;;
 esac
 
 # Brand snippets and classes resolve by name from anywhere; the trailing colon keeps the default path.
-BRAND_TEXINPUTS="/md2pdfLib/style:/md2pdfLib/cv/template/latex:/md2pdfLib/common/latex:"
+BRAND_TEXINPUTS="/md2pdfLib/style:/md2pdfLib/cv/template/latex:/md2pdfLib/common/latex:/md2pdfLib/portfolio/latex:"
 
 "${CONTAINER_RUNTIME}" run --rm \
   --entrypoint "" \
   -e "TEXINPUTS=${BRAND_TEXINPUTS}" \
-  -v "${PROJECT_ROOT}/md2pdfLib:/md2pdfLib" \
-  -v "${PROJECT_ROOT}/data:/data" \
+  "${MOUNTS[@]}" \
   "$IMAGE" \
   sh -c "$CMD"

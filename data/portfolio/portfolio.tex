@@ -1,0 +1,82 @@
+% Starter portfolio: copy it to a private repository and replace the content (docs/getting-started.md, Portfolio).
+\documentclass[aspectratio=169,9pt,t]{beamer}
+\usepackage{brand-portfolio}
+\hypersetup{pdftitle={\brandName: example portfolio}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \darkpage
+  \vspace{20mm}
+  {\color{accent}\small Project portfolio\par}
+  \vspace{1.5mm}
+  {\Huge\bfseries \brandName\par}
+  \vspace{3mm}
+  {\Large What the work\\[0.5mm] is about\par}
+  \vspace{9mm}
+  {\footnotesize For the position\\[0.5mm] \textbf{Example role}\par}
+\end{frame}
+
+\kicker{Overview}
+\begin{frame}{What I bring to this role}
+  \vspace{2mm}
+  \small
+  \renewcommand{\arraystretch}{1.95}
+  \begin{tabular}{@{}>{\leavevmode\bfseries\color{deep}}p{43mm}>{\raggedright\arraybackslash}p{81mm}r@{}}
+    \toprule
+    \multicolumn{1}{@{}l}{\footnotesize\color{muted}\mdseries Task} & \leavevmode\footnotesize\color{muted}My experience & \footnotesize\color{muted}Page\\
+    \midrule
+    Run a platform & The layers, from the hardware to the service & \hyperlink{stack}{3}\\
+    Improve a system & Key figures, the data path and the result & \hyperlink{result}{4}\\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\kicker{Example project \textperiodcentered\ year}
+\begin{frame}[label=stack]{A platform as a stack}
+  \vspace{3mm}
+  \begin{tikzpicture}[node distance=1.6mm]
+    \node[layer 1] (a) {\textbf{\color{deep}Application}\hfill what people use};
+    \node[layer 2,below=of a] (b) {\textbf{\color{deep}Access}\hfill gateway};
+    \node[layer 3,below=of b] (c) {\textbf{\color{deep}Service}\hfill what serves them};
+    \node[layer 4,below=of c] (d) {\textbf{Runtime}\hfill libraries};
+    \node[layer 5,below=of d] (e) {\textbf{Hardware}\hfill servers};
+  \end{tikzpicture}
+  \vspace{4mm}
+
+  \gh{DocumANTation}{DocumANTation}
+\end{frame}
+
+\begin{frame}[label=result]{Key figures, data path and result}
+  \vspace{2mm}
+  \tile{43mm}{10×}{one figure}\hspace{3mm}%
+  \tile{43mm}{−50\,\%}{another figure}\hspace{3mm}%
+  \tile{43mm}{3}{a third figure}
+  \vspace{4mm}
+
+  \begin{tikzpicture}[node distance=10mm]
+    \node[box] (in) {Input};
+    \node[box,right=of in] (work) {Processing};
+    \node[box,right=of work] (out) {Output};
+    \draw[flow] (in)--(work);
+    \draw[flow] (work)--(out);
+  \end{tikzpicture}
+  \vspace{4mm}
+
+  \sub{Latency, example values}
+  \begin{tikzpicture}[x=0.1mm,y=6mm,font=\footnotesize]
+    \portfoliobar{2}{500}{Before}{ms}{muted!40}
+    \portfoliobar{1}{200}{Required}{ms}{muted!40}
+    \portfoliobar{0}{100}{After}{ms}{accent}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[plain]
+  \darkpage
+  \vspace{20mm}
+  {\Huge\bfseries Let's talk.\par}
+  \vspace{9mm}
+  \contactlist
+\end{frame}
+
+\end{document}

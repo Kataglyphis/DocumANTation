@@ -92,6 +92,15 @@ CV_LANG=german ./scripts/build_in_container.sh cv
 make cv-all   # both published variants
 ```
 
+## Portfolio
+
+`portfolio` is a direct two-pass LuaLaTeX build of `<PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex`, by default
+`data/portfolio/portfolio.tex`. The look is `md2pdfLib/portfolio/latex/brand-portfolio.sty`, which
+takes its colours, fonts and contact details from the generated brand files.
+
+With `PORTFOLIO_DIR` outside this repository, the container mounts that directory over
+`/data/portfolio`, and its `out/` over `/data/out`, so nothing of a private deck lands here.
+
 ## Strict Warning Checks
 
 `STRICT_WARNINGS=1` turns on strict mode in the container wrapper; `--strict-warnings` does the same
@@ -117,7 +126,7 @@ Nothing in CI compiles LaTeX, so build every target strict before a release that
 template, a preset or the brand:
 
 ```bash
-STRICT_WARNINGS=1 ./scripts/build_in_container.sh {book|beamer|demo|example|pptx|cv|letter}
+STRICT_WARNINGS=1 ./scripts/build_in_container.sh {book|beamer|demo|example|pptx|cv|letter|portfolio}
 ```
 
 ## Adding a document type

@@ -1,4 +1,4 @@
-DOC_TARGETS = book beamer demo example pptx cv letter
+DOC_TARGETS = book beamer demo example pptx cv letter portfolio
 WATCH_TARGETS = beamer book cv demo example
 
 .PHONY: $(DOC_TARGETS) cv-all cv-mistral-rse cv-mistral-platform cv-amd-hpc cv-terabase-cv cv-skillcorner-cv cv-parallel-ai letter-parallel-ai cv-c12-automation letter-c12-automation cv-tissium-automation cv-inference-mle cv-runware-creative letter-runware-creative cv-snap-bci cv-zendar-optim cv-realtime-vision cv-realtime-vision-german cv-rerun-rust letter-rerun-rust cv-genesis-sim letter-genesis-sim cv-doctolib-inference letter-doctolib-inference cv-wandercraft-perception letter-wandercraft-perception cv-h-inference cv-pruna-ml cv-idemia-cv letter-idemia-cv $(addprefix watch-,$(WATCH_TARGETS))

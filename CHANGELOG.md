@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the `portfolio` target: project slides in the brand, styled by `brand-portfolio.sty`, with a
+  neutral example in `data/portfolio/`. `PORTFOLIO_DIR` and `PORTFOLIO_DOC` build a deck that lives in
+  a private repository, whose output stays there. `build_in_container.sh` also runs from Git Bash.
 - The docs theme adds the Kataglyphis family menu to every page of every site: a bar above the
   header with a switcher of all family sites, the current one marked. Every footer gets one line
   to the hub's contributing, licence and contact. `sphinx_kataglyphis/family.json` is the one list
