@@ -87,7 +87,7 @@ Sites built by the hub's markdown builder get their start page from the README; 
 - Colours and fonts are tokens in `style/brand.json`. Change them there and run
   `uv run python style/generate_style.py --write`; never type a colour into the CSS.
 - The rules live in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css`, below its generated token block.
-- The font's files are in `_static/fonts/`, its `@font-face` rules in `css/fonts.css`: a site never loads a font from
+- The font's files are in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/fonts/`, its `@font-face` rules in `fonts.css`: a site never loads a font from
   another host. A new `fonts.main` needs its files there.
 - Check a change in light and dark mode and at 400 px. The hub's sidebar check opens every sidebar
   toggle at four widths:
