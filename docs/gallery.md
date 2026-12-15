@@ -44,6 +44,16 @@ file.
 :align: center
 ```
 
+## Portfolio
+
+Project slides in the same brand, with a dark cover, key figures and stack diagrams.
+
+```{image} ../images/portfolio-slides.png
+:alt: Four pages of the example portfolio
+:width: 600px
+:align: center
+```
+
 ## Sphinx Website
 
 This site takes the same brand from the `sphinx-kataglyphis-theme` package; its code blocks use
@@ -56,7 +66,7 @@ style/brand.json
     │
     ├─► brand-colors.tex     → book, beamer, CV
     ├─► brand-fonts.tex      → book, beamer, CV
-    ├─► brand-identity.tex   → author, URLs, handles (book, beamer, CV)
+    ├─► brand-identity.tex   → author, URLs, handles (book, beamer, CV, portfolio)
     ├─► pandoc metadata      → author/institute + fonts and link colours
     ├─► pygments.theme       → Pandoc code highlighting (all PDFs)
     ├─► highlight.py         → Sphinx website Pygments styles

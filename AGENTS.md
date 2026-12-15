@@ -7,8 +7,8 @@ them. The family's own rules hold here too. Read them in
 
 ## 1. What this project is
 
-DocumANTation turns Markdown into a book, Beamer slides, a PowerPoint deck, a CV and a letter, with
-Pandoc and LuaLaTeX in one container image (`pandoc_all`). It also ships
+DocumANTation turns Markdown into a book, Beamer slides, a PowerPoint deck, a CV, a letter and a
+portfolio, with Pandoc and LuaLaTeX in one container image (`pandoc_all`). It also ships
 `sphinx-kataglyphis-theme`, the Sphinx theme and family menu of every Kataglyphis docs site. Every
 colour, font and identity value comes from `style/brand.json`.
 
@@ -85,6 +85,7 @@ LaTeX, Pandoc and the brand:
   rest. Never repeat a value in both a metadata file and preset arguments.
 - A new metadata file goes into `YAML_TARGETS` in `style/generate_style.py`, or it builds without the
   brand ([adding a document type](docs/build-pipeline.md#adding-a-document-type)).
+- Keep a real portfolio in a private repository ([how](docs/getting-started.md#portfolio)).
 - CV facts stay in the shared bilingual sections; profiles and their provenance are in
   `data/cv/profiles/README.md`.
 
@@ -105,8 +106,8 @@ Builds and CI:
 | Task | Command | Runs in |
 | --- | --- | --- |
 | Build the image, once | `nerdctl build . -t pandoc_all` | host |
-| Build a document | `./scripts/build_in_container.sh {book\|beamer\|demo\|example\|pptx\|cv\|letter}` | the image, started by the script |
-| The same through make | `make {book\|beamer\|demo\|example\|pptx\|cv}` | the image |
+| Build a document | `./scripts/build_in_container.sh {book\|beamer\|demo\|example\|pptx\|cv\|letter\|portfolio}` | the image, started by the script |
+| The same through make | `make {book\|beamer\|demo\|example\|pptx\|cv\|portfolio}` | the image |
 | A letter | `make letter CV_PROFILE=<profile>`; profiles: [data/cv/README.md](data/cv/README.md) | the image |
 | Strict build | `STRICT_WARNINGS=1 ./scripts/build_in_container.sh book` | the image |
 | A Pandoc target on the host | `uv run python build.py {book\|beamer\|demo\|example\|pptx}` | host |

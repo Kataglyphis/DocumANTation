@@ -7,7 +7,7 @@ one containerized build flow for every document type.
 
 | Feature | Detail |
 |---------|--------|
-| **Six targets, one toolchain** | Book (scrbook), Beamer slides, PowerPoint deck, bilingual CV (and cover letters in its class), showcase deck, starter doc — one container, one command each |
+| **Seven targets, one toolchain** | Book (scrbook), Beamer slides, PowerPoint deck, bilingual CV (and cover letters in its class), portfolio slides, showcase deck, starter doc — one container, one command each |
 | **Slides and deck from one source** | `data/presentation/` renders to both Beamer and pptx, so the two cannot disagree |
 | **Brand-consistent code blocks** | `brand.json` → Pandoc + Pygments + LaTeX + CSS — same dark palette everywhere |
 | **Containerized builds** | One Dockerfile, pinned Pandoc (SHA256-verified) and uv, zero host dependencies beyond a container runtime |
@@ -23,7 +23,7 @@ toolchain, not the prose.
 
 | | Pandoc + template | Eisvogel | Typst | DocumANTation |
 |---|---|---|---|---|
-| Six targets, one brand + toolchain | Manual | No | No | Book + Beamer + PPTX + CV + showcase + starter |
+| Seven targets, one brand + toolchain | Manual | No | No | Book + Beamer + PPTX + CV + portfolio + showcase + starter |
 | Author/URL/handle as generated tokens | No | No | No | `identity` in `brand.json` → LaTeX, Pandoc, Sphinx |
 | Brand-consistent code highlighting | Manual | No | Partial | `brand.json` → all formats |
 | Containerized reproducible build | Manual | No | No | One Dockerfile, pinned Pandoc + uv |
@@ -46,7 +46,7 @@ toolchain, not the prose.
 
 | Entry point | Does |
 | --- | --- |
-| `scripts/build_in_container.sh` | The host-side wrapper for `book`, `beamer`, `demo`, `example`, `pptx`, `cv` and `letter` |
+| `scripts/build_in_container.sh` | The host-side wrapper for `book`, `beamer`, `demo`, `example`, `pptx`, `cv`, `letter` and `portfolio` |
 | `build.py`, `md2pdfLib/build.py` | The CLI for the Pandoc-based document types |
 | `md2pdfLib/pandoc_builder.py` | Builds and runs every Pandoc command |
 | `md2pdfLib/scripts/compile_with_glossaries.sh` | The full LuaLaTeX, bibliography, glossary and nomenclature pipeline for `book` |
@@ -93,6 +93,12 @@ sources; `CV_PROFILE` selects which sections and summary a tailored application 
 
 A cover letter: the `cv` document with a letter from `data/cv/letters/` as its body, typeset with
 the CV profile of the same name, so it shares the CV's class, header and footer.
+
+### `portfolio`
+
+Project slides for an application, written in LaTeX. `brand-portfolio.sty` draws the cover, key
+figures and diagrams. `data/portfolio/` holds a neutral example. A real deck stays in a private
+repository ([how](getting-started.md#portfolio)).
 
 ## Shared Sphinx theme
 

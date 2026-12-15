@@ -107,6 +107,22 @@ from `data/cv/profiles/`, and `letter` typesets that profile's cover letter
 (`data/cv/letters/<CV_PROFILE>.tex`) in the same class; `data/cv/README.md` in the repository has
 both.
 
+### Portfolio
+
+```bash
+./scripts/build_in_container.sh portfolio    # the example in data/portfolio/
+```
+
+This repository is public. Keep a real portfolio in a private one. Copy the example there and add
+this repository as a submodule. Then build from outside:
+
+```bash
+PORTFOLIO_DIR=. PORTFOLIO_DOC=my_deck third_party/DocumANTation/scripts/build_in_container.sh portfolio
+```
+
+The PDF lands in that repository's `out/`. `md2pdfLib/portfolio/latex/brand-portfolio.sty` lists the
+slide commands.
+
 With `make` installed:
 
 ```bash
@@ -116,6 +132,7 @@ make demo
 make example
 make pptx
 make cv
+make portfolio
 make cv CV_LANG=german
 make cv-all              # both published CV variants
 make cv-scaleway-software STRICT_WARNINGS=1  # Scaleway Software Engineer, English

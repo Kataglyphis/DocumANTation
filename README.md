@@ -22,8 +22,8 @@
 [**Docs site**](https://kataglyphis.github.io/DocumANTation/)
 
 Write in Markdown and build a print-ready book, Beamer slides, a PowerPoint deck, a bilingual CV and
-a letter in one container. Every output takes its colours, fonts, code palette and author details
-from one `style/brand.json`. The same brand ships as `sphinx-kataglyphis-theme`, the theme and
+a letter in one container. It also builds portfolio slides. Every output takes its colours, fonts, code
+palette and author details from one `style/brand.json`. The same brand ships as `sphinx-kataglyphis-theme`, the theme and
 family menu of every Kataglyphis docs site.
 
 <p align="center">
@@ -48,7 +48,7 @@ family menu of every Kataglyphis docs site.
 git clone --recurse-submodules --branch develop https://github.com/Kataglyphis/DocumANTation.git
 cd DocumANTation
 nerdctl build . -t pandoc_all            # once; BuildKit must be running
-./scripts/build_in_container.sh book     # or beamer, demo, example, pptx, cv, letter
+./scripts/build_in_container.sh book     # or beamer, demo, example, pptx, cv, letter, portfolio
 ```
 
 Everything lands in `data/out/`. Every target, live rebuilds and the docs site:
