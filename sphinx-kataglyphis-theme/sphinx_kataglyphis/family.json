@@ -1,0 +1,109 @@
+{
+  "name": "Kataglyphis",
+  "logo": "kataglyphis",
+  "home": "ANTfrastructure",
+  "overview": "repository-family.html",
+  "shared": [
+    {"title": "contributing", "page": "repository-family.html#contributing"},
+    {"title": "licence", "page": "repository-family.html#licence"},
+    {"title": "contact", "page": "repository-family.html#contact"}
+  ],
+  "sites": [
+    {
+      "name": "ANTfrastructure",
+      "url": "https://containerization.jonasheinle.de/",
+      "repo": "Kataglyphis/ANTfrastructure",
+      "summary": "Build images, CI actions and workflows, quality gates, the shared pages",
+      "logo": "antfrastructure",
+      "pages": "docs/"
+    },
+    {
+      "name": "OmniAccelerANT",
+      "url": "https://kataglyphisinferenceengine.jonasheinle.de/",
+      "repo": "Kataglyphis/OmniAccelerANT",
+      "summary": "Flutter app for AI inference, with its web app as the showcase",
+      "logo": "omniaccelerant",
+      "pages": null
+    },
+    {
+      "name": "OxidANT",
+      "url": "https://rust.jonasheinle.de/",
+      "repo": "Kataglyphis/OxidANT",
+      "summary": "The Rust workspace",
+      "logo": "oxidant",
+      "pages": null
+    },
+    {
+      "name": "AccelerANTgine",
+      "url": "https://hardwareacceleratedai.jonasheinle.de/",
+      "repo": "Kataglyphis/AccelerANTgine",
+      "summary": "The C++ inference core",
+      "logo": "accelerantgine",
+      "pages": "docs/source/"
+    },
+    {
+      "name": "OrchestrANT",
+      "url": "https://orchestr-ant-ion.jonasheinle.de/",
+      "repo": "Kataglyphis/OrchestrANT",
+      "summary": "Python AI package and LLM benchmark lab",
+      "logo": "orchestrant",
+      "pages": "docs/source/"
+    },
+    {
+      "name": "BeschleunigerBallett",
+      "url": "https://beschleunigerballette.jonasheinle.de/",
+      "repo": "Kataglyphis/BeschleunigerBallett",
+      "summary": "C++23 Vulkan renderer",
+      "logo": "beschleunigerballett",
+      "pages": "docs/source/"
+    },
+    {
+      "name": "ANThology",
+      "url": "https://omnifronteer.jonasheinle.de/",
+      "repo": "Kataglyphis/ANThology",
+      "summary": "Shared Flutter UI package",
+      "logo": "anthology",
+      "pages": null
+    },
+    {
+      "name": "jotrockenmitlocken",
+      "url": "https://holdmydocs.jonasheinle.de/",
+      "repo": "Kataglyphis/jotrockenmitlocken",
+      "summary": "Website and blog, a Flutter web app",
+      "logo": "jotrockenmitlocken",
+      "pages": null
+    },
+    {
+      "name": "WebDavClient",
+      "url": "https://webdavclient.jonasheinle.de/",
+      "repo": "Kataglyphis/WebDavClient",
+      "summary": "Python WebDAV download client",
+      "logo": "webdavclient",
+      "pages": "docs/source/"
+    },
+    {
+      "name": "DocumANTation",
+      "url": "https://kataglyphis.github.io/DocumANTation/",
+      "repo": "Kataglyphis/DocumANTation",
+      "summary": "Markdown to LaTeX books and slides, and this docs theme",
+      "logo": "documantation",
+      "pages": "docs/"
+    },
+    {
+      "name": "ModelANT",
+      "url": "https://kataglyphis.github.io/ModelANT/",
+      "repo": "Kataglyphis/ModelANT",
+      "summary": "ML models as releases",
+      "logo": "modelant",
+      "pages": ""
+    },
+    {
+      "name": "AssetANT",
+      "url": "https://kataglyphis.github.io/AssetANT/",
+      "repo": "Kataglyphis/AssetANT",
+      "summary": "3D scenes and textures as releases",
+      "logo": "assetant",
+      "pages": ""
+    }
+  ]
+}

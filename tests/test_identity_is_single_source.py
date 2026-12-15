@@ -29,6 +29,8 @@ EXEMPT = {
     "md2pdfLib/pandoc/base.yml",
     "md2pdfLib/presentation/pandoc/metadata.yml",
     "md2pdfLib/example/pandoc/metadata.yml",
+    # The family's site addresses: other hosts under the identity's domain, not the identity URL.
+    "sphinx-kataglyphis-theme/sphinx_kataglyphis/family.json",
     # Manifests cannot read JSON at parse time; pinned by a test below instead.
     "pyproject.toml",
     "sphinx-kataglyphis-theme/pyproject.toml",

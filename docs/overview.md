@@ -94,15 +94,14 @@ sources; `CV_PROFILE` selects which sections and summary a tailored application 
 A cover letter: the `cv` document with a letter from `data/cv/letters/` as its body, typeset with
 the CV profile of the same name, so it shares the CV's class, header and footer.
 
-## Shared Sphinx Baseline
+## Shared Sphinx theme
 
-Every family Sphinx site brands its docs with `sphinx_kataglyphis.setup_theme()`, and
-`tests/test_theme.py` pins what it sets. The path-loaded `conf_base.py` baseline and its
-`custom.css` copy were deleted on 2026-10-19, once AccelerANTgine and BeschleunigerBallett, their
-last two loaders, called `setup_theme()`.
+Every family Sphinx site brands its docs with `sphinx_kataglyphis.setup_theme()`:
+[The docs theme](docs-theme.md).
 
 ## Where to Continue
 
 - Setup and first builds: [Getting Started](getting-started.md)
 - Full compilation stages: [Build Pipeline](build-pipeline.md)
 - Dependencies and project metadata: [Project Information](project-info.md)
+- The docs theme and the family menu: [The docs theme](docs-theme.md)

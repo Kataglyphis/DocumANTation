@@ -12,6 +12,7 @@ from pathlib import Path
 BRAND_TOKENS_RESOURCE = "brand.tokens.json"
 LOGO_RESOURCE = "logo-t3-wireframe.png"
 LINKS_EXTENSION = "sphinx_kataglyphis.links"
+FAMILY_EXTENSION = "sphinx_kataglyphis.family"
 # __name__, not __package__: files() does not accept __package__'s `str | None`.
 _PACKAGE = __name__
 
@@ -37,8 +38,17 @@ def dartdoc_css_path() -> Path:
     return Path(str(files(_PACKAGE).joinpath("dartdoc.css")))
 
 
+def family_json_path() -> Path:
+    """Filesystem path to family.json, the family's sites, for non-Sphinx consumers."""
+    return Path(str(files(_PACKAGE).joinpath("family.json")))
+
+
 # Shell consumers ask `python -m sphinx_kataglyphis path <name>` instead of knowing the layout.
-_PATHS = {"brand-css": brand_css_path, "dartdoc-css": dartdoc_css_path}
+_PATHS = {
+    "brand-css": brand_css_path,
+    "dartdoc-css": dartdoc_css_path,
+    "family-json": family_json_path,
+}
 
 
 # Helpers
@@ -92,7 +102,7 @@ def _write_index(source_dir: Path, project_name: str) -> None:
 
 def _apply_extensions(conf_globals: dict, extensions_extra: list | None) -> None:
     """Assign the extension list; setdefault MyST's heading anchors."""
-    extensions = ["myst_parser", "sphinx_design", LINKS_EXTENSION]
+    extensions = ["myst_parser", "sphinx_design", LINKS_EXTENSION, FAMILY_EXTENSION]
     if extensions_extra:
         extensions.extend(extensions_extra)
     conf_globals["extensions"] = extensions

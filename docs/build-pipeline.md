@@ -46,6 +46,27 @@ The deck must look right in viewers that never re-lay it out:
 - Pandoc's repeated `cNvPr` ids within a slide are renumbered, because ECMA-376 requires them
   unique.
 
+### The pptx package
+
+Every module in `md2pdfLib/presentation/pptx/` rewrites a `.pptx` archive. Use the shared
+mechanics in `pptx_common.py`; never write the archive loop again.
+
+| Need | Use |
+| --- | --- |
+| Change some slides and write the deck back | `edit_slides(deck, transform)` |
+| A slide's layout, master or layout name | the `DeckParts` passed to the transform |
+| Name the archive parts | `SLIDE_RE`, `MASTER_RE`, `THEME_RE`, `LAYOUT_RE`, `LAYOUT_RELS_RE` |
+| Pin unsized runs to a font size | `sized_runs(fragment, size)` |
+| Add shapes to a slide or layout | `append_shapes(xml, shapes)`: literal, never `re.sub` |
+| Read the brand | `brand_tokens()`, from `md2pdfLib/style/`, the only copy the container mounts |
+| A `<deck.pptx>` entry point | `run_cli(action, errors=(...))` |
+
+The build runs these modules by path, for example
+`uv run python /md2pdfLib/presentation/pptx/finalize_deck.py <deck>`. So each one puts the md2pdf
+root on `sys.path` and imports its siblings as `md2pdfLib.presentation.pptx.*`. Never add a bare
+`import pptx_common` fallback: it loads a second copy of every module with its own constants, and
+`ty` cannot resolve it.
+
 ## CV
 
 `cv` is a direct LuaLaTeX build:
@@ -73,11 +94,52 @@ make cv-all   # both published variants
 
 ## Strict Warning Checks
 
-`STRICT_WARNINGS=1` enables strict mode for the container wrapper, `--strict-warnings` for the
-glossary build script. The final log is then inspected, and the build fails on warnings or
-bad-box diagnostics. For the book, an underfull `\hbox` and tcolorbox's "Using nobreak failed"
-hint are reported and counted but not fatal. The full list:
-[AGENTS.md § What the strict gate fails on](https://github.com/Kataglyphis/DocumANTation/blob/develop/AGENTS.md#what-the-strict-gate-fails-on).
+`STRICT_WARNINGS=1` turns on strict mode in the container wrapper; `--strict-warnings` does the same
+in `compile_with_glossaries.sh`. `md2pdfLib/check_build_log.py` then reads the final log and fails
+the build on:
+
+- LaTeX, package and class warnings;
+- overfull boxes and underfull `\vbox`es;
+- missing glyphs;
+- Pandoc's own warnings.
+
+`compile_with_glossaries.sh` passes two diagnostics as `--advisory-regex`: they are printed and
+counted, not fatal.
+
+- An underfull `\hbox`: a loose line loses nothing, and whether it appears depends on where the
+  prose wraps.
+- tcolorbox's "Using nobreak failed" page-break hint.
+
+Prefer `--advisory-regex`, which keeps a diagnostic visible. Use `--ignore-regex` only for output
+nobody needs to see.
+
+Nothing in CI compiles LaTeX, so build every target strict before a release that touches a
+template, a preset or the brand:
+
+```bash
+STRICT_WARNINGS=1 ./scripts/build_in_container.sh {book|beamer|demo|example|pptx|cv|letter}
+```
+
+## Adding a document type
+
+1. Create the input directory `data/<type>/chapters/`.
+2. Create the LaTeX header `data/<type>/latex/main.tex`, or reuse one.
+3. Create `md2pdfLib/<type>/pandoc/metadata.yml`, or extend `md2pdfLib/pandoc/base.yml` when the
+   type shares the `book` base. Add a new metadata file to `YAML_TARGETS` in
+   `style/generate_style.py` with a seed `mainfont:` line. Without it the document builds in
+   Pandoc's default font with no brand link colours, and no check notices.
+4. Add a factory function to `md2pdfLib/presets.py`, set `highlight_style` there if needed, and
+   register it in `PRESETS`.
+5. Add the type to `DOC_TARGETS` in the `Makefile`. For live rebuilds, also add it to
+   `WATCH_TARGETS` with a `WATCH_DIR_<type>` and `WATCH_EXT_<type>` pair.
+6. Add a case to `scripts/build_in_container.sh`; the `beamer|demo` case shows two targets sharing
+   one pipeline.
+7. Optionally, add a `--type` mapping to `md2pdfLib/scripts/compile_with_glossaries.sh`.
+
+`tests/test_presets_reach_every_source.py` checks steps 1 to 4. It fails when a preset names a
+missing path, and when no preset collects a Markdown file under `data/`.
+`get_sorted_markdown_files()` lists one level only, so a subdirectory of an `input_dir` needs its
+own preset, as `demo` has.
 
 ## Related Commands
 
