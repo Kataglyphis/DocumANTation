@@ -5,8 +5,6 @@
    Consumed by the Flutter site; the Sphinx theme has the same
    tokens generated into its own custom.css. */
 /* GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand. */
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap');
-
 :root {
   --brand-font-main: 'Roboto', sans-serif;
 

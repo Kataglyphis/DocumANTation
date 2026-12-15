@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The docs theme ships Roboto (`_static/fonts/`, SIL Open Font License) and uses it for every text and heading. Until
+  now pages loaded it from Google and still showed the system font. `fonts.main_weights` left `brand.json`.
+- On a phone, cards stand in one column and a long project name shrinks instead of breaking. A card grid is as wide
+  as the text above it.
+- `family.json`: the OxidANT, ANThology and jotrockenmitlocken sites publish their Markdown pages, so links into them
+  land there.
 - Add the `portfolio` target: project slides in the brand, styled by `brand-portfolio.sty`, with a
   neutral example in `data/portfolio/`. `PORTFOLIO_DIR` and `PORTFOLIO_DOC` build a deck that lives in
   a private repository, whose output stays there. `build_in_container.sh` also runs from Git Bash.

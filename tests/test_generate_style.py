@@ -100,7 +100,6 @@ RAW_BRAND = {
     },
     "fonts": {
         "main": "Roboto",
-        "main_weights": "400;700",
         "mono": "Latin Modern Mono",
         "mono_options": ["Scale=1", "BoldFont=lmmonolt10-bold.otf"],
         "mono_fallback": ["FreeMono:mode=node;"],

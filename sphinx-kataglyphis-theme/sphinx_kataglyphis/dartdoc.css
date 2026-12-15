@@ -1,7 +1,5 @@
 /* Kataglyphis brand overrides for Dartdoc START */
 /* GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand. */
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap');
-
 :root {
   --kg-font-main: 'Roboto', sans-serif;
 }

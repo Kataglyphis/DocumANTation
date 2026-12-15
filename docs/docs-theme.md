@@ -80,13 +80,15 @@ One brand, one toolchain: Markdown becomes a book, slides, a CV and a docs site.
 ```
 
 Sites built by the hub's markdown builder get their start page from the README; see
-[docs-sites.md § The markdown builder](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/docs-sites.md#the-markdown-builder).
+[the structure of a docs site](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/docs-site-structure.md).
 
 ## Changing the look
 
 - Colours and fonts are tokens in `style/brand.json`. Change them there and run
   `uv run python style/generate_style.py --write`; never type a colour into the CSS.
 - The rules live in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css`, below its generated token block.
+- The font's files are in `_static/fonts/`, its `@font-face` rules in `css/fonts.css`: a site never loads a font from
+  another host. A new `fonts.main` needs its files there.
 - Check a change in light and dark mode and at 400 px. The hub's sidebar check opens every sidebar
   toggle at four widths:
   [docs-sites.md § The sidebar toggle check](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/docs-sites.md#the-sidebar-toggle-check).

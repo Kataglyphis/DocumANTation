@@ -41,6 +41,7 @@ version = { file = "VERSION.txt" }
 # Shipping brand.tokens.json lets any installing project read the brand instead of copying values.
 sphinx_kataglyphis = [
     "_static/css/*.css",
+    "_static/fonts/*",
     "_static/js/*.js",
     "_static/kataglyphis-family/*.svg",
     "templates/*.html",

@@ -144,7 +144,7 @@ def _apply_static_paths(conf_globals: dict, html_css_files_extra: list | None) -
         static_paths.insert(0, "_static")
     conf_globals["html_static_path"] = static_paths
 
-    css_files: list[str] = ["css/custom.css"]
+    css_files: list[str] = ["css/fonts.css", "css/custom.css"]
     if html_css_files_extra:
         css_files.extend(html_css_files_extra)
     conf_globals["html_css_files"] = css_files
