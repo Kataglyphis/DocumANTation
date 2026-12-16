@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The README shows the newest release in its Release row, by the
+  [family's versioning rule](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/versioning.md).
 - The docs theme ships Roboto (`_static/fonts/`, SIL Open Font License) and uses it for every text and heading. Until
   now pages loaded it from Google and still showed the system font. `fonts.main_weights` left `brand.json`.
 - On a phone, cards stand in one column and a long project name shrinks instead of breaking. A card grid is as wide
