@@ -1,0 +1,24 @@
+name: CodeQL · weekly + main
+
+on:
+  schedule:
+    - cron: '11 4 * * 0'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  security-events: write
+  contents: read
+  actions: read
+
+# Runs on develop always finish; a newer push to any other ref cancels the older run.
+concurrency:
+  group: codeql-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+jobs:
+  analyze:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/codeql.yml@develop
+    with:
+      languages: actions javascript-typescript python

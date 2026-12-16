@@ -6,10 +6,14 @@ build the documents locally before a release
 
 ## Workflows
 
+Every pull request into `main` or `develop`, and every push to them, runs the checks below; a
+feature branch is graded by its pull request. A newer run cancels an older one on any ref but
+`develop`. The repository has no nightly lane: `linux-x64.yml` is its only build, and it is short.
+
 | Workflow | Runs |
 | --- | --- |
 | `linux-x64.yml` | `scripts/ci-checks.sh` in the family image, on its Python X.Y and X.Yt: brand drift, Ruff, ty, ShellCheck and the tests |
-| `docs.yml` | This site with `sphinx-build -W` on every push and pull request; GitHub Pages deploys `develop` |
+| `docs.yml` | This site with `sphinx-build -W` on pushes to `main` and `develop`; GitHub Pages deploys `develop` |
 | `release.yml` | Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
 | `lint-gates.yml` | The hub's lint gates, with the ratchets and `agents-drift` |
 | `python-static.yml` | The hub's strict Ruff and ty lane |
@@ -18,6 +22,7 @@ build the documents locally before a release
 | `security-audit.yml` | The hub's lockfile audit, on pushes and weekly |
 | `submodule-pins.yml` | The hub's pin suite over `awesome-beamer` and `smile` |
 | `renovate-entrypoint.yml` | Checks the Renovate wrapper and the shared preset |
+| `codeql.yml` | The hub's CodeQL scan, weekly and on every push to `main` |
 
 No workflow builds the `Dockerfile` or a document. The `texlive-full` image is about 8.5 GB, and
 building it on every push cost more than it caught.

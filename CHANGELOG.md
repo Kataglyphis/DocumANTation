@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
+  runs from `codeql.yml`, weekly and on `main`.
+
 ## 0.2.0
 
 - The README shows the newest release in its Release row, by the

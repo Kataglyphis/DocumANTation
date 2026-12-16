@@ -2,7 +2,7 @@ name: Docs · publish
 
 on:
   push:
-    branches: [main, master, develop]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
@@ -10,6 +10,7 @@ permissions:
   pages: write
   id-token: write
 
+# One Pages deploy at a time across refs; a newer develop push supersedes an older deploy, so cancelling it loses nothing.
 concurrency:
   group: pages
   cancel-in-progress: true

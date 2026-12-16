@@ -1,9 +1,27 @@
 name: Submodule pins
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - .gitmodules
+      - 'md2pdfLib/third_party/**'
+      - .github/workflows/submodule-pins.yml
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - .gitmodules
+      - 'md2pdfLib/third_party/**'
+      - .github/workflows/submodule-pins.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Runs on develop always finish; a newer push to any other ref cancels the older run.
+concurrency:
+  group: submodule-pins-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 jobs:
   pins:
