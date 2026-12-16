@@ -4,9 +4,9 @@ name: Linux x64 · build + test
 
 on:
   push:
-    branches: [main, master, develop]
+    branches: [main, develop]
   pull_request:
-    branches: [main, master, develop]
+    branches: [main, develop]
   workflow_dispatch:
   # release.yml runs this lane once more on the commit it releases.
   workflow_call:
@@ -14,6 +14,11 @@ on:
 # Read-only: the lane checks, it publishes nothing.
 permissions:
   contents: read
+
+# Runs on develop always finish; a newer push to any other ref cancels the older run.
+concurrency:
+  group: linux-x64-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 jobs:
   checks:

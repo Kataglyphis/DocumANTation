@@ -126,7 +126,7 @@ by hand: [getting-started.md § Running the container manually](docs/getting-sta
 
 Workflows, each described in [docs/ci.md](docs/ci.md): `linux-x64.yml`, `docs.yml`, `release.yml`,
 `lint-gates.yml`, `python-static.yml`, `python-refactor.yml`, `code-quality-report.yml`,
-`security-audit.yml`, `submodule-pins.yml`, `renovate-entrypoint.yml`. Only the owner moves `main`,
+`security-audit.yml`, `submodule-pins.yml`, `renovate-entrypoint.yml`, `codeql.yml`. Only the owner moves `main`,
 and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-theme)).
 
 ## 6. Docs owned by this repo
