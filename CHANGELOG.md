@@ -4,6 +4,9 @@
 
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
   runs from `codeql.yml`, weekly and on `main`.
+
+## 0.2.0
+
 - The README shows the newest release in its Release row, by the
   [family's versioning rule](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/versioning.md).
 - The docs theme ships Roboto (`_static/fonts/`, SIL Open Font License) and uses it for every text and heading. Until
