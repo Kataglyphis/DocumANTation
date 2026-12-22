@@ -19,11 +19,13 @@ from md2pdfLib.presentation.pptx.make_reference import (
     ReferenceBuildError,
     brand_theme_colors,
     build_reference,
+    deck_metadata,
     patch_content_layout,
     patch_section_header_layout,
     patch_theme_xml,
     patch_title_slide_layout,
 )
+from md2pdfLib.presentation.pptx.pptx_common import undeclared_parts
 from md2pdfLib.presentation.pptx.verify_brand import (
     BrandCheckError,
     brand_hexes,
@@ -357,6 +359,10 @@ def _mini_deck(tmp_path: Path, with_media: bool) -> Path:
         'Target="../media/brandTitleBg.jpg"/></Relationships>'
     )
     with zipfile.ZipFile(deck, "w") as z:
+        # What pandoc leaves: the image and its type both gone, the layout still naming it.
+        z.writestr(
+            "[Content_Types].xml", '<Types><Default Extension="xml" ContentType="x"/></Types>'
+        )
         z.writestr("ppt/slideLayouts/slideLayout1.xml", TITLE_LAYOUT_XML)
         z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels)
         if with_media:
@@ -373,7 +379,22 @@ def test_finalize_reattaches_dropped_layout_media(tmp_path: Path):
     assert added == ["ppt/media/brandTitleBg.jpg"]
     with zipfile.ZipFile(deck) as z:
         assert z.read("ppt/media/brandTitleBg.jpg") == TITLE_BG_IMAGE.read_bytes()
+    assert "ppt/media/brandTitleBg.jpg" not in undeclared_parts(deck)
     assert missing_layout_media(deck) == set()
+
+
+def test_a_deck_without_content_types_declares_nothing(tmp_path: Path):
+    deck = tmp_path / "bare.pptx"
+    with zipfile.ZipFile(deck, "w") as z:
+        z.writestr("ppt/slides/slide1.xml", "<p:sld/>")
+    assert undeclared_parts(deck) == {"ppt/slides/slide1.xml"}
+
+
+def test_the_footline_takes_a_decks_own_title_and_keeps_the_shared_author(tmp_path: Path):
+    own = tmp_path / "deck.yml"
+    own.write_text('title: "A deck: of its own"\n', encoding="utf-8")
+    shared = deck_metadata()
+    assert deck_metadata(own) == {**shared, "title": "A deck: of its own"}
 
 
 def test_verify_brand_flags_dangling_layout_media(tmp_path: Path):

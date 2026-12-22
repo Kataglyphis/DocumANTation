@@ -185,6 +185,9 @@ def _deck(path: Path, *, theme: str = "", slide: str = "", font: str | None = No
         f'<a:minorFont><a:latin typeface="{face}"/></a:minorFont>'
     )
     with zipfile.ZipFile(path, "w") as z:
+        z.writestr(
+            "[Content_Types].xml", '<Types><Default Extension="xml" ContentType="x"/></Types>'
+        )
         z.writestr("ppt/theme/theme1.xml", f"<a:theme {_A_NS}>{fonts}{theme}</a:theme>")
         z.writestr("ppt/slides/slide1.xml", f"<p:sld {_P_NS} {_A_NS}>{slide}</p:sld>")
     return path
@@ -208,6 +211,20 @@ def test_the_brand_gate_reports_every_way_a_deck_is_wrong_at_once(monkeypatch, t
     err = capsys.readouterr().err
     assert "colours that are not in the brand" in err
     assert "theme fonts are not the brand font" in err
+
+
+def test_the_brand_gate_catches_a_part_without_a_content_type(monkeypatch, tmp_path, capsys):
+    """LibreOffice opens such a deck, so only this gate stops one PowerPoint would repair."""
+    deck = _deck(tmp_path / "undeclared.pptx")
+    with zipfile.ZipFile(deck, "a") as z:
+        z.writestr("ppt/media/photo.jpg", b"jpg")
+    monkeypatch.setattr("sys.argv", ["verify_brand.py", str(deck)])
+    with pytest.raises(SystemExit) as exc:
+        verify_brand.main()
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "does not declare" in err
+    assert "ppt/media/photo.jpg" in err
 
 
 def test_the_brand_gate_catches_a_malformed_part(monkeypatch, tmp_path, capsys):

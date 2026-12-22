@@ -10,6 +10,9 @@ PPTX_REFERENCE = "data/out/reference.pptx"
 # Maps fenced divs to LaTeX environments that each document's preamble must define.
 BRAND_DIVS_FILTER = "md2pdfLib/common/filters/brand-divs.lua"
 
+# The deck a build mounts here, or the showcase that ships in its place.
+DECK_DIR = "data/deck"
+
 
 def book() -> BuildConfig:
     return BuildConfig(
@@ -88,8 +91,24 @@ def pptx() -> BuildConfig:
             # Beamer's theme numbers frametitles; pptx needs the numbers in the AST.
             "--lua-filter",
             "md2pdfLib/presentation/pptx/number-titles.lua",
+            "--lua-filter",
+            "md2pdfLib/presentation/pptx/components.lua",
         ],
     )
+
+
+def deck() -> BuildConfig:
+    """A deck of its own from ``DECK_DIR``, whose deck.yml overrides the shared metadata."""
+    config = pptx()
+    config.input_dir = DECK_DIR
+    config.default_output_name = "deck.pptx"
+    config.log_file = "data/out/deck.json"
+    config.extra_metadata_files = [f"{DECK_DIR}/deck.yml"]
+    config.resource_path = f".:{DECK_DIR}"
+    # citeproc wants the bibliography to exist even with no citations.
+    config.bibliography = ""
+    config.citeproc = False
+    return config
 
 
 def demo() -> BuildConfig:
@@ -128,6 +147,7 @@ def example() -> BuildConfig:
 PRESETS: dict[str, Callable[[], BuildConfig]] = {
     "book": book,
     "beamer": beamer,
+    "deck": deck,
     "demo": demo,
     "example": example,
     "pptx": pptx,

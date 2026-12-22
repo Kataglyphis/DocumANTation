@@ -106,9 +106,10 @@ Builds and CI:
 | Task | Command | Runs in |
 | --- | --- | --- |
 | Build the image, once | `nerdctl build . -t pandoc_all` | host |
-| Build a document | `./scripts/build_in_container.sh {book\|beamer\|demo\|example\|pptx\|cv\|letter\|portfolio}` | the image, started by the script |
-| The same through make | `make {book\|beamer\|demo\|example\|pptx\|cv\|portfolio}` | the image |
+| Build a document | `./scripts/build_in_container.sh {book\|beamer\|demo\|example\|pptx\|deck\|cv\|letter\|portfolio}` | the image, started by the script |
+| The same through make | `make {book\|beamer\|demo\|example\|pptx\|deck\|cv\|portfolio}` | the image |
 | A letter | `make letter CV_PROFILE=<profile>`; profiles: [data/cv/README.md](data/cv/README.md) | the image |
+| A deck in another repository | `DECK_DIR=<dir> DECK_NAME=<name> ./scripts/build_in_container.sh deck` ([how](docs/deck-components.md)) | the image |
 | Strict build | `STRICT_WARNINGS=1 ./scripts/build_in_container.sh book` | the image |
 | A Pandoc target on the host | `uv run python build.py {book\|beamer\|demo\|example\|pptx}` | host |
 | Ruff | `bash ../ANTfrastructure/linux/scripts/refactor-python.sh --root "$PWD" --check` | host |
@@ -136,6 +137,7 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/getting-started.md](docs/getting-started.md) | Clone, build the image, build each document, live rebuilds |
 | [docs/overview.md](docs/overview.md) | The document types, the layout and the entry points |
 | [docs/build-pipeline.md](docs/build-pipeline.md) | Each target's stages, the pptx package, strict checks, a new document type |
+| [docs/deck-components.md](docs/deck-components.md) | The `deck` target and the Markdown for cards, charts and flows |
 | [docs/docs-theme.md](docs/docs-theme.md) | `setup_theme()`, the family menu, `family.json`, a start page |
 | [docs/ci.md](docs/ci.md) | The workflows and the theme release |
 | [docs/project-info.md](docs/project-info.md) | Tooling, the version table, dependency updates |

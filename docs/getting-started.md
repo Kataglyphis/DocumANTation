@@ -72,6 +72,15 @@ Every output lands in `data/out/`.
 `beamer` and `pptx` build `data/presentation/`; `demo` builds `data/presentation/demo/` as a deck
 of its own ([why a separate target](overview.md#demo)).
 
+### A PowerPoint deck of your own
+
+```bash
+./scripts/build_in_container.sh deck                      # the showcase in data/deck/
+DECK_DIR=<directory> ./scripts/build_in_container.sh deck # a deck in any repository
+```
+
+The files and the syntax: [Deck components](deck-components.md).
+
 ### Starter document
 
 ```bash
@@ -131,6 +140,7 @@ make beamer
 make demo
 make example
 make pptx
+make deck
 make cv
 make portfolio
 make cv CV_LANG=german

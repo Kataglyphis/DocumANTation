@@ -32,6 +32,12 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
 
       The stages of each target, the strict checks, and adding a document type.
 
+   .. grid-item-card:: Deck components
+      :link: deck-components
+      :link-type: doc
+
+      Cards, charts and flows for a PowerPoint deck in any repository.
+
    .. grid-item-card:: The docs theme
       :link: docs-theme
       :link-type: doc
@@ -57,6 +63,7 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
    getting-started
    overview
    build-pipeline
+   deck-components
    docs-theme
    ci
    project-info

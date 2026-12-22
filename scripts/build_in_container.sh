@@ -6,11 +6,15 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # A portfolio deck may live in another, private repository; its output then lands in that directory's out/.
 PORTFOLIO_DIR="$(cd "${PORTFOLIO_DIR:-${PROJECT_ROOT}/data/portfolio}" && pwd)"
 PORTFOLIO_DOC="${PORTFOLIO_DOC:-portfolio}"
+# A PowerPoint deck may live in the repository it is about; its output then lands in that directory's out/.
+DECK_DIR="$(cd "${DECK_DIR:-${PROJECT_ROOT}/data/deck}" && pwd)"
+DECK_NAME="${DECK_NAME:-deck}"
 # Git Bash would rewrite the container paths, so the host paths become Windows ones here and the rest stays as written.
 case "$(uname -s)" in
     MINGW*|MSYS*)
         PROJECT_ROOT="$(cygpath -m "$PROJECT_ROOT")"
         PORTFOLIO_DIR="$(cygpath -m "$PORTFOLIO_DIR")"
+        DECK_DIR="$(cygpath -m "$DECK_DIR")"
         export MSYS_NO_PATHCONV=1
         ;;
 esac
@@ -32,9 +36,10 @@ identity_value() {
 }
 
 usage() {
-    printf 'Usage: %s <book|beamer|demo|example|pptx|cv|letter|portfolio>\n' "$0" >&2
+    printf 'Usage: %s <book|beamer|demo|example|pptx|deck|cv|letter|portfolio>\n' "$0" >&2
     printf '       letter: the cover letter data/cv/letters/<CV_PROFILE>.tex, typeset with that CV profile\n' >&2
     printf '       portfolio: the project slides <PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex\n' >&2
+    printf '       deck: the PowerPoint deck <DECK_DIR>/deck.yml with its NN-*.md slides\n' >&2
     printf 'Environment: CONTAINER_RUNTIME=<nerdctl|docker> IMAGE=<container-image> STRICT_WARNINGS=0|1\n' >&2
     printf '             CV_LANG=<english|german>          (cv target only)\n' >&2
     printf '             CV_PROFILE=<data/cv/profiles/*>   (cv target only, default: default)\n' >&2
@@ -42,6 +47,8 @@ usage() {
     printf '             CV_JOB=<output basename>          (cv target only, overrides both)\n' >&2
     printf '             PORTFOLIO_DIR=<directory>         (portfolio only, default: data/portfolio)\n' >&2
     printf '             PORTFOLIO_DOC=<basename>          (portfolio only, default: portfolio)\n' >&2
+    printf '             DECK_DIR=<directory>              (deck only, default: data/deck)\n' >&2
+    printf '             DECK_NAME=<basename>              (deck only, default: deck)\n' >&2
     exit 2
 }
 
@@ -54,6 +61,17 @@ strict_step() {
     if [ "$STRICT_WARNINGS" = "1" ]; then
         CMD+=" && $1"
     fi
+}
+
+# finalize_deck.py is not a strict step: every deck needs the layout media pandoc drops.
+pptx_steps() {
+    local preset="$1" output="/data/out/$2.pptx" metadata="${3:-}"
+    CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx ${metadata}"
+    CMD+=" && uv run python /md2pdfLib/build.py ${preset} $2.pptx"
+    CMD+=" && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py ${output}"
+    strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/${preset}.json --format pandoc-json"
+    # The log gate cannot see a clean build that came out off-brand, so check the deck.
+    strict_step "uv run python /md2pdfLib/presentation/pptx/verify_brand.py ${output}"
 }
 
 TARGET="$1"
@@ -79,11 +97,25 @@ case "$TARGET" in
         strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/example.json --format pandoc-json"
         ;;
     pptx)
-        # finalize_deck.py is not a strict step: every deck needs the layout media pandoc drops.
-        CMD='. md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx && uv run python /md2pdfLib/build.py pptx && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py /data/out/presentation.pptx'
-        strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/pptx.json --format pandoc-json"
-        # The log gate cannot see a clean build that came out off-brand, so check the deck.
-        strict_step "uv run python /md2pdfLib/presentation/pptx/verify_brand.py /data/out/presentation.pptx"
+        pptx_steps pptx presentation
+        ;;
+    deck)
+        if [ ! -f "${DECK_DIR}/deck.yml" ]; then
+            printf 'No deck metadata %s/deck.yml\n' "$DECK_DIR" >&2
+            exit 2
+        fi
+        # The name goes into the container's shell command.
+        if [[ ! "$DECK_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            printf 'DECK_NAME "%s": use only letters, digits, dot, underscore and hyphen\n' "$DECK_NAME" >&2
+            exit 2
+        fi
+        if [ "$DECK_DIR" != "${PROJECT_ROOT}/data/deck" ]; then
+            mkdir -p "${DECK_DIR}/out"
+            # Ignores itself, so a consumer needs no rule for build output.
+            printf '*\n' > "${DECK_DIR}/out/.gitignore"
+            MOUNTS+=(-v "${DECK_DIR}:/data/deck" -v "${DECK_DIR}/out:/data/out")
+        fi
+        pptx_steps deck "$DECK_NAME" /data/deck/deck.yml
         ;;
     cv|letter)
         # letter is the CV document with a letter body: only \cvletter and the prefix differ.

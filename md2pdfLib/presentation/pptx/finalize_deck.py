@@ -12,6 +12,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from md2pdfLib.presentation.pptx.components import render_components  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.fit_titles import fit_titles  # noqa: E402
 from md2pdfLib.presentation.pptx.make_reference import (  # noqa: E402
     FOOTLINE_ACCENT_CX,
@@ -23,11 +25,14 @@ from md2pdfLib.presentation.pptx.make_reference import (  # noqa: E402
     TITLE_BG_MEDIA,
 )
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    CONTENT_TYPES,
     FLUSH_CENTERED_BODY,
     DeckParts,
     append_shapes,
     dangling_layout_media,
+    declare_extension,
     edit_slides,
+    rewrite_zip,
     run_cli,
     shape,
 )
@@ -44,6 +49,21 @@ def missing_layout_media(deck: Path) -> set[str]:
         for targets in dangling_layout_media(deck).values()
         for target in targets
     }
+
+
+def restore_layout_media(deck: Path) -> list[str]:
+    """Re-attach the title image pandoc drops, with its content type; return what was added."""
+    # A part we do not know is not ours to fix; the integrity gate reports it.
+    if TITLE_BG_MEDIA not in missing_layout_media(deck):
+        return []
+    with zipfile.ZipFile(deck) as z:
+        types = z.read(CONTENT_TYPES).decode()
+    updates = {
+        TITLE_BG_MEDIA: TITLE_BG_IMAGE.read_bytes(),
+        CONTENT_TYPES: declare_extension(types, "jpg", "image/jpeg").encode(),
+    }
+    rewrite_zip(deck, updates)
+    return [TITLE_BG_MEDIA]
 
 
 def _sldnum_shape(total: int) -> str:
@@ -155,21 +175,15 @@ def unwrap_alternate_content(deck: Path) -> int:
 
 def finalize(deck: Path) -> list[str]:
     """Repair what pandoc drops and box its code blocks; return what was done."""
-    known = {TITLE_BG_MEDIA: TITLE_BG_IMAGE}
-    done: list[str] = []
-    for part in sorted(missing_layout_media(deck)):
-        source = known.get(part)
-        if source is None:
-            # Not ours to fix -- leave it for the integrity gate to report.
-            continue
-        with zipfile.ZipFile(deck, "a", zipfile.ZIP_DEFLATED) as z:
-            z.writestr(part, source.read_bytes())
-        done.append(part)
+    done = restore_layout_media(deck)
     if unwrapped := unwrap_alternate_content(deck):
         done.append(f"AlternateContent unwrapped on {unwrapped} slides")
     # After the unwrap, so code inside a promoted mc:Choice is seen too.
     if boxed := style_code_blocks(deck):
         done.append(f"code blocks boxed on {boxed} slides")
+    # After the boxes, so a card whose text is all code is not boxed as a listing.
+    if drawn := render_components(deck):
+        done.append(f"components drawn on {drawn} slides")
     if fitted := fit_titles(deck):
         done.append(f"titles fitted on {fitted} slides")
     if numbered := inject_slide_numbers(deck):
@@ -187,7 +201,7 @@ def main() -> None:
             return f"{deck.name}: nothing to finalize."
         return f"{deck.name}: finalized: {', '.join(done)}"
 
-    run_cli(summary)
+    run_cli(summary, errors=(ComponentError,))
 
 
 if __name__ == "__main__":
