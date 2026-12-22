@@ -13,6 +13,7 @@ BRAND_TOKENS_RESOURCE = "brand.tokens.json"
 LOGO_RESOURCE = "logo-t3-wireframe.png"
 LINKS_EXTENSION = "sphinx_kataglyphis.links"
 FAMILY_EXTENSION = "sphinx_kataglyphis.family"
+PAGES_EXTENSION = "sphinx_kataglyphis.pages"
 # __name__, not __package__: files() does not accept __package__'s `str | None`.
 _PACKAGE = __name__
 
@@ -38,6 +39,11 @@ def dartdoc_css_path() -> Path:
     return Path(str(files(_PACKAGE).joinpath("dartdoc.css")))
 
 
+def rustdoc_css_path() -> Path:
+    """Filesystem path to rustdoc's --extend-css sheet."""
+    return Path(str(files(_PACKAGE).joinpath("rustdoc.css")))
+
+
 def family_json_path() -> Path:
     """Filesystem path to family.json, the family's sites, for non-Sphinx consumers."""
     return Path(str(files(_PACKAGE).joinpath("family.json")))
@@ -47,6 +53,7 @@ def family_json_path() -> Path:
 _PATHS = {
     "brand-css": brand_css_path,
     "dartdoc-css": dartdoc_css_path,
+    "rustdoc-css": rustdoc_css_path,
     "family-json": family_json_path,
 }
 
@@ -102,7 +109,13 @@ def _write_index(source_dir: Path, project_name: str) -> None:
 
 def _apply_extensions(conf_globals: dict, extensions_extra: list | None) -> None:
     """Assign the extension list; setdefault MyST's heading anchors."""
-    extensions = ["myst_parser", "sphinx_design", LINKS_EXTENSION, FAMILY_EXTENSION]
+    extensions = [
+        "myst_parser",
+        "sphinx_design",
+        LINKS_EXTENSION,
+        FAMILY_EXTENSION,
+        PAGES_EXTENSION,
+    ]
     if extensions_extra:
         extensions.extend(extensions_extra)
     conf_globals["extensions"] = extensions
@@ -132,6 +145,8 @@ def _apply_theme(conf_globals: dict, repository_url: str, theme_options_extra: d
 
     conf_globals["html_theme"] = "sphinx_book_theme"
     conf_globals["html_theme_options"] = theme_options
+    # The visitor's own scheme; without a value the theme's script logs an error on a first visit.
+    conf_globals.setdefault("html_context", {}).setdefault("default_mode", "auto")
 
 
 def _apply_static_paths(conf_globals: dict, html_css_files_extra: list | None) -> None:
@@ -144,7 +159,7 @@ def _apply_static_paths(conf_globals: dict, html_css_files_extra: list | None) -
         static_paths.insert(0, "_static")
     conf_globals["html_static_path"] = static_paths
 
-    css_files: list[str] = ["css/fonts.css", "css/custom.css"]
+    css_files: list[str] = ["css/fonts.css", "css/parts.css", "css/custom.css"]
     if html_css_files_extra:
         css_files.extend(html_css_files_extra)
     conf_globals["html_css_files"] = css_files
@@ -282,7 +297,7 @@ def _scaffold(dest: Path) -> None:
         overrides.write_text(
             "/* Per-project CSS overrides.\n"
             "   Do not redefine brand colours or fonts here — use the tokens:\n"
-            "     .my-thing { color: var(--brand-accent-strong); }\n"
+            "     .my-thing { color: var(--kg-accent); }\n"
             "   The brand itself lives in style/brand.json in\n"
             "   DocumANTation; the base theme CSS is generated from\n"
             "   it and ships with this package. */\n",

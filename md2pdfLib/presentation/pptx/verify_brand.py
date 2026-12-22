@@ -38,7 +38,7 @@ def brand_hexes(brand: dict) -> set[str]:
     """Every colour the brand defines, as bare uppercase hex."""
     return {
         value.lstrip("#").upper()
-        for section in ("colors", "colors_dark", "syntax", "syntax_dark")
+        for section in ("colors", "syntax", "syntax_dark")
         for value in brand[section].values()
     }
 

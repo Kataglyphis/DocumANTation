@@ -57,6 +57,8 @@ def menu(repository_url: str, project: str, override: str = "") -> dict:
     home = next(s for s in sites if s["name"] == data["home"])
     for site in sites:
         site["current"] = site is here
+        if "demo" in site:
+            site["demo"]["url"] = site["url"] + site["demo"]["path"]
     return {
         "name": data["name"],
         "logo": data["logo"],
@@ -65,6 +67,12 @@ def menu(repository_url: str, project: str, override: str = "") -> dict:
         "sites": sites,
         "current": here,
     }
+
+
+def site_menu(config: Config) -> dict:
+    """The menu of the site this build belongs to."""
+    options = config.html_theme_options or {}
+    return menu(options.get("repository_url", ""), config.project, config.kataglyphis_family_site)
 
 
 def _register_paths(app: Sphinx, config: Config) -> None:
@@ -82,10 +90,7 @@ def _page_context(
     app: Sphinx, pagename: str, templatename: str, context: dict[str, Any], doctree: Any
 ) -> None:
     """Every page gets the menu, with the logo paths relative to that page."""
-    options = app.config.html_theme_options or {}
-    data = menu(
-        options.get("repository_url", ""), app.config.project, app.config.kataglyphis_family_site
-    )
+    data = site_menu(app.config)
     pathto = context["pathto"]
     for item in (data, *data["sites"]):
         item["logo_src"] = pathto(f"_static/{LOGO_DIR}/{item['logo']}.svg", 1)

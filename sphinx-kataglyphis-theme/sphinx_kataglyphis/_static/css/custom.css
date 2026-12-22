@@ -1,10 +1,9 @@
 /* generated:brand-tokens:start */
 /* GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand. */
 :root {
-  --brand-font-main: 'Roboto', sans-serif;
+  --brand-font-main: 'Roboto', system-ui, sans-serif;
 
   --brand-white: #ffffff;
-  --brand-black: #000000;
   --brand-accent: #6af0ad;
   --brand-accent-strong: #2ad488;
   --brand-accent-soft: #e9fbf2;
@@ -13,676 +12,837 @@
   --brand-link-hover: #155e75;
   --brand-link-active: #164e63;
   --brand-text-main: #1f2a24;
-  --brand-text-on-accent: #ffffff;
   --brand-surface-soft: #f7fbf9;
   --brand-surface-border: #dcefe5;
-  --brand-surface-gradient-from: #fbfefd;
-  --brand-surface-gradient-to: #f3fbf7;
 
-  /* dark-mode palette */
-  --brand-dark-link: #22d3ee;
-  --brand-dark-link-hover: #67e8f9;
-  --brand-dark-text-base: #e7efe9;
-  --brand-dark-text-muted: #b8cbc0;
-  --brand-dark-surface-gradient-from: #101712;
-  --brand-dark-surface-gradient-to: #0d1410;
-  --brand-dark-surface-border: #2b3b33;
-  --brand-dark-code-bg: #1a2d23;
-  --brand-dark-code-border: #2b4a3a;
-  --brand-dark-quote-bg: #0f1f17;
-  --brand-dark-table-stripe-bg: #132018;
-  --brand-dark-sidebar-link: #d7e7de;
-  --brand-dark-sidebar-link-hover: #f0fbf5;
-  --brand-dark-sidebar-link-hover-bg: #1d2d25;
-  --brand-dark-sidebar-link-active: #f4fdf8;
-  --brand-dark-sidebar-link-active-bg: #233a2f;
+  /* What a colour is for: light-dark() follows the element's color-scheme. */
+  --kg-page: light-dark(#f7fbf9, #0d1410);
+  --kg-panel: light-dark(#ffffff, #151d18);
+  --kg-tint: light-dark(#e9fbf2, #1d2d25);
+  --kg-line: light-dark(#dcefe5, #2b3b33);
+  --kg-text: light-dark(#1f2a24, #e7efe9);
+  --kg-text-muted: light-dark(#4d5f56, #b8cbc0);
+  --kg-accent: light-dark(#145a3c, #6af0ad);
+  --kg-accent-hover: light-dark(#0e432c, #9af6c8);
+  --kg-on-accent: light-dark(#ffffff, #0d1410);
+  --kg-mark: light-dark(#2ad488, #6af0ad);
+  --kg-link: light-dark(#0e7490, #22d3ee);
+  --kg-link-hover: light-dark(#155e75, #67e8f9);
+  --kg-warning: light-dark(#b45309, #fbbf24);
+  --kg-danger: light-dark(#b91c1c, #f87171);
+  --kg-sky-zenith: light-dark(#bdeed6, #143326);
+  --kg-sky-horizon: light-dark(#e9fbf2, #1f4a38);
+  --kg-sky-sun: light-dark(#f2b233, #ffd98a);
 }
 /* generated:brand-tokens:end */
 
-html {
+/* Every colour below is a role, --kg-*, whose light or dark side follows the element's color-scheme: no rule is
+   written twice, and a part of a page turns dark with `color-scheme: dark` alone. Shared parts: parts.css. */
+
+/* -- The base theme's own variables ------------------------------ */
+
+html[data-theme] {
   /* pydata sets the body and the headings from these two, so html's own font never reached them. */
   --pst-font-family-base: var(--brand-font-main);
   --pst-font-family-heading: var(--brand-font-main);
+  /* Without the theme's Cascadia Code: Chrome on Windows draws its regular weight almost bold. */
+  --pst-font-family-monospace: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --pst-color-background: var(--kg-page);
+  --pst-color-on-background: var(--kg-panel);
+  --pst-color-surface: var(--kg-panel);
+  --pst-color-on-surface: var(--kg-text);
+  --pst-color-text-base: var(--kg-text);
+  --pst-color-text-muted: var(--kg-text-muted);
+  --pst-color-border: var(--kg-line);
+  --pst-color-border-muted: var(--kg-line);
+  --pst-color-shadow: color-mix(in srgb, #000 14%, transparent);
+  --pst-color-primary: var(--kg-accent);
+  --pst-color-primary-text: var(--kg-on-accent);
+  --pst-color-primary-highlight: var(--kg-accent-hover);
+  --pst-color-primary-highlight-text: var(--kg-on-accent);
+  --pst-color-primary-bg: var(--kg-tint);
+  --pst-color-secondary: var(--kg-accent);
+  --pst-color-secondary-text: var(--kg-on-accent);
+  --pst-color-secondary-highlight: var(--kg-accent-hover);
+  --pst-color-secondary-highlight-text: var(--kg-on-accent);
+  /* pydata's accent is its focus ring. */
+  --pst-color-accent: var(--kg-link);
+  --pst-color-accent-bg: var(--kg-tint);
+  --pst-color-link: var(--kg-link);
+  --pst-color-link-hover: var(--kg-link-hover);
+  --pst-color-link-higher-contrast: var(--kg-link-hover);
+  --pst-color-inline-code: var(--kg-text);
+  --pst-color-blockquote-notch: var(--kg-mark);
+  --pst-color-target: color-mix(in srgb, var(--kg-sky-sun) 28%, transparent);
+  --pst-color-info: var(--kg-link);
+  --pst-color-success: var(--kg-accent);
+  --pst-color-attention: var(--kg-warning);
+  --pst-color-warning: var(--kg-warning);
+  --pst-color-danger: var(--kg-danger);
+  --pst-color-table: var(--kg-text);
+  --pst-color-table-outer-border: var(--kg-line);
+  --pst-color-table-inner-border: var(--kg-line);
+  --pst-color-table-heading-bg: transparent;
+  --pst-color-table-row-zebra-high-bg: transparent;
+  --pst-color-table-row-zebra-low-bg: transparent;
+  --pst-color-table-row-hover-bg: var(--kg-tint);
   font-family: var(--brand-font-main);
+  accent-color: var(--kg-accent);
 }
 
-html[data-theme="light"] {
-  --pst-color-primary: var(--brand-accent-strong);
-  --pst-color-link: var(--brand-link);
-  --pst-color-link-hover: var(--brand-link-hover);
-  --pst-color-text-base: var(--brand-text-main);
-  --pst-color-background: var(--brand-surface-soft);
-}
-
-html[data-theme="dark"] {
-  --pst-color-primary: var(--brand-accent);
-  --pst-color-link: var(--brand-dark-link);
-  --pst-color-link-hover: var(--brand-dark-link-hover);
-  --pst-color-text-base: var(--brand-dark-text-base);
-  --pst-color-text-muted: var(--brand-dark-text-muted);
-}
-
-/* -- Header gradient -------------------------------------------- */
-
-.bd-header {
-  background: linear-gradient(135deg, var(--brand-accent), var(--brand-accent-strong));
-}
-
-/* -- Primary sidebar -------------------------------------------- */
+/* -- Primary sidebar --------------------------------------------- */
 
 /* No position here: below the theme's breakpoint the sidebar is an off-canvas drawer. */
 .bd-sidebar-primary {
-  background: linear-gradient(180deg, var(--brand-surface-gradient-from) 0%, var(--brand-surface-gradient-to) 100%);
-  border-right: 1px solid var(--brand-surface-border);
+  border-right-color: var(--kg-line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--kg-line) transparent;
 }
 
-/* -- Secondary sidebar: re-enabled for page TOC on desktop ------ */
+.navbar-brand.logo {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.navbar-brand .logo__image {
+  flex: none;
+  width: 2.5rem;
+  height: auto;
+}
+
+.navbar-brand .logo__title {
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+.search-button-field {
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 10px;
+}
+
+.search-button-field:hover {
+  border-color: var(--kg-mark);
+  box-shadow: none;
+}
+
+.search-button-field:focus-visible {
+  border-radius: 10px;
+}
+
+nav.bd-links {
+  margin-right: 0;
+}
+
+nav.bd-links p.caption {
+  margin: 1.5rem 0 0.375rem;
+  padding-left: 0.625rem;
+  color: var(--kg-text);
+  font-weight: 600;
+}
+
+nav.bd-links p.caption:first-child {
+  margin-top: 0.5rem;
+}
+
+nav.bd-links li > a {
+  margin-right: 0;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+
+nav.bd-links li > a:hover {
+  background: var(--kg-tint);
+  color: var(--kg-text);
+  text-decoration: none;
+}
+
+nav.bd-links .current > a {
+  background: var(--kg-tint);
+  box-shadow: none;
+  color: var(--kg-accent);
+  font-weight: 600;
+}
+
+/* -- The bar over an article: every icon in a square of its own --- */
+
+.bd-header-article {
+  background: color-mix(in srgb, var(--kg-page) 90%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.scrolled .bd-header-article {
+  box-shadow: 0 1px 0 var(--kg-line);
+}
+
+.bd-header-article .article-header-buttons {
+  gap: 0.125rem;
+}
+
+.bd-header-article .btn {
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 1.125rem;
+}
+
+.bd-header-article .btn :is(svg, .btn__icon-container) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.bd-header-article .btn .btn__icon-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bd-header-article .btn:is(:hover, .show),
+.bd-header-article .theme-switch-button:is(:hover, :active) {
+  background: var(--kg-tint) !important;
+  color: var(--kg-accent);
+}
+
+.bd-header-article .dropdown-menu {
+  border-radius: 10px;
+  background: var(--kg-panel);
+}
+
+/* -- The page's contents, at the right --------------------------- */
+
+.bd-sidebar-secondary .toc-item {
+  border-left-color: var(--kg-line);
+}
+
+.bd-sidebar-secondary .onthispage {
+  color: var(--kg-text);
+  font-weight: 600;
+}
+
+.toc-entry a.nav-link {
+  line-height: 1.4;
+}
+
+.toc-entry a.nav-link:hover {
+  color: var(--kg-text);
+  text-decoration: none;
+}
+
+.toc-entry a.nav-link:is(.active, [aria-current="true"]) {
+  box-shadow: inset 3px 0 0 var(--kg-mark);
+  color: var(--kg-accent);
+}
+
+/* -- Both sidebars as drawers on a narrow screen: one from the left, one from the right -- */
+
+#pst-primary-sidebar-modal,
+#pst-secondary-sidebar-modal {
+  position: fixed;
+  top: 0;
+  z-index: 1055;
+  overflow-y: auto;
+  width: 82%;
+  max-width: 350px;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: var(--kg-page);
+  color: var(--kg-text);
+}
+
+#pst-primary-sidebar-modal {
+  left: 0;
+  border-right: 1px solid var(--kg-line);
+}
+
+#pst-secondary-sidebar-modal {
+  right: 0;
+  left: auto;
+  border-left: 1px solid var(--kg-line);
+}
+
+:is(#pst-primary-sidebar-modal, #pst-secondary-sidebar-modal)[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(#pst-primary-sidebar-modal, #pst-secondary-sidebar-modal)::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
 
 .bd-sidebar-secondary {
   display: block;
 }
 
+/* -- The article: text in a readable measure, code and tables as wide as the column -- */
+
 .bd-main .bd-content {
   max-width: 100%;
 }
 
-/* -- Cards: flat, the hover tints instead of lifting --------------- */
-
-/* .bd-content: pydata's own card border has that specificity; sd-shadow-sm's shadow is !important. */
-.bd-content .sd-card,
-.bd-content .sd-card.sd-shadow-sm {
-  border-radius: 12px;
-  border: 1px solid var(--brand-surface-border);
-  box-shadow: none !important;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+.bd-main .bd-content .bd-article-container {
+  width: 100%;
+  max-width: 60rem;
 }
 
-.bd-content .sd-card:hover {
-  border-color: var(--brand-accent-strong);
-  background-color: var(--brand-accent-soft);
+.bd-article :is(p, li, dd, blockquote) {
+  max-width: 46rem;
 }
 
-html[data-theme="dark"] .bd-content .sd-card {
-  border-color: var(--brand-dark-surface-border);
+.bd-article {
+  line-height: 1.65;
 }
 
-html[data-theme="dark"] .bd-content .sd-card:hover {
-  border-color: var(--brand-accent);
-  background-color: var(--brand-dark-sidebar-link-hover-bg);
+.bd-article-container :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--kg-text);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
-.sd-card-header {
-  background: var(--brand-accent-soft);
-  border-bottom: 2px solid var(--brand-accent-strong);
+.bd-article-container h1 {
+  font-size: clamp(1.875rem, 1.2rem + 2.6vw, 2.625rem);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.12;
 }
 
-/* -- Hero: the tagline under a start page's title, as a lead paragraph -- */
+.bd-article-container h2 {
+  margin: 3.25rem 0 1rem;
+  font-size: 1.625rem;
+  font-weight: 650;
+}
 
-.hero-section {
-  max-width: 38em;
-  margin: 0.25rem 0 2rem;
-  color: var(--pst-color-text-muted);
+.bd-article-container h3 {
+  margin: 2.25rem 0 0.75rem;
   font-size: 1.25rem;
-  font-weight: 300;
-  line-height: 1.55;
+  font-weight: 600;
 }
 
-/* -- Headings: green underline accent --------------------------- */
-
-.bd-article-container section h1,
-.bd-article-container section h2,
-.bd-article-container section h3 {
-  padding-bottom: 0.3rem;
-  border-bottom: 2px solid var(--brand-surface-border);
-  position: relative;
+.bd-article-container h4 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
-.bd-article-container section h1::after,
-.bd-article-container section h2::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 80px;
-  height: 2px;
-  background: var(--brand-accent-strong);
-}
-
-/* -- Links ------------------------------------------------------ */
-
-.bd-article-container section a {
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.bd-article-container section a:hover {
+/* A link in running text differs by more than its colour; the line grows full on hover. */
+.bd-article-container section :is(p, li, dd, td, th) > a:not([class*="sd-"], .kg-button) {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
-/* -- Code styling ----------------------------------------------- */
-
-.bd-article-container section code,
-.bd-article-container section .docutils.literal {
-  background: var(--brand-accent-soft);
-  border: 1px solid var(--brand-surface-border);
-  border-radius: 4px;
-  padding: 0.1em 0.35em;
-  font-size: 0.875em;
+.bd-article-container section :is(p, li, dd, td, th) > a:not([class*="sd-"], .kg-button):hover {
+  text-decoration-color: currentColor;
 }
 
-html[data-theme="dark"] .bd-article-container section code,
-html[data-theme="dark"] .bd-article-container section .docutils.literal {
-  background: var(--brand-dark-code-bg);
-  border-color: var(--brand-dark-code-border);
-}
+/* -- Inline code ------------------------------------------------- */
 
-/* -- Blockquotes: green left accent ----------------------------- */
-
-.bd-article-container section blockquote {
-  border-left: 4px solid var(--brand-accent-strong);
-  background: var(--brand-accent-soft);
-  border-radius: 0 8px 8px 0;
-  padding: 0.75rem 1rem;
-  margin: 1rem 0;
-}
-
-html[data-theme="dark"] .bd-article-container section blockquote {
-  background: var(--brand-dark-quote-bg);
-}
-
-/* -- Tables ----------------------------------------------------- */
-
-.pst-scrollable-table-container table th {
-  background: var(--brand-accent-strong);
-  color: var(--brand-text-on-accent);
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 0.85em;
-  letter-spacing: 0.04em;
-}
-
-.pst-scrollable-table-container table th a {
-  color: var(--brand-text-on-accent) !important;
-}
-
-.pst-scrollable-table-container table tr:nth-child(even) {
-  background: var(--brand-accent-soft);
-}
-
-html[data-theme="dark"] .pst-scrollable-table-container table tr:nth-child(even) {
-  background: var(--brand-dark-table-stripe-bg);
-}
-
-.pst-scrollable-table-container table th,
-.pst-scrollable-table-container table td {
-  padding: 0.6rem 0.8rem;
-}
-
-/* -- Admonitions ----------------------------------------------- */
-
-/* Shared base for all admonition types */
-.admonition {
-  border-radius: 0 8px 8px 0;
-  border-left-width: 4px;
-  border-left-style: solid;
-  margin: 1rem 0;
-  padding: 0.75rem 1rem;
-}
-
-.admonition .admonition-title {
-  font-weight: 600;
-  margin: -0.75rem -1rem 0.5rem;
-  padding: 0.4rem 1rem;
-  border-radius: 0 8px 0 0;
-}
-
-/* note: green (brand accent) */
-.admonition.note,
-div.admonition.note {
-  border-left-color: var(--brand-accent-strong);
-  background: var(--brand-accent-soft);
-}
-
-.admonition.note .admonition-title,
-div.admonition.note .admonition-title {
-  background: var(--brand-accent-strong);
-  color: var(--brand-text-on-accent);
-}
-
-/* warning: amber */
-.admonition.warning,
-div.admonition.warning {
-  border-left-color: #d97706;
-  background: #fffbeb;
-}
-
-.admonition.warning .admonition-title,
-div.admonition.warning .admonition-title {
-  background: #d97706;
-  color: white;
-}
-
-/* tip: blue (brand link) */
-.admonition.tip,
-div.admonition.tip {
-  border-left-color: var(--brand-link);
-  background: #eff6ff;
-}
-
-.admonition.tip .admonition-title,
-div.admonition.tip .admonition-title {
-  background: var(--brand-link);
-  color: white;
-}
-
-/* important: deep green */
-.admonition.important,
-div.admonition.important {
-  border-left-color: var(--brand-accent-deep);
-  background: #ecfdf5;
-}
-
-.admonition.important .admonition-title,
-div.admonition.important .admonition-title {
-  background: var(--brand-accent-deep);
-  color: white;
-}
-
-/* danger: red */
-.admonition.danger,
-div.admonition.danger,
-.admonition.error,
-div.admonition.error {
-  border-left-color: #dc2626;
-  background: #fef2f2;
-}
-
-.admonition.danger .admonition-title,
-div.admonition.danger .admonition-title,
-.admonition.error .admonition-title,
-div.admonition.error .admonition-title {
-  background: #dc2626;
-  color: white;
-}
-
-/* seealso: purple */
-.admonition.seealso,
-div.admonition.seealso {
-  border-left-color: #7c3aed;
-  background: #f5f3ff;
-}
-
-.admonition.seealso .admonition-title,
-div.admonition.seealso .admonition-title {
-  background: #7c3aed;
-  color: white;
-}
-
-/* Dark mode: all admonitions share the dark surface */
-html[data-theme="dark"] .admonition {
-  background: var(--brand-dark-quote-bg);
-}
-
-html[data-theme="dark"] .admonition .admonition-title {
-  opacity: 0.9;
-}
-
-/* -- kbd styling ------------------------------------------------ */
-
-kbd,
-.kbd {
-  background: var(--brand-accent-strong);
-  color: var(--brand-text-on-accent);
-  border-radius: 4px;
-  padding: 0.15em 0.5em;
-  border: none;
-  box-shadow: 0 2px 0 var(--brand-accent-deep);
-  font-size: 0.8em;
-  font-family: var(--brand-font-main);
-}
-
-/* -- Sidebar active link (light mode) --------------------------- */
-
-html[data-theme="light"] .bd-sidebar-primary .nav-link.active {
-  color: var(--brand-link-active) !important;
-  background: var(--brand-accent-soft) !important;
-  border-left: 3px solid var(--brand-accent-strong) !important;
-  font-weight: 600;
-}
-
-/* -- Sidebar caption text: deep green, mint reads too faint on white -- */
-
-.bd-sidebar-primary .caption-text {
-  color: var(--brand-accent-deep) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.04em;
-}
-
-/* -- Sidebar search button (green) ------------------------------ */
-
-.sidebar-primary-item .search-button-field {
-  border-color: var(--brand-accent-strong) !important;
-}
-
-.sidebar-primary-item .search-button-field:hover {
-  border-color: var(--brand-accent-deep) !important;
-}
-
-/* -- TOC active item -------------------------------------------- */
-
-nav#pst-page-toc-nav .nav-link.active {
-  border-left: 3px solid var(--brand-accent-strong);
-  color: var(--brand-accent-deep) !important;
-  font-weight: 600;
-}
-
-/* -- Card titles: deep green on light, mint on dark ------------- */
-
-.sd-card-title {
-  color: var(--brand-accent-deep) !important;
-  font-weight: 600;
-}
-
-html[data-theme="dark"] .sd-card-title,
-html[data-theme="dark"] nav#pst-page-toc-nav .nav-link.active,
-html[data-theme="dark"] .bd-sidebar-primary .caption-text {
-  color: var(--brand-accent) !important;
-}
-
-/* -- Dark theme specific overrides ------------------------------ */
-
-html[data-theme="dark"] .bd-sidebar-primary {
-  background: linear-gradient(180deg, var(--brand-dark-surface-gradient-from) 0%, var(--brand-dark-surface-gradient-to) 100%) !important;
-  border-right: 1px solid var(--brand-dark-surface-border) !important;
-}
-
-html[data-theme="dark"] .bd-sidebar-primary a,
-html[data-theme="dark"] .bd-sidebar-primary .nav-link {
-  color: var(--brand-dark-sidebar-link) !important;
-}
-
-html[data-theme="dark"] .bd-sidebar-primary .nav-link:hover {
-  color: var(--brand-dark-sidebar-link-hover) !important;
-  background: var(--brand-dark-sidebar-link-hover-bg) !important;
-}
-
-html[data-theme="dark"] .bd-sidebar-primary .nav-link.active {
-  color: var(--brand-dark-sidebar-link-active) !important;
-  background: var(--brand-dark-sidebar-link-active-bg) !important;
-  border-left: 3px solid var(--brand-accent) !important;
-}
-
-html[data-theme="dark"] .hero-section {
-  color: var(--brand-dark-text-muted);
-}
-
-/* -- Primary sidebar dialog fix: slide from left, not centered - */
-
-#pst-primary-sidebar-modal {
+.bd-article-container :is(code, .docutils.literal) {
+  padding: 0.125em 0.35em;
   border: 0;
-  height: 100vh;
-  left: 0;
-  margin: 0;
-  max-height: 100vh;
-  max-width: 350px;
-  overflow-y: auto;
-  padding: 1rem;
-  position: fixed;
-  top: 0;
-  width: 75%;
-  z-index: 1055;
-  background: var(--pst-color-background);
-  color: var(--pst-color-text-base);
+  border-radius: 5px;
+  background: var(--kg-tint);
+  color: inherit;
+  font-size: 0.875em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-#pst-primary-sidebar-modal[open] {
-  display: flex;
-  flex-direction: column;
+/* A docs page shows characters, not ligatures: >-< in a file name has to stay three signs. */
+.bd-article-container :is(code, pre, .docutils.literal, kbd) {
+  font-variant-ligatures: none;
 }
 
-#pst-primary-sidebar-modal::backdrop {
-  background-color: rgba(0, 0, 0, 0.5);
+/* Inline code keeps its spaces and wraps only when it must: break-all split short names like ruff in a table cell. */
+.bd-article-container section code,
+.bd-article-container section .docutils.literal,
+.bd-article-container section span.pre {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
 }
-
-html[data-theme="dark"] #pst-primary-sidebar-modal {
-  background: linear-gradient(180deg, var(--brand-dark-surface-gradient-from) 0%, var(--brand-dark-surface-gradient-to) 100%);
-  border-right: 1px solid var(--brand-dark-surface-border);
-}
-
-html[data-theme="light"] #pst-primary-sidebar-modal {
-  background: linear-gradient(180deg, var(--brand-surface-gradient-from) 0%, var(--brand-surface-gradient-to) 100%);
-  border-right: 1px solid var(--brand-surface-border);
-}
-
-/* -- Force long links / URLs to wrap on narrow screens --------- */
 
 .bd-article-container section,
 .bd-article-container section a,
-.bd-article-container section a code,
-.bd-article-container section a .pre,
-.bd-article-container section code,
-.bd-article-container section .docutils.literal,
-.pst-scrollable-table-container th,
-.pst-scrollable-table-container td {
-  overflow-wrap: break-word !important;
-  word-break: normal !important;
-  hyphens: none !important;
+.pst-scrollable-table-container :is(th, td) {
+  overflow-wrap: break-word;
+  hyphens: none;
 }
 
-/* Only inline code keeps its spaces: on a section, pre-wrap rendered every source newline as a blank line. */
-.bd-article-container section code,
-.bd-article-container section .docutils.literal {
-  white-space: pre-wrap !important;
-}
-
-/* Inline code wraps only when it must: break-all split short names like ruff in a table cell. */
-.bd-article-container section span.pre {
-  white-space: pre-wrap !important;
-  word-break: normal !important;
-  overflow-wrap: break-word !important;
-  hyphens: none !important;
-}
-
-/* Code blocks: tcolorbox brand look — accent border, dark bg, rounded corners.
-   Matches brand-code-block.tex (colframe=greenAccent, colback=shadecolor =
-   brandSyntaxBg #0d1117, arc=2mm). The dark code palette is the single brand
-   look: LaTeX PDFs (book + slides), PPTX and the Sphinx site all use it. */
+/* -- Code blocks: dark in both schemes, as in the book and the slides -- */
 
 .bd-content div.highlight {
-  border: 1px solid var(--brand-accent);
-  border-radius: 8px;
-  background: var(--brand-dark-code-bg);
+  position: relative;
+  color-scheme: dark;
   overflow: hidden;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
+  background: var(--kg-panel);
 }
 
 .bd-content div.highlight pre {
-  white-space: pre !important;
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
   margin: 0;
-  padding: 0.75rem 1rem;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  color: var(--brand-dark-text-base);
-}
-
-html[data-theme="dark"] .bd-content div.highlight {
-  border-color: var(--brand-dark-code-border);
-}
-
-/* Article container: fill width on small viewports ------------- */
-
-.bd-main .bd-content .bd-article-container {
-  max-width: 1100px;
-  width: 100%;
-}
-
-/* -- Secondary sidebar dialog: slide from the right on mobile -- */
-
-#pst-secondary-sidebar-modal {
+  padding: 0.875rem 1.125rem;
   border: 0;
-  height: 100vh;
-  margin: 0;
-  max-height: 100vh;
-  max-width: 350px;
-  overflow-y: auto;
-  padding: 1rem;
-  position: fixed;
-  right: 0;
-  top: 0;
-  width: 75%;
-  z-index: 1055;
-  background: var(--pst-color-background);
-  color: var(--pst-color-text-base);
+  border-radius: 0;
+  background: transparent;
+  color: var(--kg-text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kg-line) transparent;
 }
 
-#pst-secondary-sidebar-modal[open] {
-  display: flex;
-  flex-direction: column;
+/* An emphasised line reaches from edge to edge. */
+.bd-content div.highlight .hll {
+  margin: 0 -1.125rem;
+  padding: 0 1.125rem;
+  background: var(--kg-tint);
 }
 
-#pst-secondary-sidebar-modal::backdrop {
-  background-color: rgba(0, 0, 0, 0.5);
+div.literal-block-wrapper {
+  border: 0;
 }
 
-html[data-theme="dark"] #pst-secondary-sidebar-modal {
-  background: linear-gradient(180deg, var(--brand-dark-surface-gradient-from) 0%, var(--brand-dark-surface-gradient-to) 100%);
-  border-left: 1px solid var(--brand-dark-surface-border);
+div.literal-block-wrapper div.code-block-caption {
+  padding: 0 0 0.5rem;
+  border: 0;
+  color: var(--kg-text-muted);
+  font-size: 0.9375rem;
 }
 
-html[data-theme="light"] #pst-secondary-sidebar-modal {
-  background: linear-gradient(180deg, var(--brand-surface-gradient-from) 0%, var(--brand-surface-gradient-to) 100%);
-  border-left: 1px solid var(--brand-surface-border);
+/* copy-code.js puts one on each block; a finger has no hover, so there it always shows. */
+.kg-copy {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--kg-line);
+  border-radius: 8px;
+  background: var(--kg-panel);
+  color: var(--kg-text-muted);
+  cursor: pointer;
 }
 
-/* -- Mobile responsive overrides ------------------------------- */
-
-/* A card grid is as wide as the text above it. */
-.bd-article .sd-container-fluid {
-  padding-inline: 0;
+.kg-copy:hover,
+.kg-copy[data-copied] {
+  background: var(--kg-tint);
+  color: var(--kg-accent);
 }
 
-.bd-article .sd-container-fluid > .sd-row {
-  margin-inline: calc(-0.5 * var(--sd-gutter-x));
+.kg-copy:focus-visible {
+  outline: 3px solid var(--kg-link);
+  outline-offset: 1px;
 }
 
-@media (max-width: 575.98px) {
-  /* sphinx-design lays cards out as flex items, so one column is a full-width item. */
-  .sd-row > .sd-col {
-    flex: 0 0 100%;
-    width: 100%;
+@media (hover: hover) {
+  .kg-copy:not(:focus-visible, [data-copied]) {
+    opacity: 0;
   }
 
-  /* A project's name is one long word: it shrinks instead of breaking. */
-  .bd-article-container section h1 {
-    font-size: clamp(1.6rem, 8.4vw, 2.5rem);
+  div.highlight:hover .kg-copy {
+    opacity: 1;
   }
 }
 
-/* Tables: horizontal scroll on narrow viewports ---------------- */
+/* -- Quotes, keys ------------------------------------------------ */
+
+.bd-article-container blockquote {
+  margin: 1.25rem 0;
+  padding: 0.125rem 0 0.125rem 1.25rem;
+  border-left: 3px solid var(--kg-mark);
+  background: none;
+  color: var(--kg-text-muted);
+}
+
+html[data-theme] kbd {
+  padding: 0.125em 0.45em;
+  border: 1px solid var(--kg-line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  box-shadow: none;
+  background: var(--kg-panel);
+  color: var(--kg-text-muted);
+  font-family: var(--brand-font-main);
+  font-size: 0.8125em;
+}
+
+/* -- Tables: ruled, not filled; a wide one scrolls by itself ------- */
 
 .pst-scrollable-table-container {
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin-bottom: 1rem;
+  margin: 1.25rem 0;
 }
 
 .pst-scrollable-table-container table {
   width: 100%;
-  min-width: 0;
+  margin: 0;
+  border: 0;
 }
 
-/* -- Two-column layouts from markdown ::: {.columns} ---------- */
+.pst-scrollable-table-container table :is(th, td) {
+  padding: 0.625rem 1.25rem 0.625rem 0;
+  border: 0 solid var(--kg-line);
+  border-bottom-width: 1px;
+  vertical-align: top;
+}
 
-.bd-article-container section div.columns {
+.pst-scrollable-table-container table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.pst-scrollable-table-container table thead tr {
+  border-color: var(--kg-line);
+}
+
+.pst-scrollable-table-container table thead th {
+  border-bottom-width: 2px;
+  color: var(--kg-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.pst-scrollable-table-container table > :not(caption) > * > * {
+  background: none;
+  box-shadow: none;
+}
+
+/* -- Admonitions: one shape, one tone each ------------------------ */
+
+.bd-article-container div.admonition {
+  --kg-tone: var(--kg-link);
+  /* The theme's shadow is !important; its colour is not. */
+  --pst-color-shadow: transparent;
+  margin: 1.5rem 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid color-mix(in srgb, var(--kg-tone) 35%, var(--kg-page));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--kg-tone) 6%, var(--kg-page));
+}
+
+.bd-article-container div.admonition:is(.tip, .hint, .important, .seealso) {
+  --kg-tone: var(--kg-accent);
+}
+
+.bd-article-container div.admonition:is(.warning, .caution, .attention) {
+  --kg-tone: var(--kg-warning);
+}
+
+.bd-article-container div.admonition:is(.danger, .error) {
+  --kg-tone: var(--kg-danger);
+}
+
+html[data-theme] .bd-article-container div.admonition > .admonition-title {
+  margin: 0 0 0.375rem;
+  padding: 0 0 0 1.625rem;
+  background: none;
+  color: var(--kg-tone);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.bd-article-container div.admonition > .admonition-title::after {
+  top: 0;
+  margin: 0;
+  color: var(--kg-tone);
+}
+
+.bd-article-container div.admonition p.admonition-title ~ * {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+/* -- Previous and next: the whole panel is the link --------------- */
+
+/* As wide as the article above it, whose padding this is. */
+.prev-next-footer {
+  padding: 1.5rem 2rem 3rem;
+}
+
+.prev-next-area {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.5rem;
-  margin: 1rem 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
-.bd-article-container section div.column {
-  min-width: 0;
+.prev-next-area a {
+  float: none;
+  max-width: none;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
 }
 
-@media (max-width: 768px) {
-  .bd-article-container section div.columns {
-    grid-template-columns: 1fr;
+.prev-next-area a:hover {
+  border-color: var(--kg-mark);
+  background: var(--kg-tint);
+}
+
+.prev-next-area a.right-next {
+  grid-column: 2;
+  justify-content: flex-end;
+}
+
+@media (max-width: 599.98px) {
+  .prev-next-footer {
+    padding-inline: 1rem;
+  }
+
+  .prev-next-area {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prev-next-area a.right-next {
+    grid-column: 1;
   }
 }
 
-/* -- Tab sets from markdown ::: {.tab-set} -------------------- */
-
-.bd-article-container section div.tab-set {
-  border: 1px solid var(--brand-surface-border);
-  border-radius: 8px;
-  overflow: hidden;
-  margin: 1rem 0;
+.prev-next-area a p.prev-next-title,
+.prev-next-area a:hover p.prev-next-title {
+  color: var(--kg-text);
+  font-size: 1rem;
+  text-decoration: none;
 }
 
-html[data-theme="dark"] .bd-article-container section div.tab-set {
-  border-color: var(--brand-dark-surface-border);
+.prev-next-area .prev-next-subtitle {
+  font-size: 0.875rem;
 }
 
-.bd-article-container section div.tab-set > div.tab {
-  display: none;
-  padding: 1rem;
+footer.bd-footer-content {
+  border-top-color: var(--kg-line);
+  color: var(--kg-text-muted);
 }
 
-.bd-article-container section div.tab-set > div.tab:first-child {
-  display: block;
+/* -- Pictures: dark mode leaves them as they are ------------------ */
+
+.bd-article-container img {
+  max-width: 100%;
+  height: auto;
 }
 
-/* Tab labels */
-.bd-article-container section div.tab-labels {
+/* A README centres its pictures in a <div align="center">. */
+.bd-article-container div[align="center"] {
+  margin: 1.5rem 0;
+}
+
+.bd-article-container div[align="center"] img {
+  border-radius: 10px;
+}
+
+html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
+  border-radius: 0;
+  background: none;
+  filter: none;
+}
+
+/* -- The start page: name, tagline and first steps beside one picture (hero.py) -- */
+
+.kg-hero {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) clamp(13rem, 32%, 19rem);
+  gap: 1.5rem 3rem;
+  align-items: center;
+  margin: 0.75rem 0 2.5rem;
+}
+
+.kg-hero:has(.kg-hero__shot) {
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 1.1fr);
+}
+
+.bd-article-container .kg-hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 1.1rem + 3.4vw, 3.25rem);
+}
+
+.kg-hero__lead {
+  margin: 1rem 0 0;
+  color: var(--kg-text-muted);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.kg-hero__actions {
   display: flex;
-  border-bottom: 2px solid var(--brand-surface-border);
-  background: var(--brand-surface-soft);
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 1.75rem 0 0;
 }
 
-html[data-theme="dark"] .bd-article-container section div.tab-labels {
-  border-bottom-color: var(--brand-dark-surface-border);
-  background: var(--brand-dark-code-bg);
+/* A picture of the demo is the way into it. */
+.kg-hero__shot,
+.kg-demo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--kg-line);
+  border-radius: 14px;
+  background: var(--kg-panel);
 }
 
-.bd-article-container section div.tab-labels span {
-  padding: 0.5rem 1rem;
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 0.9em;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
-  color: var(--brand-text-main);
+:is(.kg-hero__shot, .kg-demo) img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
-html[data-theme="dark"] .bd-article-container section div.tab-labels span {
-  color: var(--brand-dark-text-muted);
+.kg-demo {
+  max-width: none;
+  margin: 1.5rem 0;
 }
 
-.bd-article-container section div.tab-labels span.active,
-.bd-article-container section div.tab-labels span:first-child {
-  color: var(--brand-accent-strong);
-  border-bottom-color: var(--brand-accent-strong);
+/* The button on the picture says what a click does; the whole picture is the link. */
+.kg-demo__open {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
 }
 
-html[data-theme="dark"] .bd-article-container section div.tab-labels span.active {
-  color: var(--brand-accent);
-  border-bottom-color: var(--brand-accent);
+:is(.kg-hero__shot, .kg-demo):hover {
+  border-color: var(--kg-mark);
+}
+
+:is(.kg-hero__shot, .kg-demo):focus-visible {
+  outline: 3px solid var(--kg-link);
+  outline-offset: 3px;
+}
+
+/* A lead that hero.py did not reach still reads as one. */
+.hero-section {
+  margin: 0.25rem 0 2rem;
+  color: var(--kg-text-muted);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 767.98px) {
+  .kg-hero,
+  .kg-hero:has(.kg-hero__shot) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A small sky over the name; a demo's picture stays below its button. */
+  .kg-hero kg-sky {
+    order: -1;
+    width: 6.5rem;
+  }
+
+  .kg-hero__actions .kg-button {
+    flex: 1 1 100%;
+  }
+}
+
+/* -- Cards: one ruled index instead of loose boxes ----------------- */
+
+.bd-article .sd-container-fluid {
+  margin: 1.5rem 0;
+  padding: 0;
+}
+
+.bd-article .sd-container-fluid:has(.sd-card) {
+  overflow: hidden;
+  border: 1px solid var(--kg-line);
+  border-radius: 14px;
+  background: var(--kg-panel);
+}
+
+/* Each cell draws its right and lower rule; the row hangs over by one pixel, so none doubles the frame. */
+.bd-article .sd-container-fluid > .sd-row:has(.sd-card) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  margin: 0 -1px -1px 0;
+}
+
+.bd-article .sd-row:has(.sd-card) > .sd-col {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.bd-content .sd-card.sd-card {
+  width: 100%;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
+  background: none;
+  box-shadow: none !important;
+}
+
+.bd-content .sd-row .sd-card {
+  border-width: 0 1px 1px 0;
+  border-radius: 0;
+}
+
+.bd-content .sd-card.sd-card-hover:hover {
+  border-color: var(--kg-line);
+  background: var(--kg-tint);
+  transform: none;
+}
+
+.bd-content .sd-card .sd-card-body {
+  padding: 1rem 1.25rem 1.125rem;
+  background: none;
+}
+
+.bd-content .sd-card .sd-card-title,
+html[data-theme="dark"] .bd-content .sd-card .sd-card-title {
+  margin-bottom: 0.25rem;
+  color: var(--kg-accent);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-shadow: none;
+}
+
+.bd-content .sd-card .sd-card-text {
+  color: var(--kg-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.bd-content .sd-card .sd-stretched-link:focus-visible::after {
+  outline-offset: -3px;
 }
 
 /* -- The family menu: every Kataglyphis site, above every page --- */
 
+/* The API pages take this section too (the hub's docs-family-menu.py): it uses the tokens above and nothing else. */
+
 .kg-family {
+  color-scheme: light;
   position: relative;
   /* Over the sticky article header, under the sidebar and search dialogs. */
   z-index: 1025;
-  background: var(--brand-accent-deep);
+  background: light-dark(var(--brand-accent-deep), var(--kg-page));
+  box-shadow: inset 0 -1px 0 light-dark(transparent, var(--kg-line));
   color: var(--brand-white);
   font-family: var(--brand-font-main);
   font-size: 0.875rem;
   line-height: 1.25;
+}
+
+html[data-theme="dark"] .kg-family {
+  color-scheme: dark;
 }
 
 .kg-family__inner {
@@ -694,8 +854,7 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
   padding: 0 0.75rem;
 }
 
-.kg-family .kg-family__home,
-.kg-family .kg-family__current {
+.kg-family :is(.kg-family__home, .kg-family__current, .kg-family__demo) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -711,23 +870,37 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
   opacity: 0.85;
 }
 
-.kg-family .kg-family__home:hover,
-.kg-family .kg-family__current:hover,
+.kg-family :is(.kg-family__home, .kg-family__current, .kg-family__demo):hover,
 .kg-family__switch[open] .kg-family__current {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(255 255 255 / 12%);
   color: var(--brand-white);
   opacity: 1;
 }
 
-.kg-family .kg-family__home:focus-visible,
-.kg-family .kg-family__current:focus-visible,
-.kg-family .kg-family__site:focus-visible {
+.kg-family :is(.kg-family__home, .kg-family__current, .kg-family__demo, .kg-family__site, .kg-family__open):focus-visible {
   outline: 2px solid var(--brand-accent);
   outline-offset: 2px;
 }
 
 .kg-family__sep {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(255 255 255 / 45%);
+}
+
+/* The demos in the bar itself; a narrow screen finds them in the panel. */
+.kg-family__demos {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.kg-family .kg-family__demo {
+  gap: 0.375rem;
+}
+
+.kg-family__play {
+  color: var(--brand-accent);
 }
 
 .kg-family__tile {
@@ -765,11 +938,11 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
   max-height: calc(100vh - 4.5rem);
   overflow-y: auto;
   padding: 0.5rem;
-  border: 1px solid var(--brand-surface-border);
+  border: 1px solid var(--kg-line);
   border-radius: 12px;
-  background: var(--brand-white);
-  color: var(--brand-text-main);
-  box-shadow: 0 18px 40px rgba(14, 39, 28, 0.18);
+  background: var(--kg-panel);
+  color: var(--kg-text);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 22%);
 }
 
 .kg-family__switch[open] .kg-family__panel {
@@ -802,9 +975,8 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
   text-decoration: none;
 }
 
-.kg-family .kg-family__site:hover,
-.kg-family .kg-family__site[aria-current] {
-  background: var(--brand-accent-soft);
+.kg-family .kg-family__site:is(:hover, [aria-current]) {
+  background: var(--kg-tint);
   color: inherit;
 }
 
@@ -815,7 +987,7 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
 }
 
 .kg-family__site[aria-current] .kg-family__logo {
-  box-shadow: 0 0 0 2px var(--brand-white), 0 0 0 4px var(--brand-accent-strong);
+  box-shadow: 0 0 0 2px var(--kg-panel), 0 0 0 4px var(--kg-mark);
 }
 
 .kg-family__text {
@@ -831,44 +1003,37 @@ html[data-theme="dark"] .bd-article-container section div.tab-labels span.active
 }
 
 .kg-family__summary {
-  color: var(--pst-color-text-muted);
+  color: var(--kg-text-muted);
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+
+/* A site's live demo, under its own entry: as far in as the text above it. */
+.kg-family .kg-family__open {
+  display: inline-block;
+  margin: 0 0 0.375rem 3.875rem;
+  padding: 0.1875rem 0;
+  color: var(--kg-link);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kg-family .kg-family__open:hover {
+  color: var(--kg-link-hover);
+  text-decoration: underline;
 }
 
 .kg-family__check {
   flex: none;
   margin-left: auto;
-  color: var(--brand-accent-deep);
+  color: var(--kg-accent);
 }
 
-html[data-theme="dark"] .kg-family {
-  background: var(--brand-dark-surface-gradient-to);
-  box-shadow: inset 0 -1px 0 var(--brand-dark-surface-border);
-}
-
-html[data-theme="dark"] .kg-family__panel {
-  border-color: var(--brand-dark-surface-border);
-  background: var(--brand-dark-surface-gradient-from);
-  color: var(--brand-dark-text-base);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-html[data-theme="dark"] .kg-family .kg-family__site:hover,
-html[data-theme="dark"] .kg-family .kg-family__site[aria-current] {
-  background: var(--brand-dark-sidebar-link-active-bg);
-}
-
-html[data-theme="dark"] .kg-family__site[aria-current] .kg-family__logo {
-  box-shadow: 0 0 0 2px var(--brand-dark-surface-gradient-from), 0 0 0 4px var(--brand-accent);
-}
-
-html[data-theme="dark"] .kg-family__summary {
-  color: var(--brand-dark-text-muted);
-}
-
-html[data-theme="dark"] .kg-family__check {
-  color: var(--brand-accent);
+@media (max-width: 767.98px) {
+  .kg-family__demos {
+    display: none;
+  }
 }
 
 /* Narrow screens: the family keeps its logo, the panel spans the width, one column. */
@@ -910,6 +1075,6 @@ html[data-theme="dark"] .kg-family__check {
 
 .kg-family-footer {
   margin: 0;
-  color: var(--pst-color-text-muted);
+  color: var(--kg-text-muted);
   font-size: 0.875rem;
 }

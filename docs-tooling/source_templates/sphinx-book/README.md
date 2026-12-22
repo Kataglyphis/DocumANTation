@@ -83,5 +83,5 @@ setup_theme(globals(), ..., html_css_files_extra=["css/my-project.css"])
 
 ```css
 /* docs/_static/css/my-project.css */
-.my-thing { color: var(--brand-accent-strong); border: 1px solid var(--brand-surface-border); }
+.my-thing { color: var(--kg-accent); border: 1px solid var(--kg-line); }
 ```

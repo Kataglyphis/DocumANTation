@@ -1,0 +1,114 @@
+/* rustdoc names its theme on the html element; ayu is dark too. Its variables read the roles once, for every theme. */
+:root {
+  color-scheme: light;
+}
+
+:root:is([data-theme="dark"], [data-theme="ayu"]) {
+  color-scheme: dark;
+}
+
+:root,
+:root[data-theme] {
+  --main-background-color: var(--kg-page);
+  --main-color: var(--kg-text);
+  --sidebar-background-color: var(--kg-page);
+  --sidebar-background-color-hover: var(--kg-tint);
+  --sidebar-border-color: var(--kg-line);
+  --sidebar-link-color: var(--kg-text-muted);
+  --sidebar-current-link-background-color: var(--kg-tint);
+  --src-sidebar-background-selected: var(--kg-tint);
+  --src-sidebar-background-hover: var(--kg-tint);
+  --sidebar-resizer-hover: var(--kg-mark);
+  --sidebar-resizer-active: var(--kg-mark);
+  --scrollbar-track-background-color: transparent;
+  --scrollbar-thumb-background-color: var(--kg-line);
+  --scrollbar-color: var(--kg-line) transparent;
+  --headings-border-bottom-color: var(--kg-line);
+  --border-color: var(--kg-line);
+  --button-background-color: var(--kg-panel);
+  --settings-input-color: var(--kg-accent);
+  --settings-button-color: var(--kg-text);
+  --right-side-color: var(--kg-text-muted);
+  --code-block-background-color: var(--kg-panel);
+  --codeblock-link-background: var(--kg-tint);
+  --table-alt-row-background-color: transparent;
+  --link-color: var(--kg-link);
+  --type-link-color: var(--kg-accent);
+  --trait-link-color: var(--kg-accent);
+  --macro-link-color: var(--kg-accent);
+  --function-link-color: var(--kg-warning);
+  --assoc-item-link-color: var(--kg-link);
+  --keyword-link-color: var(--kg-link);
+  --attribute-link-color: var(--kg-link);
+  --mod-link-color: var(--kg-link);
+  --search-color: var(--kg-text);
+  --search-input-focused-border-color: var(--kg-link);
+  --search-result-link-focus-background-color: var(--kg-tint);
+  --search-result-border-color: var(--kg-line);
+  --search-results-alias-color: var(--kg-text);
+  --search-results-grey-color: var(--kg-text-muted);
+  --search-tab-title-count-color: var(--kg-text-muted);
+  --search-tab-button-selected-background: var(--kg-page);
+  --search-tab-button-selected-border-top-color: var(--kg-mark);
+  --search-tab-button-not-selected-background: var(--kg-tint);
+  --search-tab-button-not-selected-border-top-color: var(--kg-tint);
+  --stab-background-color: var(--kg-tint);
+  --stab-code-color: var(--kg-text);
+  --warning-border-color: var(--kg-warning);
+  --target-background-color: color-mix(in srgb, var(--kg-sky-sun) 22%, transparent);
+  --target-border-color: var(--kg-sky-sun);
+  --src-line-number-highlighted-background-color: color-mix(in srgb, var(--kg-sky-sun) 22%, transparent);
+  --src-line-numbers-span-color: var(--kg-text-muted);
+  --kbd-color: var(--kg-text);
+  --kbd-background: var(--kg-panel);
+  --kbd-box-shadow-color: var(--kg-line);
+  --code-attribute-color: var(--kg-text-muted);
+  --code-highlight-kw-color: var(--kg-code-keyword);
+  --code-highlight-kw-2-color: var(--kg-code-keyword);
+  --code-highlight-self-color: var(--kg-code-keyword);
+  --code-highlight-question-mark-color: var(--kg-code-keyword);
+  --code-highlight-lifetime-color: var(--kg-code-preprocessor);
+  --code-highlight-attribute-color: var(--kg-code-preprocessor);
+  --code-highlight-macro-color: var(--kg-code-function);
+  --code-highlight-prelude-color: var(--kg-code-constant);
+  --code-highlight-prelude-val-color: var(--kg-code-constant);
+  --code-highlight-number-color: var(--kg-code-constant);
+  --code-highlight-literal-color: var(--kg-code-constant);
+  --code-highlight-string-color: var(--kg-code-string);
+  --code-highlight-comment-color: var(--kg-code-comment);
+  --code-highlight-doc-comment-color: var(--kg-code-comment);
+  /* rustdoc's text faces, Fira Sans and Source Serif, give way to the brand's. */
+  --font-family: var(--brand-font-main);
+}
+
+:is(h1, h2, h3, h4, h5, h6),
+:is(.sidebar, rustdoc-topbar, rustdoc-toolbar, .search-input, .sub-heading, .rustdoc-breadcrumbs, .out-of-band, .search-switcher, .search-results .result-name),
+:is(.item-table dt > a, span.since, a.src, summary.hideme, ul.all-items) {
+  font-family: var(--brand-font-main);
+}
+
+.main-heading h1 {
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+
+.rustdoc .docblock :is(h2, h3, h4) {
+  border-bottom: 0;
+  font-weight: 650;
+}
+
+.docblock :is(p, li) {
+  max-width: 46rem;
+}
+
+nav.sidebar {
+  border-right: 1px solid var(--kg-line);
+}
+
+/* Code: dark in both themes, as on the docs site. */
+.example-wrap > pre {
+  color-scheme: dark;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
+  color: var(--kg-text);
+}

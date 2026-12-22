@@ -49,15 +49,16 @@ def test_text_and_headings_use_the_brand_font():
 def test_brand_exposes_the_documented_tokens():
     tokens = brand()
     assert tokens["colors"]["accent"].startswith("#")
-    assert tokens["colors_dark"]["link"].startswith("#")
+    light, dark = tokens["roles"]["link"]
+    assert light.startswith("#") and dark.startswith("#") and light != dark
     assert tokens["fonts"]["main"]
 
 
 def test_brand_has_no_unresolved_aliases():
     """The packaged copy is the resolved one -- consumers need no alias support."""
-    for section in ("colors", "colors_dark", "syntax", "syntax_dark"):
+    for section in ("colors", "roles", "syntax", "syntax_dark"):
         for key, value in brand()[section].items():
-            assert not str(value).startswith("@"), f"{section}.{key} still an alias"
+            assert "@" not in str(value), f"{section}.{key} still an alias"
 
 
 def test_brand_is_immune_to_caller_mutation():
@@ -97,7 +98,7 @@ def test_dartdoc_css_ships_with_the_package_as_the_repo_copy():
     assert css.read_bytes() == repo_copy.read_bytes()
 
 
-@pytest.mark.parametrize("name", ["brand-css", "dartdoc-css"])
+@pytest.mark.parametrize("name", ["brand-css", "dartdoc-css", "rustdoc-css"])
 def test_the_path_command_prints_an_existing_sheet(name: str):
     out = subprocess.run(
         [sys.executable, "-m", "sphinx_kataglyphis", "path", name],
@@ -170,7 +171,8 @@ def test_extras_extend_rather_than_replace(conf):
         html_css_files_extra=["css/mine.css"],
     )
     assert {"myst_parser", "sphinx_design", "sphinx.ext.autodoc"} <= set(conf["extensions"])
-    assert conf["html_css_files"] == ["css/fonts.css", "css/custom.css", "css/mine.css"]
+    own = ["css/fonts.css", "css/parts.css", "css/custom.css"]
+    assert conf["html_css_files"] == [*own, "css/mine.css"]
     assert conf["html_theme_options"]["show_toc_level"] == 9
     # Extending options must not drop the rest of the baseline.
     assert conf["html_theme_options"]["pygments_light_style"] == "kataglyphis-dark"
@@ -185,6 +187,13 @@ def test_repository_button_only_when_there_is_a_repository(conf):
     setup_theme(other, repository_url="https://github.com/org/repo")
     assert other["html_theme_options"]["use_repository_button"] is True
     assert other["html_theme_options"]["repository_url"] == "https://github.com/org/repo"
+
+
+def test_a_first_visit_gets_the_browsers_colour_scheme(conf):
+    """Without a default mode pydata's script logs an error before it falls back to this."""
+    conf["html_context"] = {"mine": 1}
+    setup_theme(conf)
+    assert conf["html_context"] == {"mine": 1, "default_mode": "auto"}
 
 
 def test_conf_py_metadata_wins_over_the_defaults(conf):
@@ -341,7 +350,7 @@ def test_the_scaffolded_overrides_file_teaches_tokens_not_literals(tmp_path, mon
     monkeypatch.setattr("sys.argv", ["sphinx-kataglyphis", "scaffold", str(dest)])
     sphinx_kataglyphis.main()
     css = (dest / "_static" / "css" / "custom-overrides.css").read_text(encoding="utf-8")
-    assert "var(--brand-" in css
+    assert "var(--kg-" in css
     assert not _re.search(r"#[0-9a-fA-F]{6}\b", css)
 
 

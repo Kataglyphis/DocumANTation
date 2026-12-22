@@ -26,15 +26,20 @@ IDENTITY_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-identity.tex"
 # The dark palette drives every code block: book, slides, pptx and web.
 SYNTAX_THEME_DARK = REPO_ROOT / "md2pdfLib/themes/pygments.theme"
 PYGMENTS_MODULE = REPO_ROOT / "sphinx-kataglyphis-theme/sphinx_kataglyphis/highlight.py"
-# Standalone token sheet for non-Sphinx web projects (the Flutter site).
+PACKAGE = REPO_ROOT / "sphinx-kataglyphis-theme" / "sphinx_kataglyphis"
+# The hand-written parts every web page shares: buttons, the sky compass, the start screen.
+PARTS_CSS = PACKAGE / "_static/css/parts.css"
+# Tokens and parts in one sheet, for web pages outside the Sphinx theme, such as the app shells.
 BRAND_CSS = REPO_ROOT / "style" / "brand.css"
 # Appended to `dart doc`'s styles.css by ANTfrastructure's linux/scripts/lib/dartdoc-build.sh.
 DARTDOC_CSS = REPO_ROOT / "style" / "dartdoc.css"
 # The packaged copy, so a project with only the released wheel reaches the same sheet.
-DARTDOC_CSS_PACKAGED = REPO_ROOT / "sphinx-kataglyphis-theme/sphinx_kataglyphis/dartdoc.css"
-# The one web stylesheet, shipped by the theme package; do not add a second target.
+DARTDOC_CSS_PACKAGED = PACKAGE / "dartdoc.css"
+# rustdoc's --extend-css.
+RUSTDOC_CSS = PACKAGE / "rustdoc.css"
+# The one web sheet with a generated block, shipped by the theme package; add no second target.
 CSS_TARGETS = [
-    REPO_ROOT / "sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css",
+    PACKAGE / "_static/css/custom.css",
 ]
 
 # Identity keys per document: institute belongs on the slides, not on the book's title page.
@@ -63,8 +68,8 @@ MANAGED_YAML_KEYS = (
 NOTE = "GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand."
 
 
-def _resolve_group(group: dict[str, str], fallback: dict[str, str] | None = None) -> dict[str, str]:
-    """Resolve ``@alias`` values against the group, then *fallback*."""
+def _resolve_group(group: dict[str, str]) -> dict[str, str]:
+    """Resolve ``@alias`` values against the group itself."""
     resolved: dict[str, str] = {}
     for key, value in group.items():
         seen = [key]
@@ -72,14 +77,24 @@ def _resolve_group(group: dict[str, str], fallback: dict[str, str] | None = None
             target = value[1:]
             if target in seen:
                 raise SystemExit(f"Alias cycle in brand.json: {' -> '.join(seen)} -> {target}")
-            seen.append(target)
-            if target in group:
-                value = group[target]
-            elif fallback and target in fallback:
-                value = fallback[target]
-            else:
+            if target not in group:
                 raise SystemExit(f"brand.json: '{key}' aliases unknown token '@{target}'")
+            seen.append(target)
+            value = group[target]
         resolved[key] = value
+    return resolved
+
+
+def _resolve_roles(roles: dict[str, list[str]], colors: dict[str, str]) -> dict[str, list[str]]:
+    """Resolve each role's [light, dark] pair against the resolved palette."""
+    resolved: dict[str, list[str]] = {}
+    for role, pair in roles.items():
+        if len(pair) != 2:
+            raise SystemExit(f"brand.json: role '{role}' needs [light, dark], not {pair}")
+        for value in pair:
+            if value.startswith("@") and value[1:] not in colors:
+                raise SystemExit(f"brand.json: role '{role}' aliases unknown colour '{value}'")
+        resolved[role] = [colors[v[1:]] if v.startswith("@") else v for v in pair]
     return resolved
 
 
@@ -89,7 +104,7 @@ def resolve_brand(raw: dict) -> dict:
     return {
         **raw,
         "colors": colors,
-        "colors_dark": _resolve_group(raw["colors_dark"], fallback=colors),
+        "roles": _resolve_roles(raw["roles"], colors),
         "syntax": _resolve_group(raw["syntax"]),
         "syntax_dark": _resolve_group(raw["syntax_dark"]),
     }
@@ -195,20 +210,28 @@ def _css_var(name: str, prefix: str = "--brand-") -> str:
     return prefix + name.replace("_", "-")
 
 
+def _role_lines(pairs: dict[str, list[str]], prefix: str) -> list[str]:
+    """One light-dark() property per [light, dark] pair."""
+    return [
+        f"  {_css_var(name, prefix)}: light-dark({light}, {dark});"
+        for name, (light, dark) in pairs.items()
+    ]
+
+
 def render_css_block(brand: dict) -> str:
-    """Render every token as a CSS property; dark ones get --brand-dark-* rather than shadowing."""
+    """Render the palette as --brand-* and each role as --kg-*; color-scheme picks its side."""
     fonts = brand["fonts"]
     lines = [
         CSS_START,
         f"/* {NOTE} */",
         ":root {",
-        f"  --brand-font-main: '{fonts['main']}', sans-serif;",
+        f"  --brand-font-main: '{fonts['main']}', system-ui, sans-serif;",
         # No fonts.mono: it names a TeX font no browser has, so the web keeps generic monospace.
         "",
     ]
     lines += [f"  {_css_var(k)}: {v};" for k, v in brand["colors"].items()]
-    lines += ["", "  /* dark-mode palette */"]
-    lines += [f"  {_css_var(k, '--brand-dark-')}: {v};" for k, v in brand["colors_dark"].items()]
+    lines += ["", "  /* What a colour is for: light-dark() follows the element's color-scheme. */"]
+    lines += _role_lines(brand["roles"], "--kg-")
     lines += ["}", CSS_END]
     return "\n".join(lines)
 
@@ -346,126 +369,49 @@ def render_pygments_module(brand: dict) -> str:
     return "\n".join(lines)
 
 
+def _tokens_only(brand: dict) -> str:
+    """The token block without its markers, for a sheet that is generated as a whole."""
+    return render_css_block(brand).replace(CSS_START + "\n", "").replace("\n" + CSS_END, "")
+
+
 def render_brand_css(brand: dict) -> str:
-    """Standalone token stylesheet, for web projects outside the Sphinx theme."""
-    return (
-        "\n".join(
-            [
-                "/* Standalone Kataglyphis brand tokens. Link this and use the",
-                "   custom properties -- never copy the values:",
-                '     <link rel="stylesheet" href="brand.css">',
-                "     .thing { color: var(--brand-accent); }",
-                "   Consumed by the Flutter site; the Sphinx theme has the same",
-                "   tokens generated into its own custom.css. */",
-                render_css_block(brand).replace(CSS_START + "\n", "").replace("\n" + CSS_END, ""),
-            ]
-        )
-        + "\n"
+    """Tokens and shared parts in one sheet, for web pages outside the Sphinx theme."""
+    return "\n".join(
+        [
+            "/* The Kataglyphis brand for a web page outside the Sphinx theme: tokens and parts.",
+            '     <link rel="stylesheet" href="brand.css">',
+            "     .thing { color: var(--kg-text); background: var(--kg-panel); }",
+            "   How to use it: style/README.md in Kataglyphis/DocumANTation. */",
+            _tokens_only(brand),
+            "",
+            PARTS_CSS.read_text(encoding="utf-8"),
+        ]
     )
 
 
-# Dartdoc exposes its palette as --main-* properties on .light-theme / .dark-theme.
-DARTDOC_CSS_START = "/* Kataglyphis brand overrides for Dartdoc START */"
-DARTDOC_CSS_END = "/* Kataglyphis brand overrides for Dartdoc END */"
-
-# (css variable, brand section, token); a per-row section lets a dark block reach a light token.
-DartdocVars = tuple[tuple[str, str, str], ...]
-
-DARTDOC_LIGHT_VARS: DartdocVars = (
-    ("--main-bg-color", "colors", "surface_gradient_from"),
-    ("--main-header-color", "colors", "white"),
-    ("--main-sidebar-color", "colors", "text_main"),
-    ("--main-text-color", "colors", "text_main"),
-    ("--main-search-bar", "colors", "white"),
-    ("--main-footer-background", "colors", "accent_deep"),
-    ("--main-hyperlinks-color", "colors", "link"),
-    ("--main-inset-bgColor", "colors", "white"),
-    ("--main-inset-borderColor", "colors", "surface_border"),
-    ("--main-code-bg", "syntax", "bg"),
-    ("--main-keyword-color", "syntax", "keyword"),
-    ("--main-tag-color", "syntax", "type"),
-    ("--main-section-color", "colors", "link_active"),
-    ("--main-comment-color", "syntax", "comment"),
-    ("--main-var-color", "syntax", "fg"),
-    ("--main-string-color", "syntax", "string"),
-    ("--main-icon-color", "colors", "text_main"),
-    ("--kg-surface", "colors", "white"),
-    ("--kg-muted-surface", "colors", "surface_soft"),
-    ("--kg-border", "colors", "surface_border"),
-    ("--kg-table-stripe", "colors", "surface_gradient_to"),
-    ("--kg-code-border", "colors", "surface_border"),
-    ("--kg-chip-bg", "colors", "accent_soft"),
-    ("--kg-chip-fg", "colors", "accent_deep"),
-    ("--kg-hover", "colors", "accent_strong"),
-    ("--kg-scrollbar", "colors", "surface_border"),
-    ("--kg-scrollbar-hover", "colors", "accent_strong"),
-    ("--kg-shadow-tint", "colors", "text_main"),
-)
-
-DARTDOC_DARK_VARS: DartdocVars = (
-    ("--main-bg-color", "colors_dark", "surface_gradient_from"),
-    ("--main-header-color", "colors_dark", "surface_gradient_to"),
-    ("--main-sidebar-color", "colors_dark", "sidebar_link"),
-    ("--main-text-color", "colors_dark", "text_base"),
-    ("--main-search-bar", "colors_dark", "code_bg"),
-    ("--main-footer-background", "colors_dark", "surface_gradient_to"),
-    ("--main-hyperlinks-color", "colors_dark", "link"),
-    ("--main-inset-bgColor", "colors_dark", "code_bg"),
-    ("--main-inset-borderColor", "colors_dark", "surface_border"),
-    ("--main-code-bg", "syntax_dark", "bg"),
-    ("--main-keyword-color", "syntax_dark", "keyword"),
-    ("--main-tag-color", "syntax_dark", "type"),
-    ("--main-section-color", "colors_dark", "link_hover"),
-    ("--main-comment-color", "syntax_dark", "comment"),
-    ("--main-var-color", "syntax_dark", "fg"),
-    ("--main-string-color", "syntax_dark", "string"),
-    ("--main-icon-color", "colors_dark", "text_base"),
-    ("--kg-surface", "colors_dark", "surface_gradient_from"),
-    ("--kg-muted-surface", "colors_dark", "quote_bg"),
-    ("--kg-border", "colors_dark", "surface_border"),
-    ("--kg-table-stripe", "colors_dark", "table_stripe_bg"),
-    ("--kg-code-border", "colors_dark", "code_border"),
-    ("--kg-chip-bg", "colors_dark", "sidebar_link_active_bg"),
-    ("--kg-chip-fg", "colors_dark", "sidebar_link_active"),
-    ("--kg-hover", "colors", "accent"),
-    ("--kg-scrollbar", "colors_dark", "text_muted"),
-    ("--kg-scrollbar-hover", "colors_dark", "sidebar_link_hover"),
-    ("--kg-shadow-tint", "colors", "black"),
-)
-
-# Geometry only: every colour in it is a var() from the two generated theme blocks.
-DARTDOC_LAYOUT_CSS = (REPO_ROOT / "style" / "dartdoc-layout.css").read_text(encoding="utf-8")
+# dartdoc-build.sh truncates a re-run at the START line, so it must come first or rebuilds stack.
+def _api_docs_markers(generator: str) -> tuple[str, str]:
+    mark = f"/* Kataglyphis brand overrides for {generator}"
+    return f"{mark} START */", f"{mark} END */"
 
 
-def _dartdoc_theme_block(brand: dict, selector: str, variables: DartdocVars) -> str:
-    """Render one ``.light-theme``/``.dark-theme`` block from the brand tokens."""
-    lines = [f"{selector} {{"]
-    for name, section, token in variables:
-        group = brand[section]
-        if token not in group:
-            raise SystemExit(f"brand.json: '{section}' has no '{token}' for {name}")
-        lines.append(f"  {name}: {group[token]};")
-    lines.append("}")
-    return "\n".join(lines)
-
-
-def render_dartdoc_css(brand: dict) -> str:
-    """The Dartdoc theme sheet; dartdoc-build.sh truncates re-runs at its START marker."""
-    fonts = brand["fonts"]
-    root_block = f":root {{\n  --kg-font-main: '{fonts['main']}', sans-serif;\n}}"
+def render_api_docs_css(brand: dict, generator: str) -> str:
+    """An API generator's theme: tokens, the code palettes as --kg-code-* roles, its own rules."""
+    start, end = _api_docs_markers(generator)
+    code = {key: [brand["syntax"][key], brand["syntax_dark"][key]] for key in brand["syntax"]}
+    rules = REPO_ROOT / "style" / f"{generator.lower()}-layout.css"
     return (
         "\n".join(
             [
-                DARTDOC_CSS_START,
-                f"/* {NOTE} */",
-                root_block,
+                start,
+                _tokens_only(brand),
                 "",
-                _dartdoc_theme_block(brand, ".light-theme", DARTDOC_LIGHT_VARS),
+                ":root {",
+                *_role_lines(code, "--kg-code-"),
+                "}",
                 "",
-                _dartdoc_theme_block(brand, ".dark-theme", DARTDOC_DARK_VARS),
-                "",
-                DARTDOC_LAYOUT_CSS.rstrip("\n"),
-                DARTDOC_CSS_END,
+                rules.read_text(encoding="utf-8").rstrip("\n"),
+                end,
             ]
         )
         + "\n"
@@ -478,7 +424,7 @@ def render_tokens_json(brand: dict) -> str:
         "_comment": NOTE + " Read this file (not brand.json) from other applications.",
         "name": brand["name"],
         "colors": brand["colors"],
-        "colors_dark": brand["colors_dark"],
+        "roles": brand["roles"],
         "syntax": brand["syntax"],
         "syntax_dark": brand["syntax_dark"],
         "fonts": brand["fonts"],
@@ -554,8 +500,9 @@ def desired_outputs() -> dict[Path, str]:
         SYNTAX_THEME_DARK: render_syntax_theme(brand["syntax_dark"]),
         PYGMENTS_MODULE: render_pygments_module(brand),
         BRAND_CSS: render_brand_css(brand),
-        DARTDOC_CSS: render_dartdoc_css(brand),
-        DARTDOC_CSS_PACKAGED: render_dartdoc_css(brand),
+        DARTDOC_CSS: render_api_docs_css(brand, "Dartdoc"),
+        DARTDOC_CSS_PACKAGED: render_api_docs_css(brand, "Dartdoc"),
+        RUSTDOC_CSS: render_api_docs_css(brand, "Rustdoc"),
     }
     tokens = render_tokens_json(brand)
     for target in TOKENS_TARGETS:

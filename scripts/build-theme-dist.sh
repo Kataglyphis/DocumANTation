@@ -32,7 +32,10 @@ required = [
     "sphinx_kataglyphis/highlight.py",
     "sphinx_kataglyphis/brand.tokens.json",
     "sphinx_kataglyphis/dartdoc.css",
+    "sphinx_kataglyphis/rustdoc.css",
     "sphinx_kataglyphis/_static/css/custom.css",
+    "sphinx_kataglyphis/_static/css/parts.css",
+    "sphinx_kataglyphis/_static/js/sky-compass.js",
     "sphinx_kataglyphis/logo-t3-wireframe.png",
 ]
 missing = [name for name in required if name not in names]

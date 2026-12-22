@@ -23,7 +23,8 @@
       "repo": "Kataglyphis/OmniAccelerANT",
       "summary": "Flutter app for AI inference, with its web app as the showcase",
       "logo": "omniaccelerant",
-      "pages": null
+      "pages": null,
+      "demo": {"title": "Inference app", "path": "app/"}
     },
     {
       "name": "OxidANT",
@@ -55,7 +56,8 @@
       "repo": "Kataglyphis/BeschleunigerBallett",
       "summary": "C++23 Vulkan renderer",
       "logo": "beschleunigerballett",
-      "pages": "docs/source/"
+      "pages": "docs/source/",
+      "demo": {"title": "WebGPU demo", "path": "webgpu-demo/?scene=Colosseum"}
     },
     {
       "name": "ANThology",

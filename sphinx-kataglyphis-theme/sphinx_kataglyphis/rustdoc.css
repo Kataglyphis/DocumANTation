@@ -1,0 +1,171 @@
+/* Kataglyphis brand overrides for Rustdoc START */
+/* GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand. */
+:root {
+  --brand-font-main: 'Roboto', system-ui, sans-serif;
+
+  --brand-white: #ffffff;
+  --brand-accent: #6af0ad;
+  --brand-accent-strong: #2ad488;
+  --brand-accent-soft: #e9fbf2;
+  --brand-accent-deep: #145a3c;
+  --brand-link: #0e7490;
+  --brand-link-hover: #155e75;
+  --brand-link-active: #164e63;
+  --brand-text-main: #1f2a24;
+  --brand-surface-soft: #f7fbf9;
+  --brand-surface-border: #dcefe5;
+
+  /* What a colour is for: light-dark() follows the element's color-scheme. */
+  --kg-page: light-dark(#f7fbf9, #0d1410);
+  --kg-panel: light-dark(#ffffff, #151d18);
+  --kg-tint: light-dark(#e9fbf2, #1d2d25);
+  --kg-line: light-dark(#dcefe5, #2b3b33);
+  --kg-text: light-dark(#1f2a24, #e7efe9);
+  --kg-text-muted: light-dark(#4d5f56, #b8cbc0);
+  --kg-accent: light-dark(#145a3c, #6af0ad);
+  --kg-accent-hover: light-dark(#0e432c, #9af6c8);
+  --kg-on-accent: light-dark(#ffffff, #0d1410);
+  --kg-mark: light-dark(#2ad488, #6af0ad);
+  --kg-link: light-dark(#0e7490, #22d3ee);
+  --kg-link-hover: light-dark(#155e75, #67e8f9);
+  --kg-warning: light-dark(#b45309, #fbbf24);
+  --kg-danger: light-dark(#b91c1c, #f87171);
+  --kg-sky-zenith: light-dark(#bdeed6, #143326);
+  --kg-sky-horizon: light-dark(#e9fbf2, #1f4a38);
+  --kg-sky-sun: light-dark(#f2b233, #ffd98a);
+}
+
+:root {
+  --kg-code-fg: light-dark(#111111, #c9d1d9);
+  --kg-code-bg: light-dark(#f6f8fa, #0d1117);
+  --kg-code-line-number: light-dark(#6a737d, #8b949e);
+  --kg-code-line-number-bg: light-dark(#ffffff, #161b22);
+  --kg-code-comment: light-dark(#6a737d, #8b949e);
+  --kg-code-keyword: light-dark(#d73a49, #ff7b72);
+  --kg-code-error: light-dark(#b31d28, #ff7b72);
+  --kg-code-error-bg: light-dark(#ffebee, #2d0b0f);
+  --kg-code-string: light-dark(#032f62, #a5d6ff);
+  --kg-code-constant: light-dark(#005cc5, #79c0ff);
+  --kg-code-float: light-dark(#005cc5, #ae81ff);
+  --kg-code-function: light-dark(#6f42c1, #d2a8ff);
+  --kg-code-type: light-dark(#6f42c1, #ffa657);
+  --kg-code-preprocessor: light-dark(#e36209, #ffa657);
+  --kg-code-warning: light-dark(#e36209, #ffa657);
+  --kg-code-attribute: light-dark(#22863a, #7ee787);
+}
+
+/* rustdoc names its theme on the html element; ayu is dark too. Its variables read the roles once, for every theme. */
+:root {
+  color-scheme: light;
+}
+
+:root:is([data-theme="dark"], [data-theme="ayu"]) {
+  color-scheme: dark;
+}
+
+:root,
+:root[data-theme] {
+  --main-background-color: var(--kg-page);
+  --main-color: var(--kg-text);
+  --sidebar-background-color: var(--kg-page);
+  --sidebar-background-color-hover: var(--kg-tint);
+  --sidebar-border-color: var(--kg-line);
+  --sidebar-link-color: var(--kg-text-muted);
+  --sidebar-current-link-background-color: var(--kg-tint);
+  --src-sidebar-background-selected: var(--kg-tint);
+  --src-sidebar-background-hover: var(--kg-tint);
+  --sidebar-resizer-hover: var(--kg-mark);
+  --sidebar-resizer-active: var(--kg-mark);
+  --scrollbar-track-background-color: transparent;
+  --scrollbar-thumb-background-color: var(--kg-line);
+  --scrollbar-color: var(--kg-line) transparent;
+  --headings-border-bottom-color: var(--kg-line);
+  --border-color: var(--kg-line);
+  --button-background-color: var(--kg-panel);
+  --settings-input-color: var(--kg-accent);
+  --settings-button-color: var(--kg-text);
+  --right-side-color: var(--kg-text-muted);
+  --code-block-background-color: var(--kg-panel);
+  --codeblock-link-background: var(--kg-tint);
+  --table-alt-row-background-color: transparent;
+  --link-color: var(--kg-link);
+  --type-link-color: var(--kg-accent);
+  --trait-link-color: var(--kg-accent);
+  --macro-link-color: var(--kg-accent);
+  --function-link-color: var(--kg-warning);
+  --assoc-item-link-color: var(--kg-link);
+  --keyword-link-color: var(--kg-link);
+  --attribute-link-color: var(--kg-link);
+  --mod-link-color: var(--kg-link);
+  --search-color: var(--kg-text);
+  --search-input-focused-border-color: var(--kg-link);
+  --search-result-link-focus-background-color: var(--kg-tint);
+  --search-result-border-color: var(--kg-line);
+  --search-results-alias-color: var(--kg-text);
+  --search-results-grey-color: var(--kg-text-muted);
+  --search-tab-title-count-color: var(--kg-text-muted);
+  --search-tab-button-selected-background: var(--kg-page);
+  --search-tab-button-selected-border-top-color: var(--kg-mark);
+  --search-tab-button-not-selected-background: var(--kg-tint);
+  --search-tab-button-not-selected-border-top-color: var(--kg-tint);
+  --stab-background-color: var(--kg-tint);
+  --stab-code-color: var(--kg-text);
+  --warning-border-color: var(--kg-warning);
+  --target-background-color: color-mix(in srgb, var(--kg-sky-sun) 22%, transparent);
+  --target-border-color: var(--kg-sky-sun);
+  --src-line-number-highlighted-background-color: color-mix(in srgb, var(--kg-sky-sun) 22%, transparent);
+  --src-line-numbers-span-color: var(--kg-text-muted);
+  --kbd-color: var(--kg-text);
+  --kbd-background: var(--kg-panel);
+  --kbd-box-shadow-color: var(--kg-line);
+  --code-attribute-color: var(--kg-text-muted);
+  --code-highlight-kw-color: var(--kg-code-keyword);
+  --code-highlight-kw-2-color: var(--kg-code-keyword);
+  --code-highlight-self-color: var(--kg-code-keyword);
+  --code-highlight-question-mark-color: var(--kg-code-keyword);
+  --code-highlight-lifetime-color: var(--kg-code-preprocessor);
+  --code-highlight-attribute-color: var(--kg-code-preprocessor);
+  --code-highlight-macro-color: var(--kg-code-function);
+  --code-highlight-prelude-color: var(--kg-code-constant);
+  --code-highlight-prelude-val-color: var(--kg-code-constant);
+  --code-highlight-number-color: var(--kg-code-constant);
+  --code-highlight-literal-color: var(--kg-code-constant);
+  --code-highlight-string-color: var(--kg-code-string);
+  --code-highlight-comment-color: var(--kg-code-comment);
+  --code-highlight-doc-comment-color: var(--kg-code-comment);
+  /* rustdoc's text faces, Fira Sans and Source Serif, give way to the brand's. */
+  --font-family: var(--brand-font-main);
+}
+
+:is(h1, h2, h3, h4, h5, h6),
+:is(.sidebar, rustdoc-topbar, rustdoc-toolbar, .search-input, .sub-heading, .rustdoc-breadcrumbs, .out-of-band, .search-switcher, .search-results .result-name),
+:is(.item-table dt > a, span.since, a.src, summary.hideme, ul.all-items) {
+  font-family: var(--brand-font-main);
+}
+
+.main-heading h1 {
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+
+.rustdoc .docblock :is(h2, h3, h4) {
+  border-bottom: 0;
+  font-weight: 650;
+}
+
+.docblock :is(p, li) {
+  max-width: 46rem;
+}
+
+nav.sidebar {
+  border-right: 1px solid var(--kg-line);
+}
+
+/* Code: dark in both themes, as on the docs site. */
+.example-wrap > pre {
+  color-scheme: dark;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
+  color: var(--kg-text);
+}
+/* Kataglyphis brand overrides for Rustdoc END */

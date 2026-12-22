@@ -9,23 +9,24 @@ from pathlib import Path
 import pytest
 
 from style.generate_style import (
+    BRAND_CSS,
+    BRAND_JSON,
     CSS_END,
     CSS_START,
     CSS_TARGETS,
-    DARTDOC_CSS_END,
-    DARTDOC_CSS_START,
-    DARTDOC_DARK_VARS,
-    DARTDOC_LAYOUT_CSS,
-    DARTDOC_LIGHT_VARS,
+    PARTS_CSS,
     PYGMENTS_TOKENS,
+    REPO_ROOT,
     SYNTAX_TOKENS,
+    _css_var,
     _resolve_group,
+    _resolve_roles,
     apply_css_block,
     apply_yaml_block,
     desired_outputs,
     load_brand,
+    render_api_docs_css,
     render_css_block,
-    render_dartdoc_css,
     render_latex,
     render_latex_fonts,
     render_pygments_module,
@@ -61,7 +62,7 @@ RAW_BRAND = {
         "text_main": "#1f2a24",
         "text_on_accent": "@white",
     },
-    "colors_dark": {"link": "#7df5ba", "hero_text": "@accent"},
+    "roles": {"text": ["@text_main", "#e7efe9"], "accent_text": ["@accent_deep", "@accent"]},
     "syntax": {
         "fg": "#111111",
         "bg": "#f6f8fa",
@@ -118,10 +119,17 @@ def test_alias_resolves_within_a_group():
     assert out["text_on_accent"] == "#ffffff"
 
 
-def test_dark_group_can_alias_into_the_light_group():
-    colors = _resolve_group(BRAND["colors"])
-    dark = _resolve_group(RAW_BRAND["colors_dark"], fallback=colors)
-    assert dark["hero_text"] == "#6af0ad"
+def test_a_role_resolves_its_light_and_dark_side_against_the_palette():
+    assert BRAND["roles"] == {
+        "text": ["#1f2a24", "#e7efe9"],
+        "accent_text": ["#145a3c", "#6af0ad"],
+    }
+
+
+@pytest.mark.parametrize("pair", [["@nope", "#ffffff"], ["#ffffff", "@nope"], ["#ffffff"]])
+def test_a_role_needs_two_colours_the_palette_knows(pair):
+    with pytest.raises(SystemExit):
+        _resolve_roles({"text": pair}, BRAND["colors"])
 
 
 def test_alias_chain_resolves():
@@ -187,7 +195,7 @@ def test_latex_mono_carries_its_options():
 
 def test_css_block_carries_the_font_and_every_token():
     out = render_css_block(BRAND)
-    assert "--brand-font-main: 'Roboto', sans-serif;" in out
+    assert "--brand-font-main: 'Roboto', system-ui, sans-serif;" in out
     assert "--brand-accent: #6af0ad;" in out
     assert "--brand-text-on-accent: #ffffff;" in out  # alias resolved
 
@@ -197,11 +205,12 @@ def test_css_omits_the_tex_mono_font():
     assert "--brand-font-mono" not in render_css_block(BRAND)
 
 
-def test_dark_tokens_get_their_own_names_and_never_shadow_light_ones():
+def test_a_role_is_one_property_that_follows_the_color_scheme():
     out = render_css_block(BRAND)
-    assert "--brand-dark-link: #7df5ba;" in out
-    # A second `--brand-link:` would silently retint every var(--brand-link) in dark mode.
-    assert len(re.findall(r"^\s*--brand-link:", out, re.M)) == 1
+    assert "--kg-text: light-dark(#1f2a24, #e7efe9);" in out
+    assert "--kg-accent-text: light-dark(#145a3c, #6af0ad);" in out
+    # One block: a rule per scheme is how the light and the dark sheet drifted apart.
+    assert out.count("{") == 1
 
 
 def test_css_bootstraps_from_an_unmarked_root_block():
@@ -311,7 +320,7 @@ def test_only_one_stylesheet_is_maintained_in_place():
     # A second hand-written stylesheet would be a fork, and forks here have drifted silently.
     assert len(CSS_TARGETS) == 1
 
-    # brand.css is fully generated tokens for non-Sphinx consumers, with no rules to drift.
+    # brand.css is generated as a whole for non-Sphinx consumers, with no rules to drift.
     generated_css = [p for p in desired_outputs() if p.name == "brand.css"]
     assert len(generated_css) == 1
     assert "{" in desired_outputs()[generated_css[0]]  # it really is a stylesheet
@@ -383,80 +392,116 @@ def test_pygments_module_is_importable_python():
     compile(render_pygments_module(BRAND), "highlight.py", "exec")
 
 
-def test_every_brand_colour_token_is_actually_used():
-    """A token nobody reads is a claim the brand does not keep; white/black are alias bases."""
-    css = CSS_TARGETS[0].read_text(encoding="utf-8")
-    start = css.index(CSS_START)
-    end = css.index(CSS_END) + len(CSS_END)
-    body = css[:start] + css[end:]
-    used = set(re.findall(r"var\((--[a-z0-9-]+)\)", body))
+API_GENERATORS = ("Dartdoc", "Rustdoc")
+API_LAYOUTS = [REPO_ROOT / "style" / f"{name.lower()}-layout.css" for name in API_GENERATORS]
 
-    brand = load_brand()
-    alias_bases = {"white", "black"}
-    unused = []
-    for group, prefix in (("colors", "--brand-"), ("colors_dark", "--brand-dark-")):
-        for key in brand[group]:
-            if group == "colors" and key in alias_bases:
-                continue
-            if prefix + key.replace("_", "-") not in used:
-                unused.append(f"{group}.{key}")
-    assert not unused, f"declared in brand.json but no rule uses them: {unused}"
+
+def _hand_written(sheet: Path) -> str:
+    """A sheet without its generated token block."""
+    css = sheet.read_text(encoding="utf-8")
+    if CSS_START not in css:
+        return css
+    return css[: css.index(CSS_START)] + css[css.index(CSS_END) + len(CSS_END) :]
+
+
+def _reads(css: str) -> set[str]:
+    return set(re.findall(r"var\((--(?:brand|kg)-[a-z0-9-]+)", css))
+
+
+def _brand_hexes(brand: dict) -> set[str]:
+    values = [v for group in ("colors", "syntax", "syntax_dark") for v in brand[group].values()]
+    values += [v for pair in brand["roles"].values() for v in pair]
+    return {v.lstrip("#").lower() for v in values}
+
+
+def test_every_palette_colour_and_role_is_actually_used():
+    """A token nobody reads is a claim the brand does not keep."""
+    raw = json.loads(BRAND_JSON.read_text(encoding="utf-8"))
+    used = _reads("".join(map(_hand_written, [*CSS_TARGETS, PARTS_CSS, *API_LAYOUTS])))
+    in_roles = {v[1:] for pair in raw["roles"].values() for v in pair if v.startswith("@")}
+    # The LaTeX and PowerPoint renderers index the palette instead.
+    renderers = ("style/generate_style.py", "md2pdfLib/presentation/pptx/make_reference.py")
+    code = "".join((REPO_ROOT / p).read_text(encoding="utf-8") for p in renderers)
+    in_code = set(re.findall(r"""\b(?:c|colors)\[["'](\w+)["']\]""", code))
+
+    unused = [k for k in raw["colors"] if k not in in_roles | in_code and _css_var(k) not in used]
+    unused += [k for k in raw["roles"] if _css_var(k, "--kg-") not in used]
+    assert not unused, f"declared in brand.json but nothing reads them: {unused}"
+
+
+def _defined(css: str) -> set[str]:
+    return set(re.findall(r"^\s*(--(?:brand|kg)-[a-z0-9-]+):", css, re.M))
+
+
+@pytest.mark.parametrize("sheet", ["custom.css", "brand.css", "dartdoc.css", "rustdoc.css"])
+def test_every_token_a_sheet_reads_is_defined_in_it(sheet):
+    """A misspelt var() is no error in a browser: the declaration just falls away."""
+    css = next(text for path, text in desired_outputs().items() if path.name == sheet)
+    assert _reads(css) <= _defined(css), sorted(_reads(css) - _defined(css))
+
+
+def _luminance(colour: str) -> float:
+    channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize(
+    ("text", "surfaces"),
+    [
+        ("text", ("page", "panel", "tint")),
+        ("text_muted", ("page", "panel", "tint")),
+        ("accent", ("page", "panel", "tint")),
+        ("link", ("page", "panel", "tint")),
+        ("link_hover", ("page", "panel", "tint")),
+        ("warning", ("page", "panel")),
+        ("danger", ("page", "panel")),
+        ("on_accent", ("accent", "accent_hover")),
+    ],
+)
+def test_text_is_readable_on_every_surface_it_stands_on(text, surfaces, scheme):
+    """WCAG AA: 4.5 to 1. White on the bright accent had 1.9."""
+    roles = {k: pair[scheme == "dark"] for k, pair in load_brand()["roles"].items()}
+    for surface in surfaces:
+        low, high = sorted((_luminance(roles[text]), _luminance(roles[surface])))
+        ratio = (high + 0.05) / (low + 0.05)
+        assert ratio >= 4.5, f"{text} on {surface}, {scheme}: {ratio:.2f}"
 
 
 def test_the_style_readme_quotes_only_real_brand_values():
     """Every hex style/README.md quotes must be a brand value, bar its deliberate near-miss."""
-    readme = Path(__file__).resolve().parents[1] / "style" / "README.md"
-    brand = load_brand()
-    real = {
-        value.lstrip("#").lower()
-        for group in ("colors", "colors_dark", "syntax", "syntax_dark")
-        for value in brand[group].values()
-        if isinstance(value, str) and value.startswith("#")
-    }
+    readme = (REPO_ROOT / "style" / "README.md").read_text("utf-8")
     documented_wrong = {"69f0ae"}
-
-    quoted = {h.lower() for h in re.findall(r"#([0-9a-fA-F]{6})\b", readme.read_text("utf-8"))}
-    assert quoted - documented_wrong <= real, (
-        f"style/README.md quotes hexes the brand does not define: "
-        f"{sorted(quoted - documented_wrong - real)}"
-    )
+    quoted = {h.lower() for h in re.findall(r"#([0-9a-fA-F]{6})\b", readme)} - documented_wrong
+    assert quoted <= _brand_hexes(load_brand()), "style/README.md quotes a hex brand.json lacks"
 
 
-def test_dartdoc_sheet_is_one_of_the_generated_targets():
-    assert "dartdoc.css" in {p.name for p in desired_outputs()}
+# The sheets of the API generators
 
 
-def test_dartdoc_sheet_carries_no_colour_the_brand_does_not_define():
-    """Every hex in dartdoc.css must be a brand value."""
+@pytest.mark.parametrize("generator", API_GENERATORS)
+def test_an_api_sheet_carries_no_colour_the_brand_does_not_define(generator):
     brand = load_brand()
-    real = {
-        value.lstrip("#").lower()
-        for group in ("colors", "colors_dark", "syntax", "syntax_dark")
-        for value in brand[group].values()
-    }
-    quoted = {h.lower() for h in re.findall(r"#([0-9a-fA-F]{6})\b", render_dartdoc_css(brand))}
-    assert quoted <= real, f"off-brand hexes in dartdoc.css: {sorted(quoted - real)}"
+    sheet = render_api_docs_css(brand, generator)
+    assert set(re.findall(r"#([0-9a-fA-F]{6})\b", sheet.lower())) <= _brand_hexes(brand)
 
 
-def test_dartdoc_sheet_opens_and_closes_on_its_markers():
+@pytest.mark.parametrize("sheet", [*CSS_TARGETS, PARTS_CSS, *API_LAYOUTS], ids=lambda p: p.name)
+def test_a_hand_written_sheet_types_no_colour(sheet):
+    """Colours are var(); #000 is the one a shadow mixes from."""
+    assert set(re.findall(r"#[0-9a-fA-F]{3,8}\b", _hand_written(sheet))) <= {"#000"}
+
+
+def test_the_dartdoc_sheet_opens_and_closes_on_its_markers():
     """dartdoc-build.sh truncates at the START line, so it must come first or rebuilds stack."""
-    lines = render_dartdoc_css(load_brand()).splitlines()
-    assert lines[0] == DARTDOC_CSS_START
-    assert lines[-1] == DARTDOC_CSS_END
+    lines = render_api_docs_css(load_brand(), "Dartdoc").splitlines()
+    assert lines[0] == "/* Kataglyphis brand overrides for Dartdoc START */"
+    assert lines[-1] == "/* Kataglyphis brand overrides for Dartdoc END */"
 
 
-def test_dartdoc_themes_define_the_same_variables():
-    """A variable set in only one theme leaks the other theme's value through."""
-    assert [name for name, _, _ in DARTDOC_LIGHT_VARS] == [name for name, _, _ in DARTDOC_DARK_VARS]
-
-
-def test_dartdoc_layout_holds_no_colour_of_its_own():
-    """The layout may only reference the generated theme colours, never type a hex."""
-    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", DARTDOC_LAYOUT_CSS)
-
-
-def test_dartdoc_variables_name_real_brand_tokens():
-    brand = load_brand()
-    for variables in (DARTDOC_LIGHT_VARS, DARTDOC_DARK_VARS):
-        for name, section, token in variables:
-            assert token in brand[section], f"{name} reads missing {section}.{token}"
+def test_the_sheet_for_other_web_pages_carries_the_shared_parts():
+    """The app shells and the WebGPU demo link this one sheet, so it needs tokens and parts."""
+    sheet = desired_outputs()[BRAND_CSS]
+    assert PARTS_CSS.read_text(encoding="utf-8") in sheet
+    assert ":root {" in sheet

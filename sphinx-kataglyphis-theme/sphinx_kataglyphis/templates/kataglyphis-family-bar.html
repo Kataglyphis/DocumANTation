@@ -30,10 +30,23 @@
               <svg class="kg-family__check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               {%- endif %}
             </a>
+            {%- if site.demo %}
+            <a class="kg-family__open" href="{{ site.demo.url }}">Open the live demo</a>
+            {%- endif %}
           </li>
           {%- endfor %}
         </ul>
       </div>
     </details>
+    <ul class="kg-family__demos" aria-label="Live demos">
+      {%- for site in family.sites if site.demo %}
+      <li>
+        <a class="kg-family__demo" href="{{ site.demo.url }}">
+          <svg class="kg-family__play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+          {{ site.demo.title }}
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
   </div>
 </nav>
