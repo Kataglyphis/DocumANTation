@@ -30,8 +30,9 @@ overrides stylesheet.
 ## The family menu and footer
 
 Every page carries a bar above the book theme's header. It links the family overview on the hub's
-site and opens a menu of every family site, with the current one marked. Every footer gets one line
-that links the hub's shared pages: contributing, licence and contact.
+site and opens a menu of every family site, with the current one marked. The live demos stand at its
+right end; a narrow screen finds them in the menu. Every footer gets one line that links the hub's
+shared pages: contributing, licence and contact.
 
 - The sites, their logos and the shared pages come from
   [`family.json`](../sphinx-kataglyphis-theme/sphinx_kataglyphis/family.json), the only list of them.
@@ -56,10 +57,23 @@ that links the hub's shared pages: contributing, licence and contact.
 Markdown pages, so the link goes to GitHub. `"docs/"` or `"docs/source/"` is the directory the site
 builds its pages from; `""` is the repository root.
 
+A site with a live demo names it: `"demo": {"title": "WebGPU demo", "path": "webgpu-demo/?scene=Colosseum"}`.
+The path is relative to `url`; its query is what the demo opens on. The menu and the start page take the
+address from here, and any picture that links to that page counts as the demo's.
+
 ## A start page
 
 The start page holds the title, one tagline and a card per guide. The logo shows once, in the
 sidebar; do not repeat it in the page.
+
+A tagline with the class `hero-section`, right under the title, makes the page open with a hero. The
+theme's `pages.py` adds the rest:
+
+- **At most two buttons.** The first is the demo, for a site that has one. Then comes the getting-started
+  page, or the page's own "Quick start" section. A site without a demo links its repository.
+- **One picture.** A picture that links to the demo moves up beside the title. Without one the page
+  shows the [sky compass](../style/README.md#a-website-that-is-not-sphinx). Each site has its own hour
+  of the day, by its place in `family.json`.
 
 ```rst
 DocumANTation
@@ -82,11 +96,23 @@ One brand, one toolchain: Markdown becomes a book, slides, a CV and a docs site.
 Sites built by the hub's markdown builder get their start page from the README; see
 [the structure of a docs site](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/docs-site-structure.md).
 
+## On every page
+
+- Each code block has a copy button. In a console session it copies the commands, without the prompts and
+  the output.
+- A picture that links to the site's demo carries the button "Open the live demo".
+
+`tests/test_pages.py` holds both and the hero.
+
 ## Changing the look
 
 - Colours and fonts are tokens in `style/brand.json`. Change them there and run
   `uv run python style/generate_style.py --write`; never type a colour into the CSS.
-- The rules live in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css`, below its generated token block.
+- A rule reads a role such as `--kg-panel`, which knows its light and its dark side. Write no second rule
+  for dark mode ([how the roles work](../style/README.md#sections)).
+- The docs sites' rules live in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css`, below its
+  generated token block. What the apps share is in `parts.css` beside it.
+- The API pages have their own sheets: `style/dartdoc-layout.css` and `style/rustdoc-layout.css`.
 - The font's files are in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/fonts/`, its `@font-face` rules in `fonts.css`: a site never loads a font from
   another host. A new `fonts.main` needs its files there.
 - Check a change in light and dark mode and at 400 px. The hub's sidebar check opens every sidebar

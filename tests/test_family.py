@@ -7,7 +7,6 @@ import re
 from pathlib import Path
 
 import pytest
-from sphinx.cmd.build import build_main
 from sphinx_kataglyphis import brand, family_json_path
 from sphinx_kataglyphis.family import family, menu
 
@@ -49,6 +48,9 @@ def test_every_site_is_complete_and_unique():
         assert site["summary"] and not site["summary"].endswith("."), site
         # null: the site publishes no Markdown pages; "" or "<dir>/": where its pages come from.
         assert site["pages"] is None or site["pages"] in ("", "docs/", "docs/source/"), site
+        if "demo" in site:
+            assert site["demo"]["title"], site
+            assert re.fullmatch(r"[a-z-]+/(\?[\w=]+)?", site["demo"]["path"]), site
     for key in ("name", "url", "repo", "logo"):
         values = [s[key] for s in sites]
         assert len(values) == len(set(values)), key
@@ -84,26 +86,13 @@ def test_menu_hands_out_copies():
     assert family()["sites"][0]["name"] != "changed"
 
 
-def _build(tmp_path: Path, conf_extra: str = "") -> Path:
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    # The conf.py every family site has: setup_theme() and nothing for the menu.
-    (docs / "conf.py").write_text(
-        "from sphinx_kataglyphis import setup_theme\n"
-        "setup_theme(globals(), project_name='OrchestrANT',\n"
-        f"    repository_url='{GITHUB}/OrchestrANT')\n" + conf_extra,
-        encoding="utf-8",
-    )
-    (docs / "index.md").write_text("# Start\n\n```{toctree}\nsub/page\n```\n", encoding="utf-8")
-    (docs / "sub").mkdir()
-    (docs / "sub" / "page.md").write_text("# Page\n", encoding="utf-8")
-    out = tmp_path / "html"
-    assert build_main(["-W", "-N", "-q", "-b", "html", str(docs), str(out)]) == 0
-    return out
+# The conf.py every family site has: setup_theme() and nothing for the menu.
+SITE = {"project_name": "OrchestrANT", "repository_url": f"{GITHUB}/OrchestrANT"}
+PAGES = {"index.md": "# Start\n\n```{toctree}\nsub/page\n```\n", "sub/page.md": "# Page\n"}
 
 
-def test_every_page_gets_the_menu_and_the_footer_line(tmp_path):
-    out = _build(tmp_path)
+def test_every_page_gets_the_menu_and_the_footer_line(build_site):
+    out = build_site(PAGES, **SITE)
     data = family()
     home = next(s["url"] for s in data["sites"] if s["name"] == data["home"])
     for page in ("index.html", "sub/page.html"):
@@ -115,6 +104,9 @@ def test_every_page_gets_the_menu_and_the_footer_line(tmp_path):
                 assert f'href="{site["url"]}"' in html, (page, site["name"])
         for link in data["shared"]:
             assert f'href="{home}{link["page"]}"' in html, (page, link)
+        # A demo is one click away: in the bar itself, and in the panel for a narrow screen.
+        for demo in (s["demo"] for s in menu("", "")["sites"] if "demo" in s):
+            assert html.count(f'href="{demo["url"]}"') == 2, (page, demo)
         assert "kataglyphis-family.js" in html
     # Relative paths from a nested page, so a site served under a sub-path finds its assets.
     nested = (out / "sub" / "page.html").read_text(encoding="utf-8")
@@ -123,7 +115,8 @@ def test_every_page_gets_the_menu_and_the_footer_line(tmp_path):
     assert (out / "_static" / "js" / "kataglyphis-family.js").is_file()
 
 
-def test_a_project_footer_keeps_its_own_items(tmp_path):
+def test_a_project_footer_keeps_its_own_items(build_site):
     """footer_content_items set in conf.py wins; the family line only joins the default."""
-    out = _build(tmp_path, "html_theme_options['footer_content_items'] = ['copyright.html']\n")
+    own = "html_theme_options['footer_content_items'] = ['copyright.html']\n"
+    out = build_site(PAGES, own, **SITE)
     assert "kg-family-footer" not in (out / "index.html").read_text(encoding="utf-8")

@@ -49,5 +49,6 @@ sphinx_kataglyphis = [
     "brand.tokens.json",
     "family.json",
     "dartdoc.css",
+    "rustdoc.css",
     "logo-t3-wireframe.png",
 ]

@@ -1,438 +1,348 @@
 /* Kataglyphis brand overrides for Dartdoc START */
 /* GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand. */
 :root {
-  --kg-font-main: 'Roboto', sans-serif;
-}
+  --brand-font-main: 'Roboto', system-ui, sans-serif;
 
-.light-theme {
-  --main-bg-color: #fbfefd;
-  --main-header-color: #ffffff;
-  --main-sidebar-color: #1f2a24;
-  --main-text-color: #1f2a24;
-  --main-search-bar: #ffffff;
-  --main-footer-background: #145a3c;
-  --main-hyperlinks-color: #0e7490;
-  --main-inset-bgColor: #ffffff;
-  --main-inset-borderColor: #dcefe5;
-  --main-code-bg: #f6f8fa;
-  --main-keyword-color: #d73a49;
-  --main-tag-color: #6f42c1;
-  --main-section-color: #164e63;
-  --main-comment-color: #6a737d;
-  --main-var-color: #111111;
-  --main-string-color: #032f62;
-  --main-icon-color: #1f2a24;
-  --kg-surface: #ffffff;
-  --kg-muted-surface: #f7fbf9;
-  --kg-border: #dcefe5;
-  --kg-table-stripe: #f3fbf7;
-  --kg-code-border: #dcefe5;
-  --kg-chip-bg: #e9fbf2;
-  --kg-chip-fg: #145a3c;
-  --kg-hover: #2ad488;
-  --kg-scrollbar: #dcefe5;
-  --kg-scrollbar-hover: #2ad488;
-  --kg-shadow-tint: #1f2a24;
-}
+  --brand-white: #ffffff;
+  --brand-accent: #6af0ad;
+  --brand-accent-strong: #2ad488;
+  --brand-accent-soft: #e9fbf2;
+  --brand-accent-deep: #145a3c;
+  --brand-link: #0e7490;
+  --brand-link-hover: #155e75;
+  --brand-link-active: #164e63;
+  --brand-text-main: #1f2a24;
+  --brand-surface-soft: #f7fbf9;
+  --brand-surface-border: #dcefe5;
 
-.dark-theme {
-  --main-bg-color: #101712;
-  --main-header-color: #0d1410;
-  --main-sidebar-color: #d7e7de;
-  --main-text-color: #e7efe9;
-  --main-search-bar: #1a2d23;
-  --main-footer-background: #0d1410;
-  --main-hyperlinks-color: #22d3ee;
-  --main-inset-bgColor: #1a2d23;
-  --main-inset-borderColor: #2b3b33;
-  --main-code-bg: #0d1117;
-  --main-keyword-color: #ff7b72;
-  --main-tag-color: #ffa657;
-  --main-section-color: #67e8f9;
-  --main-comment-color: #8b949e;
-  --main-var-color: #c9d1d9;
-  --main-string-color: #a5d6ff;
-  --main-icon-color: #e7efe9;
-  --kg-surface: #101712;
-  --kg-muted-surface: #0f1f17;
-  --kg-border: #2b3b33;
-  --kg-table-stripe: #132018;
-  --kg-code-border: #2b4a3a;
-  --kg-chip-bg: #233a2f;
-  --kg-chip-fg: #f4fdf8;
-  --kg-hover: #6af0ad;
-  --kg-scrollbar: #b8cbc0;
-  --kg-scrollbar-hover: #f0fbf5;
-  --kg-shadow-tint: #000000;
+  /* What a colour is for: light-dark() follows the element's color-scheme. */
+  --kg-page: light-dark(#f7fbf9, #0d1410);
+  --kg-panel: light-dark(#ffffff, #151d18);
+  --kg-tint: light-dark(#e9fbf2, #1d2d25);
+  --kg-line: light-dark(#dcefe5, #2b3b33);
+  --kg-text: light-dark(#1f2a24, #e7efe9);
+  --kg-text-muted: light-dark(#4d5f56, #b8cbc0);
+  --kg-accent: light-dark(#145a3c, #6af0ad);
+  --kg-accent-hover: light-dark(#0e432c, #9af6c8);
+  --kg-on-accent: light-dark(#ffffff, #0d1410);
+  --kg-mark: light-dark(#2ad488, #6af0ad);
+  --kg-link: light-dark(#0e7490, #22d3ee);
+  --kg-link-hover: light-dark(#155e75, #67e8f9);
+  --kg-warning: light-dark(#b45309, #fbbf24);
+  --kg-danger: light-dark(#b91c1c, #f87171);
+  --kg-sky-zenith: light-dark(#bdeed6, #143326);
+  --kg-sky-horizon: light-dark(#e9fbf2, #1f4a38);
+  --kg-sky-sun: light-dark(#f2b233, #ffd98a);
 }
 
 :root {
-  --kg-radius-sm: 8px;
-  --kg-radius-md: 12px;
-  --kg-radius-lg: 16px;
-  --kg-transition: 160ms ease;
-  --kg-reading-width: 96ch;
-  /* Custom properties substitute lazily, so these pick up the theme's tint. */
-  --kg-shadow-soft: 0 8px 28px color-mix(in srgb, var(--kg-shadow-tint) 12%, transparent);
-  --kg-shadow-strong: 0 16px 42px color-mix(in srgb, var(--kg-shadow-tint) 26%, transparent);
+  --kg-code-fg: light-dark(#111111, #c9d1d9);
+  --kg-code-bg: light-dark(#f6f8fa, #0d1117);
+  --kg-code-line-number: light-dark(#6a737d, #8b949e);
+  --kg-code-line-number-bg: light-dark(#ffffff, #161b22);
+  --kg-code-comment: light-dark(#6a737d, #8b949e);
+  --kg-code-keyword: light-dark(#d73a49, #ff7b72);
+  --kg-code-error: light-dark(#b31d28, #ff7b72);
+  --kg-code-error-bg: light-dark(#ffebee, #2d0b0f);
+  --kg-code-string: light-dark(#032f62, #a5d6ff);
+  --kg-code-constant: light-dark(#005cc5, #79c0ff);
+  --kg-code-float: light-dark(#005cc5, #ae81ff);
+  --kg-code-function: light-dark(#6f42c1, #d2a8ff);
+  --kg-code-type: light-dark(#6f42c1, #ffa657);
+  --kg-code-preprocessor: light-dark(#e36209, #ffa657);
+  --kg-code-warning: light-dark(#e36209, #ffa657);
+  --kg-code-attribute: light-dark(#22863a, #7ee787);
 }
 
-.light-theme a,
-.light-theme .breadcrumbs li a,
-.light-theme .signature a,
-.light-theme .feature,
-.dark-theme a,
-.dark-theme .breadcrumbs li a,
-.dark-theme .signature a,
-.dark-theme .feature {
-  color: var(--main-hyperlinks-color);
-}
-
-.light-theme a:hover,
-.light-theme .feature:hover,
-.light-theme #theme-button:hover,
-.light-theme #sidenav-left-toggle:hover,
-.dark-theme a:hover,
-.dark-theme .feature:hover,
-.dark-theme #theme-button:hover,
-.dark-theme #sidenav-left-toggle:hover {
-  color: var(--kg-hover);
-}
-
-html {
-  scroll-behavior: smooth;
+/* dartdoc's own variables, for both themes at once: it sets color-scheme on the body, and the roles follow. */
+.light-theme,
+.dark-theme {
+  --main-bg-color: var(--kg-page);
+  --main-header-color: var(--kg-page);
+  --main-sidebar-color: var(--kg-text);
+  --main-text-color: var(--kg-text);
+  --main-h-text: var(--kg-text);
+  --main-search-bar: var(--kg-panel);
+  --main-footer-background: var(--kg-page);
+  --main-hyperlinks-color: var(--kg-link);
+  --main-inset-bgColor: var(--kg-panel);
+  --main-inset-borderColor: var(--kg-line);
+  --main-icon-color: var(--kg-text);
+  --main-code-bg: var(--kg-panel);
+  --main-keyword-color: var(--kg-code-keyword);
+  --main-tag-color: var(--kg-code-type);
+  --main-section-color: var(--kg-code-function);
+  --main-comment-color: var(--kg-code-comment);
+  --main-var-color: var(--kg-code-fg);
+  --main-string-color: var(--kg-code-string);
+  --alert-info-fgColor: var(--kg-link);
+  --alert-tip-fgColor: var(--kg-accent);
+  --alert-important-fgColor: var(--kg-accent);
+  --alert-warning-fgColor: var(--kg-warning);
+  --alert-error-fgColor: var(--kg-danger);
+  --callout-box-bg-color: var(--kg-tint);
 }
 
 body {
-  background: linear-gradient(180deg, var(--main-bg-color) 0%, var(--kg-muted-surface) 100%);
-  font-family: var(--kg-font-main);
+  font-family: var(--brand-font-main);
 }
 
+a,
+header a,
+.breadcrumbs li a,
+.signature a {
+  color: var(--kg-link);
+}
+
+:is(a, #theme-button, #sidenav-left-toggle):hover {
+  color: var(--kg-link-hover);
+}
+
+/* -- Frame ------------------------------------------------------- */
+
 header {
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--kg-border);
-  box-shadow: var(--kg-shadow-soft);
+  border-bottom: 1px solid var(--kg-line);
+  box-shadow: none;
 }
 
 .main-content {
-  padding: 24px 32px 20px 32px;
   overflow-x: auto;
+  padding: 1.5rem 2rem;
 }
 
-.container,
 #dartdoc-main-content {
-  max-width: min(100%, 1540px);
-  margin: 0 auto;
+  max-width: 60rem;
 }
 
 .sidebar-offcanvas-left {
-  border-right: 1px solid var(--kg-border);
-  background-color: var(--kg-surface);
-  flex: 0 0 clamp(280px, 22vw, 360px);
-  padding: 22px 18px 18px 24px;
-  margin-right: 8px;
+  flex: 0 0 clamp(17rem, 22vw, 21rem);
+  padding: 1.25rem 1rem;
+  border-right: 1px solid var(--kg-line);
 }
 
 .sidebar-offcanvas-right {
-  border-left: 1px solid var(--kg-border);
-  flex: 0 0 clamp(210px, 16vw, 280px);
-  padding: 22px 18px 18px 16px;
+  flex: 0 0 clamp(13rem, 16vw, 17rem);
+  padding: 1.25rem 1rem;
+  border-left: 1px solid var(--kg-line);
 }
 
 .sidebar h5 {
-  letter-spacing: 0.03em;
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
+  color: var(--kg-text);
 }
 
 .sidebar ol li.section-title {
-  font-size: 16px;
+  color: var(--kg-text);
+  font-size: 0.9375rem;
   font-weight: 600;
   text-transform: none;
 }
 
 .sidebar ol li a {
-  border-radius: var(--kg-radius-sm);
   display: block;
-  padding: 4px 10px;
-  transition:
-    background-color var(--kg-transition),
-    color var(--kg-transition),
-    transform var(--kg-transition);
+  padding: 0.25rem 0.625rem;
+  border-radius: 8px;
+  color: var(--kg-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .sidebar ol li a:hover {
-  background: var(--kg-muted-surface);
-  transform: translateX(2px);
+  background: var(--kg-tint);
+  color: var(--kg-text);
 }
 
 #sidebar-nav {
-  border-bottom: 1px solid var(--kg-border);
-  margin-bottom: 14px;
-  padding-bottom: 12px;
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--kg-line);
 }
 
 #sidebar-nav .self-crumb {
-  background: var(--kg-muted-surface);
-  border-left: 3px solid var(--main-hyperlinks-color);
-  border-radius: var(--kg-radius-sm);
+  padding: 0.25rem 0.625rem;
+  border-radius: 8px;
+  background: var(--kg-tint);
+  color: var(--kg-accent);
   font-weight: 600;
-  line-height: 1.35;
-  padding: 6px 10px;
 }
 
 .sidebar ol li.section-subitem {
-  margin-left: 8px;
+  margin-left: 0;
 }
 
 .sidebar ol li.kg-md-nav-section {
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
-.sidebar ol li.kg-md-nav-item a {
-  font-size: 13px;
-}
+/* -- Text -------------------------------------------------------- */
 
-.kg-guide-content {
-  max-width: min(980px, 100%);
-}
-
-.kg-guide-content blockquote {
-  border-left: 3px solid var(--main-hyperlinks-color);
-  margin: 10px 0;
-  padding: 6px 12px;
-  background: var(--kg-muted-surface);
-}
-
-.kg-guide-content pre {
-  margin: 10px 0;
-}
-
-.kg-guide-toc {
-  margin-top: 10px;
-}
-
-.kg-guide-toc li a {
-  display: block;
-}
-
-.markdown.desc {
-  max-width: min(var(--kg-reading-width), 100%);
-}
-
-.summary,
-section.desc,
-.main-content > .breadcrumbs {
-  margin-bottom: 22px;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
+:is(h1, h2, h3, h4, h5, h6) {
   line-height: 1.25;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
 h1 {
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
 }
 
 h2 {
+  margin: 2.25rem 0 0.75rem;
   font-weight: 650;
-  margin-top: 1.6em;
-  margin-bottom: 0.55em;
 }
 
 h3 {
+  margin: 1.75rem 0 0.5rem;
   font-weight: 600;
-  margin-top: 1.35em;
-  margin-bottom: 0.45em;
 }
 
-p,
-li,
-dd,
-td,
-th {
+:is(p, li, dd, td, th) {
   line-height: 1.6;
 }
 
-section,
-div.summary,
-dl,
-table {
-  background: var(--kg-surface);
-  border: 1px solid var(--kg-border);
-  border-radius: var(--kg-radius-md);
+:is(.markdown.desc, .kg-guide-content) :is(p, li) {
+  max-width: 46rem;
 }
 
-section,
-div.summary,
-dl {
-  padding: 14px 16px;
-  box-shadow: var(--kg-shadow-soft);
+/* -- Members: a ruled list, one entry after the other --------------- */
+
+/* dartdoc hangs the first line by a margin; as padding it leaves the rule its full width. */
+.summary dl:is(.properties, .callables, .constants, .classes) > dt {
+  margin-left: 0;
+  padding: 0.75rem 0 0 24px;
+  border-top: 1px solid var(--kg-line);
 }
 
-section#setter,
-div#setter {
-  border-top: 1px solid var(--kg-border);
-  padding-top: 14px;
+dl:is(.properties, .callables, .constants, .classes) > dd {
+  margin-bottom: 0.75rem;
+}
+
+dl.dl-horizontal dt {
+  color: var(--kg-text-muted);
+}
+
+/* An inherited member is set in italics; paler as well, it was hard to read. */
+li.inherited a {
+  opacity: 1;
 }
 
 .feature {
-  border: 1px solid transparent;
-  background: var(--kg-chip-bg);
-  color: var(--kg-chip-fg);
-  border-radius: 999px;
-  font-weight: 600;
-  padding: 2px 10px;
+  border: 1px solid var(--kg-line);
+  background: var(--kg-tint);
+  color: var(--kg-accent);
 }
 
+/* -- Code: dark in both themes, as on the docs site ----------------- */
+
+pre {
+  color-scheme: dark;
+  overflow-x: auto;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
+  background: var(--kg-panel);
+  color: var(--kg-text);
+  line-height: 1.6;
+}
+
+pre :is(code, .hljs) {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+:not(pre) > code {
+  padding: 0.125em 0.35em;
+  border-radius: 5px;
+  background: var(--kg-tint);
+  color: inherit;
+}
+
+:is(code, pre) {
+  font-variant-ligatures: none;
+}
+
+blockquote {
+  margin: 1.25rem 0;
+  padding: 0.125rem 0 0.125rem 1.25rem;
+  border-left: 3px solid var(--kg-mark);
+  color: var(--kg-text-muted);
+}
+
+/* -- Tables ------------------------------------------------------ */
+
+table {
+  border: 0;
+  border-collapse: collapse;
+}
+
+table :is(th, td) {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--kg-line);
+  background: none;
+}
+
+table tr,
+table tr:nth-child(2n) {
+  border: 0;
+  background: none;
+}
+
+table thead th {
+  border-bottom-width: 2px;
+  color: var(--kg-text-muted);
+  font-weight: 600;
+}
+
+/* -- Search ------------------------------------------------------- */
+
 .tt-wrapper .typeahead {
-  border: 1px solid var(--kg-border);
-  border-radius: 999px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--main-text-color) 12%, transparent);
-  transition:
-    border-color var(--kg-transition),
-    box-shadow var(--kg-transition);
+  font-family: inherit;
+  border: 1px solid var(--kg-line);
+  border-radius: 10px;
 }
 
 .tt-wrapper .typeahead:focus {
-  border-color: var(--main-hyperlinks-color);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--main-hyperlinks-color) 20%, transparent);
+  outline: 3px solid var(--kg-link);
+  outline-offset: 1px;
 }
 
 .tt-wrapper .tt-menu {
-  border-radius: var(--kg-radius-md);
-  border: 1px solid var(--kg-border);
-  background: var(--kg-surface);
-  box-shadow: var(--kg-shadow-strong);
+  border: 1px solid var(--kg-line);
+  border-radius: 12px;
+  background: var(--kg-panel);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 22%);
 }
 
-#dartdoc-sidebar-right {
-  background: color-mix(in srgb, var(--kg-surface) 86%, var(--kg-muted-surface));
-}
-
-#dartdoc-sidebar-right .section-title {
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-pre,
-.hljs {
-  border: 1px solid var(--kg-code-border);
-  background: var(--main-code-bg);
-  border-radius: var(--kg-radius-md);
-}
-
-pre {
-  padding: 12px;
-  overflow-x: auto;
-}
-
-code {
-  border-radius: 6px;
-}
-
-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  overflow: hidden;
-}
-
-table,
-th,
-td {
-  border-color: var(--kg-border);
-}
-
-th {
-  background: var(--kg-muted-surface);
-}
-
-tr:nth-child(2n) {
-  background-color: var(--kg-table-stripe);
-}
+/* -- Footer ------------------------------------------------------- */
 
 footer {
-  border-top: 1px solid var(--kg-border);
+  border-top: 1px solid var(--kg-line);
+  color: var(--kg-text-muted);
 }
 
 .kg-doc-footer-links {
-  margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
   align-items: center;
-}
-
-.kg-doc-footer-links strong {
-  color: var(--main-text-color);
-  margin-right: 6px;
-}
-
-.kg-doc-footer-links a {
-  text-decoration: none;
-  border: 1px solid var(--kg-border);
-  background: var(--kg-muted-surface);
-  border-radius: 999px;
-  padding: 3px 10px;
-}
-
-.kg-doc-footer-links a:hover {
-  background: var(--kg-chip-bg);
-  color: var(--kg-chip-fg);
-}
-
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--kg-scrollbar);
-  border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--kg-scrollbar-hover);
+  gap: 0.75rem;
+  margin-top: 0.5rem;
 }
 
 @media (max-width: 992px) {
   .main-content {
-    padding: 18px;
-  }
-
-  .sidebar-offcanvas-left,
-  .sidebar-offcanvas-right {
-    padding: 16px 12px;
-  }
-
-  section,
-  div.summary,
-  dl {
-    padding: 12px;
+    padding: 1.125rem;
   }
 }
 
 @media (max-width: 840px) {
   .sidebar-offcanvas-left {
-    border: 1px solid var(--kg-border);
-    border-radius: var(--kg-radius-lg);
-    box-shadow: var(--kg-shadow-strong);
-    width: min(360px, calc(100% - 20px));
-    max-width: min(360px, calc(100% - 20px));
-  }
-
-  .tt-wrapper .typeahead {
-    border-radius: var(--kg-radius-md);
+    width: min(22rem, calc(100% - 1.25rem));
+    max-width: min(22rem, calc(100% - 1.25rem));
+    border: 1px solid var(--kg-line);
+    background: var(--kg-page);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 22%);
   }
 }
 /* Kataglyphis brand overrides for Dartdoc END */

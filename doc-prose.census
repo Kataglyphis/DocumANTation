@@ -111,7 +111,7 @@ images/logos/README.md | avg-sentence | 26.5
 images/logos/README.md | long-share | 33.3
 images/logos/README.md | ids-per-k | 1.0
 images/logos/README.md | bold-per-k | 0.0
-style/README.md | avg-sentence | 18.3
-style/README.md | long-share | 7.9
+style/README.md | avg-sentence | 17.2
+style/README.md | long-share | 6.5
 style/README.md | ids-per-k | 0.0
-style/README.md | bold-per-k | 6.0
+style/README.md | bold-per-k | 5.0

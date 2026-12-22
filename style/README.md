@@ -1,12 +1,11 @@
 # Kataglyphis brand style
 
 `brand.json` is the **single source of truth** for every colour and font of the CV, the book, the
-beamer slides, the PowerPoint deck and the docs website. Nothing else defines a brand value;
-everything below is generated from it.
+beamer slides, the PowerPoint deck, the docs sites and the web apps. Nothing else defines a brand
+value; everything below is generated from it.
 
-Every colour token declared here has a consumer: a test fails when one is added that nothing
-reads, so `brand.json` cannot fill up with values that only look central. The exceptions are
-`white` and `black`, which exist as alias targets.
+Every colour and role declared here has a reader. A test fails when one is added that nothing
+reads, so `brand.json` cannot fill up with values that only look central.
 
 ## Changing the brand
 
@@ -18,27 +17,33 @@ python style/generate_style.py --write
 CI runs `python style/generate_style.py --check` and fails when a generated file drifted, so a
 hand-edit to a derived file cannot survive review.
 
-A value of the form `"@other_key"` is an alias, so no literal is written twice
-(`"text_on_accent": "@white"`). `colors_dark` may alias into `colors`.
+A value of the form `"@other_key"` is an alias, so no literal is written twice. A role aliases into
+`colors`: `"page": ["@surface_soft", "#0d1410"]`.
 
 ## Sections
 
 | Section | Drives |
 | --- | --- |
-| `colors` / `colors_dark` | Brand identity: accent, links, surfaces (LaTeX, CSS) |
+| `colors` | The palette: accent, links, surfaces (LaTeX, PowerPoint, CSS) |
+| `roles` | What a colour is for on a web page, as `[light, dark]`: page, panel, line, text, link, the sky compass |
 | `syntax` / `syntax_dark` | Code highlighting, shared by the PDFs (Pandoc) and the website (Pygments) |
 | `fonts` | Main + mono font, for LaTeX, Pandoc and the web |
 | `identity` | Author name, e-mail addresses, URL, GitHub/LinkedIn/YouTube handles, institute, copyright year — into `brand-identity.tex`, the Pandoc `author`/`institute` keys and `brand()["identity"]` |
 
-`syntax` is the light/print palette, `syntax_dark` the dark one. Every PDF document (book, slides,
-pptx) renders with the **dark** palette, for one brand code-block look. The website uses **both**
-and switches with its light/dark toggle. Which token is bold or italic is structure, set in
+A web rule reads roles, never the palette, so nothing is written twice for dark mode. Each role is
+one `light-dark()` property, and the element's `color-scheme` picks the side. A part of a page turns
+dark with `color-scheme: dark` alone; code blocks do. A test holds every text role at 4.5 to 1 on
+each surface it stands on.
+
+`syntax` is the light palette, `syntax_dark` the dark one. Every code block uses the **dark** one, in
+the PDFs and on the sites. Only a declaration on a Rust API page follows the page's own mode. Which
+token is bold or italic is structure, set in
 `SYNTAX_TOKENS` / `PYGMENTS_TOKENS` in `generate_style.py`; `brand.json` holds colour, font and
 identity values, never structure.
 
-`style/dartdoc-layout.css` is hand-written: the Dart docs' geometry, every colour a `var()` from
-the generated theme blocks. `generate_style.py` appends it to `style/dartdoc.css`; edit it, then
-run `--write`.
+Three sheets are hand-written, with every colour a `var()`: `dartdoc-layout.css` and
+`rustdoc-layout.css` here, and the theme's `parts.css`. The generator puts each behind the tokens in
+the sheets below. Edit one, then run `--write`.
 
 ## Generated files — do not edit by hand
 
@@ -48,12 +53,13 @@ run `--write`.
 | `md2pdfLib/style/brand-fonts.tex` | LaTeX: `\brandSetMainFont`, `\brandSetMonoFont` |
 | `md2pdfLib/style/brand-identity.tex` | LaTeX: `\brandName`, `\brandEmail`, `\brandGithub`, `\brandUrl`, `\brandInstitute`, plus the `\myname` / `\myurl` / `\githubBase` aliases the book class and beamer header already used |
 | `md2pdfLib/pandoc/base.yml`, `md2pdfLib/presentation/pandoc/metadata.yml`, `md2pdfLib/example/pandoc/metadata.yml` | Pandoc: `author`, `mainfont`, `monofont`, `monofontoptions`, `linkcolor`, `urlcolor`, `citecolor` — plus `institute` on the presentation only (between `# generated:brand:` markers) |
-| `sphinx-kataglyphis-theme/.../_static/css/custom.css` | Web: `--brand-*` custom properties (between `/* generated:brand-tokens: */` markers) |
+| `sphinx-kataglyphis-theme/.../_static/css/custom.css` | Web: the palette as `--brand-*`, the roles as `--kg-*` (between `/* generated:brand-tokens: */` markers) |
 | `md2pdfLib/themes/pygments.theme` | Pandoc code highlighting, dark — used by **all** documents (book, slides, pptx) |
 | `sphinx-kataglyphis-theme/sphinx_kataglyphis/highlight.py` | Pygments styles `kataglyphis-light` / `kataglyphis-dark` — the **website**'s code highlighting |
-| `style/brand.css` | Any web project that is not the Sphinx theme (the Flutter site): `--brand-*` tokens, link it directly |
+| `style/brand.css` | Any web page outside the Sphinx theme, such as the app shells and the WebGPU demo: the tokens and the shared parts |
 | `style/dartdoc.css` | Dart API docs: appended to `dart doc`'s own `styles.css` by ANTfrastructure's `linux/scripts/lib/dartdoc-build.sh` |
 | `sphinx-kataglyphis-theme/sphinx_kataglyphis/dartdoc.css` | Same, shipped inside the wheel |
+| `sphinx-kataglyphis-theme/sphinx_kataglyphis/rustdoc.css` | Rust API docs: rustdoc's `--extend-css`, passed by ANTfrastructure's `cargo_build_doc.sh` |
 | `style/brand.tokens.json` | Anything: `brand.json` with aliases resolved |
 | `sphinx-kataglyphis-theme/sphinx_kataglyphis/brand.tokens.json` | Same, shipped inside the pip package |
 | `md2pdfLib/style/brand.tokens.json` | Same, reachable from the build container (it mounts only `md2pdfLib/` and `data/`) |
@@ -72,15 +78,14 @@ pip install https://github.com/Kataglyphis/DocumANTation/releases/download/v0.2.
 A shell script asks the installed package for a sheet instead of knowing its layout:
 
 ```bash
-python -m sphinx_kataglyphis path dartdoc-css   # or brand-css
+python -m sphinx_kataglyphis path dartdoc-css   # or rustdoc-css, brand-css
 ```
 
 ```python
 from sphinx_kataglyphis import brand
 
 brand()["colors"]["accent"]  # the brand accent
-brand()["colors"]["link"]  # link colour, light theme
-brand()["colors_dark"]["link"]  # ... and dark
+brand()["roles"]["link"]  # link colour: [light, dark]
 brand()["fonts"]["main"]  # 'Roboto'
 ```
 
@@ -95,14 +100,14 @@ from sphinx_kataglyphis import setup_theme
 setup_theme(globals(), repository_url="https://github.com/org/repo")
 ```
 
-Style your own rules with the tokens, not literals:
+Style your own rules with the roles, not literals; they need no second rule for dark mode:
 
 ```css
-.my-thing { color: var(--brand-accent-strong); border: 1px solid var(--brand-surface-border); }
+.my-thing { color: var(--kg-accent); border: 1px solid var(--kg-line); }
 ```
 
-`setup_theme()` also points `pygments_light_style` / `pygments_dark_style` at the shared
-`kataglyphis-light` / `kataglyphis-dark` styles, so the site's code blocks match the book.
+`setup_theme()` also points `pygments_light_style` and `pygments_dark_style` at the shared
+`kataglyphis-dark` style, so the site's code blocks match the book.
 Installing the theme registers them with Pygments, so any Pygments consumer can use them, not
 just Sphinx:
 
@@ -147,16 +152,26 @@ loudly instead of emitting a half-branded deck.
 
 ### A website that is not Sphinx
 
-Link the standalone token sheet and use the custom properties. Never copy a hex value into the
-site; that is how the site ended up one digit off the brand (`#69f0ae` instead of `#6af0ad`):
+Link `brand.css` and use its roles and parts. Never copy a hex value into the site; that is how the
+site ended up one digit off the brand (`#69f0ae` instead of `#6af0ad`):
 
 ```html
 <link rel="stylesheet" href="brand.css">
+<script src="sky-compass.js" defer></script>
+
+<a class="kg-button kg-button--primary" href="...">Open the app</a>
+<kg-sky azimuth="-60" elevation="25"></kg-sky>
 ```
 
-```css
-.loading { background: linear-gradient(45deg, var(--brand-white), var(--brand-accent)); }
-```
+| Part | What it is |
+| --- | --- |
+| `.kg-button`, `.kg-button--primary` | A link or button, 44 px high |
+| `<kg-sky>` | The sky compass: the polarised sky a desert ant steers by. `azimuth` and `elevation` place the sun; inside a `[data-sky-area]` it follows the mouse |
+| `.kg-boot` | The start screen of an app, around a `<kg-sky>` and a line of text |
+
+`sky-compass.js` is in the theme's `_static/js/`. A page without the family's mode switch follows the
+browser with `:root { color-scheme: light dark; }`. The hub hands both files to the apps; how is in its
+[shared web shell](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/shared/web/README.md).
 
 ### Any other language
 
@@ -168,7 +183,7 @@ book's code colours too:
 ```json
 {
   "colors":      { "accent": "#6af0ad", ... },
-  "colors_dark": { ... },
+  "roles":       { "link": ["#0e7490", "#22d3ee"], ... },
   "syntax":      { "keyword": "#d73a49", ... },
   "syntax_dark": { "keyword": "#ff7b72", ... },
   "fonts":       { "main": "Roboto", ... }

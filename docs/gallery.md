@@ -80,6 +80,8 @@ style/brand.json
     ├─► pygments.theme       → Pandoc code highlighting (all PDFs)
     ├─► highlight.py         → Sphinx website Pygments styles
     ├─► custom.css           → Sphinx website theme
-    ├─► brand.css            → standalone web tokens
+    ├─► brand.css            → app shells and the WebGPU demo
+    ├─► dartdoc.css          → Dart API reference
+    ├─► rustdoc.css          → Rust API reference
     └─► brand.tokens.json    → PPTX reference deck builder
 ```

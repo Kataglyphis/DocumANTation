@@ -3,31 +3,17 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from sphinx.cmd.build import build_main
 from sphinx_kataglyphis import brand_css_path
 
 
-def _index_html(tmp_path: Path) -> str:
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "conf.py").write_text(
-        "from sphinx_kataglyphis import setup_theme\nsetup_theme(globals(), project_name='Repo')\n",
-        encoding="utf-8",
-    )
-    (docs / "index.md").write_text(
-        "# Repo\n\n```{toctree}\npage\n```\n\n## Section\n", encoding="utf-8"
-    )
-    (docs / "page.md").write_text("# Page\n\n## A\n\n## B\n", encoding="utf-8")
-    out = tmp_path / "html"
-    assert build_main(["-W", "-N", "-q", "-b", "html", str(docs), str(out)]) == 0
-    return (out / "index.html").read_text(encoding="utf-8")
-
-
-def test_each_sidebar_has_one_toggle_the_theme_js_can_bind(tmp_path):
+def test_each_sidebar_has_one_toggle_the_theme_js_can_bind(build_site):
     """The JS binds the first `.primary-toggle`; pydata 0.20's header put a hidden one there."""
-    html = _index_html(tmp_path)
+    pages = {
+        "index.md": "# Repo\n\n```{toctree}\npage\n```\n\n## Section\n",
+        "page.md": "# Page\n\n## A\n\n## B\n",
+    }
+    html = (build_site(pages, project_name="Repo") / "index.html").read_text(encoding="utf-8")
     toggles = re.findall(r'<button class="([^"]*sidebar-toggle[^"]*)"', html)
     assert sum("primary-toggle" in c for c in toggles) == 1, toggles
     assert sum("secondary-toggle" in c for c in toggles) == 1, toggles
