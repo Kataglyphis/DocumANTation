@@ -19,6 +19,7 @@ MASTER_RE = re.compile(r"ppt/slideMasters/slideMaster\d+\.xml")
 THEME_RE = re.compile(r"ppt/theme/theme\d+\.xml")
 LAYOUT_RE = re.compile(r"ppt/slideLayouts/slideLayout\d+\.xml")
 LAYOUT_RELS_RE = re.compile(r"ppt/slideLayouts/_rels/slideLayout\d+\.xml\.rels")
+CHART_RE = re.compile(r"ppt/charts/chart\d+\.xml")
 
 # XML fragments the styling modules share
 
@@ -139,6 +140,29 @@ def shape(
     )
 
 
+CONTENT_TYPES = "[Content_Types].xml"
+_DEFAULT_TYPE_RE = re.compile(r'<Default\b[^>]*\bExtension="([^"]+)"')
+_OVERRIDE_RE = re.compile(r'<Override\b[^>]*\bPartName="/([^"]+)"')
+
+
+def declare_extension(content_types: str, extension: str, mime: str) -> str:
+    """*content_types* with a default type for *extension*; readers reject an undeclared part."""
+    if extension in _DEFAULT_TYPE_RE.findall(content_types):
+        return content_types
+    default = f'<Default Extension="{extension}" ContentType="{mime}"/>'
+    return re.sub(r"(<Types\b[^>]*>)", rf"\1{default}", content_types, count=1)
+
+
+def undeclared_parts(deck: Path) -> set[str]:
+    """Archive parts whose content type no Default or Override declares."""
+    with zipfile.ZipFile(deck) as z:
+        names = set(z.namelist())
+        types = z.read(CONTENT_TYPES).decode() if CONTENT_TYPES in names else ""
+    extensions = set(_DEFAULT_TYPE_RE.findall(types))
+    declared = {name for name in names if name.rsplit(".", 1)[-1] in extensions}
+    return names - declared - set(_OVERRIDE_RE.findall(types)) - {CONTENT_TYPES}
+
+
 def rewrite_zip(deck: Path, updates: dict[str, bytes]) -> None:
     """Rewrite *deck* in place with *updates* merged in; other parts keep their ZipInfo."""
     with zipfile.ZipFile(deck) as z:
@@ -158,12 +182,14 @@ class DeckParts:
         self._names = set(archive.namelist())
         self._layouts: dict[str, str] = {}
         self._master: str | None = None
+        self.added: dict[str, bytes] = {}
+        """Parts a transform adds or rewrites beside its slide."""
         self.slides = [n for n in archive.namelist() if SLIDE_RE.fullmatch(n)]
         """The slide parts, in archive order."""
 
     def read(self, name: str) -> str:
-        """The decoded XML of archive part *name*."""
-        return self._z.read(name).decode()
+        """The decoded XML of archive part *name*, as a transform last wrote it."""
+        return (self.added.get(name) or self._z.read(name)).decode()
 
     def master(self) -> str:
         """The first slide master's XML, or ``""`` when the deck has none."""
@@ -211,7 +237,7 @@ def edit_slides(deck: Path, transform: SlideTransform) -> int:
                 updates[name] = new.encode()
         if not updates:
             return 0
-    rewrite_zip(deck, updates)
+    rewrite_zip(deck, parts.added | updates)
     return len(updates)
 
 

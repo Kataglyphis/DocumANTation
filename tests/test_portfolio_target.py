@@ -5,13 +5,12 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import RunTarget
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "build_in_container.sh"
 STYLE = REPO_ROOT / "md2pdfLib" / "portfolio" / "latex" / "brand-portfolio.sty"
 
 pytestmark = pytest.mark.skipif(
@@ -19,22 +18,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
-    """Run the target with a container runtime that only prints its arguments."""
-    runtime = tmp_path / "runtime"
-    runtime.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$@"\n', encoding="utf-8")
-    runtime.chmod(0o755)
-    return subprocess.run(
-        ["bash", str(SCRIPT), "portfolio"],
-        env={**os.environ, "CONTAINER_RUNTIME": str(runtime), **env},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-def test_the_example_builds_from_this_repository(tmp_path: Path):
-    result = _run(tmp_path)
+def test_the_example_builds_from_this_repository(run_target: RunTarget):
+    result = run_target("portfolio")
     assert result.returncode == 0, result.stderr
     args = result.stdout.splitlines()
     assert f"{REPO_ROOT}/data:/data" in args
@@ -42,11 +27,11 @@ def test_the_example_builds_from_this_repository(tmp_path: Path):
     assert "'portfolio.tex'" in args[-1]
 
 
-def test_a_private_deck_keeps_its_output(tmp_path: Path):
+def test_a_private_deck_keeps_its_output(tmp_path: Path, run_target: RunTarget):
     deck = tmp_path / "private"
     deck.mkdir()
     (deck / "mine.tex").touch()
-    result = _run(tmp_path, PORTFOLIO_DIR=str(deck), PORTFOLIO_DOC="mine")
+    result = run_target("portfolio", PORTFOLIO_DIR=str(deck), PORTFOLIO_DOC="mine")
     assert result.returncode == 0, result.stderr
     args = result.stdout.splitlines()
     assert f"{deck}:/data/portfolio" in args
@@ -54,8 +39,8 @@ def test_a_private_deck_keeps_its_output(tmp_path: Path):
     assert "'mine.tex'" in args[-1]
 
 
-def test_a_missing_deck_fails_before_the_container_starts(tmp_path: Path):
-    result = _run(tmp_path, PORTFOLIO_DOC="absent")
+def test_a_missing_deck_fails_before_the_container_starts(run_target: RunTarget):
+    result = run_target("portfolio", PORTFOLIO_DOC="absent")
     assert result.returncode == 2
     assert "absent.tex" in result.stderr
     assert result.stdout == ""

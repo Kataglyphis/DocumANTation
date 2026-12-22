@@ -24,6 +24,7 @@ from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     USER_DRAWN,
     append_shapes,
     brand_tokens,
+    declare_extension,
     geometry_of,
     layout_name,
     shape,
@@ -194,14 +195,16 @@ def _rect(shape_id: int, name: str, x: int, y: int, cx: int, cy: int, fill: str)
     return shape(shape_id=shape_id, name=name, x=x, y=y, cx=cx, cy=cy, fill=fill, nv_pr=USER_DRAWN)
 
 
-def deck_metadata() -> dict[str, str]:
-    """Author and title for the footline, read by regex: both are single-line scalars."""
+def deck_metadata(override: Path | None = None) -> dict[str, str]:
+    """Author and title for the footline, *override* winning; both are single-line scalars."""
     out: dict[str, str] = {}
-    if PRESENTATION_METADATA.is_file():
-        text = PRESENTATION_METADATA.read_text("utf-8")
+    for source in (PRESENTATION_METADATA, override):
+        if source is None or not source.is_file():
+            continue
+        text = source.read_text("utf-8")
         for key in ("author", "title"):
-            if m := re.search(rf"^{key}:\s*(\S.*?)\s*$", text, re.M):
-                out[key] = m.group(1)
+            if m := re.search(rf"^{key}:\s*([\"']?)(\S.*?)\1\s*$", text, re.M):
+                out[key] = m.group(2)
     return out
 
 
@@ -428,11 +431,9 @@ def _place_slide_number(xml: str) -> str:
 
 def _register_media(content_types: str, rels: str) -> tuple[str, str]:
     """Declare the jpg media type and the title layout's image relationship."""
+    content_types = declare_extension(content_types, "jpg", "image/jpeg")
     if 'Extension="jpg"' not in content_types:
-        decl = '<Default Extension="jpg" ContentType="image/jpeg"/>'
-        content_types, count = re.subn(r"</Types>", f"{decl}</Types>", content_types, count=1)
-        if count != 1:
-            raise ReferenceBuildError("[Content_Types].xml has no </Types> close tag.")
+        raise ReferenceBuildError("[Content_Types].xml has no <Types> element.")
     rel = (
         f'<Relationship Id="{TITLE_BG_REL_ID}" '
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
@@ -514,9 +515,8 @@ def _embed_title_image(parts: dict[str, bytes], layout_part: str) -> None:
     parts[TITLE_BG_MEDIA] = TITLE_BG_IMAGE.read_bytes()
 
 
-def _patch_layouts(parts: dict[str, bytes], master_xml: str) -> set[str]:
+def _patch_layouts(parts: dict[str, bytes], master_xml: str, meta: dict[str, str]) -> set[str]:
     """Patch the layouts pandoc selects by name and return the names patched."""
-    meta = deck_metadata()
     seen: set[str] = set()
     for name in sorted(parts):
         if not LAYOUT_RE.fullmatch(name):
@@ -544,13 +544,13 @@ def _patch_layouts(parts: dict[str, bytes], master_xml: str) -> set[str]:
     return seen
 
 
-def build_reference(output: Path, brand: dict | None = None) -> Path:
-    """Write a brand-themed reference deck to *output* and return it."""
+def build_reference(output: Path, brand: dict | None = None, metadata: Path | None = None) -> Path:
+    """Write a brand-themed reference deck to *output*, its footline from *metadata*."""
     parts = _read_default_parts(output)
     _patch_themes(parts, brand if brand is not None else brand_tokens())
     _assert_slide_size(parts)
     # Layouts are found by the names pandoc selects them with, never by file number.
-    seen = _patch_layouts(parts, _first_master(parts))
+    seen = _patch_layouts(parts, _first_master(parts), deck_metadata(metadata))
     missing = {"Title Slide", "Section Header", *SEPARATOR_LAYOUTS} - seen
     if missing:
         raise ReferenceBuildError(
@@ -564,14 +564,15 @@ def build_reference(output: Path, brand: dict | None = None) -> Path:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        print(f"Usage: {Path(sys.argv[0]).name} <output.pptx>", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print(f"Usage: {Path(sys.argv[0]).name} <output.pptx> [deck.yml]", file=sys.stderr)
         sys.exit(2)
     if shutil.which("pandoc") is None:
         print("Error: pandoc is not on PATH.", file=sys.stderr)
         sys.exit(1)
     try:
-        out = build_reference(Path(sys.argv[1]).resolve())
+        metadata = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+        out = build_reference(Path(sys.argv[1]).resolve(), metadata=metadata)
     except ReferenceBuildError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

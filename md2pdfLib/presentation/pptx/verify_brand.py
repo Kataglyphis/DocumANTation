@@ -15,11 +15,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    CHART_RE,
     SLIDE_RE,
     THEME_RE,
     brand_tokens,
     dangling_layout_media,
     run_cli,
+    undeclared_parts,
 )
 
 
@@ -45,7 +47,8 @@ def off_brand_colors(deck: Path, allowed: set[str]) -> dict[str, set[str]]:
     """Return {part: colours that are not brand values}, empty when all good."""
     offenders: dict[str, set[str]] = {}
     with zipfile.ZipFile(deck) as z:
-        parts = [n for n in z.namelist() if THEME_RE.fullmatch(n) or SLIDE_RE.fullmatch(n)]
+        styled = (THEME_RE, SLIDE_RE, CHART_RE)
+        parts = [n for n in z.namelist() if any(part.fullmatch(n) for part in styled)]
         if not parts:
             raise BrandCheckError(f"{deck} contains no theme or slide parts.")
         for name in parts:
@@ -122,6 +125,11 @@ def check_deck(deck: Path) -> str:
             lambda: dangling_layout_media(deck),
             f"{deck} has layout image references with no media part:",
             "Run finalize_deck.py after pandoc, or update it for this media.",
+        ),
+        (
+            lambda: {part: {"no content type"} for part in undeclared_parts(deck)},
+            f"{deck} has parts [Content_Types].xml does not declare:",
+            "PowerPoint repairs or refuses such a deck; declare the part where it is added.",
         ),
     ]
 

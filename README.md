@@ -36,6 +36,7 @@ family menu of every Kataglyphis docs site.
 ## Highlights
 
 - **Slides and deck from one source**: `data/presentation/` renders to Beamer and to PowerPoint.
+  The `deck` target serves any repository.
 - **One brand everywhere**: `brand.json` feeds Pandoc, Pygments, LaTeX and CSS, identity included.
 - **Containerized builds**: one Dockerfile with pinned Pandoc and uv; the host needs only a container runtime.
 - **Strict build gates**: `STRICT_WARNINGS=1` turns Pandoc and LaTeX warnings into failures.
@@ -48,7 +49,7 @@ family menu of every Kataglyphis docs site.
 git clone --recurse-submodules --branch develop https://github.com/Kataglyphis/DocumANTation.git
 cd DocumANTation
 nerdctl build . -t pandoc_all            # once; BuildKit must be running
-./scripts/build_in_container.sh book     # or beamer, demo, example, pptx, cv, letter, portfolio
+./scripts/build_in_container.sh book     # or beamer, demo, example, pptx, deck, cv, letter, portfolio
 ```
 
 Everything lands in `data/out/`. Every target, live rebuilds and the docs site:
@@ -62,6 +63,7 @@ Everything lands in `data/out/`. Every target, live rebuilds and the docs site:
 | Document types, layout and entry points | [docs/overview.md](docs/overview.md) |
 | Prerequisites, every target, live rebuilds | [docs/getting-started.md](docs/getting-started.md) |
 | Each target's stages and the strict checks | [docs/build-pipeline.md](docs/build-pipeline.md) |
+| Cards, charts and flows for a PowerPoint deck | [docs/deck-components.md](docs/deck-components.md) |
 | The docs theme and the family menu | [docs/docs-theme.md](docs/docs-theme.md) |
 | The workflows and the theme release | [docs/ci.md](docs/ci.md) |
 | Tooling, pinned versions, dependency updates | [docs/project-info.md](docs/project-info.md) |

@@ -7,7 +7,7 @@ one containerized build flow for every document type.
 
 | Feature | Detail |
 |---------|--------|
-| **Seven targets, one toolchain** | Book (scrbook), Beamer slides, PowerPoint deck, bilingual CV (and cover letters in its class), portfolio slides, showcase deck, starter doc — one container, one command each |
+| **Eight targets, one toolchain** | Book (scrbook), Beamer slides, PowerPoint deck, component deck, bilingual CV (and cover letters in its class), portfolio slides, showcase deck, starter doc — one container, one command each |
 | **Slides and deck from one source** | `data/presentation/` renders to both Beamer and pptx, so the two cannot disagree |
 | **Brand-consistent code blocks** | `brand.json` → Pandoc + Pygments + LaTeX + CSS — same dark palette everywhere |
 | **Containerized builds** | One Dockerfile, pinned Pandoc (SHA256-verified) and uv, zero host dependencies beyond a container runtime |
@@ -23,7 +23,7 @@ toolchain, not the prose.
 
 | | Pandoc + template | Eisvogel | Typst | DocumANTation |
 |---|---|---|---|---|
-| Seven targets, one brand + toolchain | Manual | No | No | Book + Beamer + PPTX + CV + portfolio + showcase + starter |
+| Eight targets, one brand + toolchain | Manual | No | No | Book + Beamer + PPTX + component deck + CV + portfolio + showcase + starter |
 | Author/URL/handle as generated tokens | No | No | No | `identity` in `brand.json` → LaTeX, Pandoc, Sphinx |
 | Brand-consistent code highlighting | Manual | No | Partial | `brand.json` → all formats |
 | Containerized reproducible build | Manual | No | No | One Dockerfile, pinned Pandoc + uv |
@@ -46,7 +46,7 @@ toolchain, not the prose.
 
 | Entry point | Does |
 | --- | --- |
-| `scripts/build_in_container.sh` | The host-side wrapper for `book`, `beamer`, `demo`, `example`, `pptx`, `cv`, `letter` and `portfolio` |
+| `scripts/build_in_container.sh` | The host-side wrapper for `book`, `beamer`, `demo`, `example`, `pptx`, `deck`, `cv`, `letter` and `portfolio` |
 | `build.py`, `md2pdfLib/build.py` | The CLI for the Pandoc-based document types |
 | `md2pdfLib/pandoc_builder.py` | Builds and runs every Pandoc command |
 | `md2pdfLib/scripts/compile_with_glossaries.sh` | The full LuaLaTeX, bibliography, glossary and nomenclature pipeline for `book` |
@@ -69,6 +69,11 @@ Pandoc builds the presentation PDF through the custom Beamer template and theme.
 The same presentation markdown as a PowerPoint deck. Colours and fonts come from a
 `--reference-doc` generated from `style/brand.json` at build time, and `verify_brand.py` fails a
 deck that leaves the brand.
+
+### `deck`
+
+A PowerPoint deck from a directory in any repository, with native cards, charts and flows
+([Deck components](deck-components.md)). `data/deck/` holds the showcase.
 
 ### `demo`
 

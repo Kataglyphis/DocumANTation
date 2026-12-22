@@ -33,8 +33,12 @@ Every auxiliary tool runs inside `data/out/`, so nothing is written next to the 
    references, unwraps Microsoft-only `mc:AlternateContent` so every viewer renders the content,
    injects the footline slide numbers, and (via `style_code.py`) lifts each code block into the
    beamer code box — dark fill, accent frame, sized to fit instead of running off the slide.
+   It also draws the [deck components](deck-components.md).
 4. In strict mode, `verify_brand.py` fails the build if the deck's colours or theme fonts are not
-   brand values.
+   brand values. A part without a content type fails too. Nothing checks the OOXML schema.
+
+`deck` runs the same steps on `DECK_DIR`. The default is `data/deck/`. Its `deck.yml` names the deck.
+A directory elsewhere is mounted as `/data/deck`. Its `out/` becomes `/data/out`.
 
 The deck must look right in viewers that never re-lay it out:
 
@@ -55,7 +59,8 @@ mechanics in `pptx_common.py`; never write the archive loop again.
 | --- | --- |
 | Change some slides and write the deck back | `edit_slides(deck, transform)` |
 | A slide's layout, master or layout name | the `DeckParts` passed to the transform |
-| Name the archive parts | `SLIDE_RE`, `MASTER_RE`, `THEME_RE`, `LAYOUT_RE`, `LAYOUT_RELS_RE` |
+| Name the archive parts | `SLIDE_RE`, `MASTER_RE`, `THEME_RE`, `LAYOUT_RE`, `LAYOUT_RELS_RE`, `CHART_RE` |
+| Add a part beside a slide | `parts.added[name] = data`, and `declare_extension()` for a new file type |
 | Pin unsized runs to a font size | `sized_runs(fragment, size)` |
 | Add shapes to a slide or layout | `append_shapes(xml, shapes)`: literal, never `re.sub` |
 | Read the brand | `brand_tokens()`, from `md2pdfLib/style/`, the only copy the container mounts |
@@ -126,7 +131,7 @@ Nothing in CI compiles LaTeX, so build every target strict before a release that
 template, a preset or the brand:
 
 ```bash
-STRICT_WARNINGS=1 ./scripts/build_in_container.sh {book|beamer|demo|example|pptx|cv|letter|portfolio}
+STRICT_WARNINGS=1 ./scripts/build_in_container.sh {book|beamer|demo|example|pptx|deck|cv|letter|portfolio}
 ```
 
 ## Adding a document type
@@ -158,6 +163,7 @@ own preset, as `demo` has.
 ./scripts/build_in_container.sh demo
 ./scripts/build_in_container.sh example
 ./scripts/build_in_container.sh pptx
+./scripts/build_in_container.sh deck
 ./scripts/build_in_container.sh cv
 CV_PROFILE=parallel-ai ./scripts/build_in_container.sh letter
 ./md2pdfLib/scripts/compile_with_glossaries.sh --type book

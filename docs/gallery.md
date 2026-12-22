@@ -32,6 +32,15 @@ and sidebar navigation.
 The Beamer PDF's Markdown, rendered by Pandoc against a branded reference template generated from
 `brand.json` at build time. Code blocks are boxed in the brand palette.
 
+The `deck` target adds cards, charts and flows. All are native objects
+([how](deck-components.md)).
+
+```{image} ../images/deck-components.png
+:alt: Four slides with cards, a flow, a bar chart beside cards, and a table
+:width: 600px
+:align: center
+```
+
 ## CV
 
 Built directly with LuaLaTeX, not Pandoc. The same source files produce the English and the German

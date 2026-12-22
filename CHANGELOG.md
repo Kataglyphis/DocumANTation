@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the `deck` target: a PowerPoint deck from Markdown in any repository, named by `DECK_DIR` and `DECK_NAME`.
+  Fenced divs become native cards, big numbers, flows, bar charts with their data, and tables, all in the brand's
+  colours. `data/deck/` shows each one and `docs/deck-components.md` explains them.
+- Fix the PowerPoint decks' content types. The title image had none, so strict readers such as python-pptx refused the
+  file. The strict build now fails on a part without a content type.
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
   runs from `codeql.yml`, weekly and on `main`.
 

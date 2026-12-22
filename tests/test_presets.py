@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from md2pdfLib.pandoc_builder import BuildConfig
-from md2pdfLib.presets import PPTX_REFERENCE, PRESETS, beamer, book, demo, example, pptx
+from md2pdfLib.presets import PPTX_REFERENCE, PRESETS, beamer, book, deck, demo, example, pptx
 
 
 def test_presets_registry_keys():
-    assert set(PRESETS) == {"book", "beamer", "demo", "example", "pptx"}
+    assert set(PRESETS) == {"book", "beamer", "deck", "demo", "example", "pptx"}
 
 
 def test_all_presets_return_buildconfig():
@@ -46,6 +46,17 @@ def test_pptx_uses_the_generated_reference_deck():
     args = pptx().extra_args
     assert "--reference-doc" in args
     assert args[args.index("--reference-doc") + 1] == PPTX_REFERENCE
+
+
+def test_a_deck_differs_from_pptx_only_in_its_source():
+    """Same look and filters, or a deck in another repository would drift from the brand's."""
+    own, shared = deck(), pptx()
+    assert own.extra_args == shared.extra_args
+    assert own.metadata_file == shared.metadata_file
+    assert own.input_dir != shared.input_dir
+    assert own.extra_metadata_files == [f"{own.input_dir}/deck.yml"]
+    # citeproc without a bibliography file fails, and a deck elsewhere has none.
+    assert own.citeproc is False
 
 
 def test_pptx_and_beamer_render_the_same_deck():
