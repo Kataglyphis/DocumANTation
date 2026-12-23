@@ -10,99 +10,119 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from md2pdfLib.presentation.pptx.content import Item, Spec, Table  # noqa: E402
+from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
-    BOLD_ADVANCE,
-    SIZE_STEP,
-    TEXT_ADVANCE,
-    Box,
     ComponentError,
     Drawn,
-    Run,
     graphic_frame,
-    line_height,
-    paragraph,
     positive,
-    runs_xml,
-    scheme_fill,
-    wrapped_lines,
+    stroke,
+)
+from md2pdfLib.presentation.pptx.geometry import Box, points  # noqa: E402
+from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    SIZE_STEP,
+    Paragraph,
+    Style,
+    body_style,
+    paragraph_xml,
+    wrap,
 )
 
 TABLE_NS = "http://schemas.openxmlformats.org/drawingml/2006/table"
-CELL_X, CELL_Y = 91440, 45720
+CELL_X, CELL_Y = points(12), points(4)
 TEXT_MAX, TEXT_MIN = 1400, 1050
-MAX_ROW_GROWTH = 1.35
+MAX_ROW_GROWTH = 1.5
 
 
-def column_widths(spec: dict, cx: int) -> list[int]:
+def column_widths(spec: Spec, cx: int) -> list[int]:
     """Column widths from ``widths=``, else from each column's longest cell."""
-    table = [spec["header"], *spec["rows"]]
-    if given := spec["attrs"].get("widths"):
+    table = spec.table().texts()
+    if given := spec.attrs.get("widths"):
         weights = [positive({"widths": part}, "widths") for part in given.split(",")]
-        if len(weights) != len(spec["header"]):
-            raise ComponentError(f"widths={given} does not name {len(spec['header'])} columns")
+        if len(weights) != len(table[0]):
+            raise ComponentError(f"widths={given} does not name {len(table[0])} columns")
     else:
         weights = [max(8, min(40, max(map(len, column)))) for column in zip(*table, strict=True)]
     return [int(cx * weight / sum(weights)) for weight in weights]
 
 
-def _row_heights(table: list[list[str]], widths: list[int], size: int) -> list[int] | None:
+def _style(tone: Tone, size: int, row: int, column: int) -> Style:
+    """Quiet heads, a bold first column, plain values."""
+    if row == 0:
+        return Style(min(size, 1200), tone.muted, pitch=1.2, code=tone.muted)
+    style = body_style(tone, size)
+    return Style(size, tone.strong, bold=column == 0, pitch=1.2, code=style.code)
+
+
+Rows = list[tuple[Item, ...]]
+
+
+def _row_heights(rows: Rows, widths: list[int], tone: Tone, size: int) -> list[int] | None:
     """The height every row needs at *size*, or None when a word would break."""
     heights: list[int] = []
-    for number, row in enumerate(table):
-        lines = [
-            wrapped_lines(
-                cell, size, cx - 2 * CELL_X, TEXT_ADVANCE if number and column else BOLD_ADVANCE
-            )
-            for column, (cell, cx) in enumerate(zip(row, widths, strict=True))
-        ]
-        if None in lines:
-            return None
-        heights.append(max([1, *filter(None, lines)]) * line_height(size) + 2 * CELL_Y)
+    for number, row in enumerate(rows):
+        tallest = 0
+        for column, (cell, cx) in enumerate(zip(row, widths, strict=True)):
+            style = _style(tone, size, number, column)
+            lines = wrap(cell.runs, style, cx - CELL_X)
+            if lines is None:
+                return None
+            tallest = max(tallest, max(1, len(lines)) * style.line)
+        heights.append(tallest + 2 * CELL_Y)
     return heights
 
 
-def fit_table(table: list[list[str]], widths: list[int], cy: int) -> tuple[int, list[int]]:
+def fit_table(rows: Rows, widths: list[int], tone: Tone, cy: int) -> tuple[int, list[int]]:
     """(text size, row heights) of the largest text that fits *cy*."""
     for size in range(TEXT_MAX, TEXT_MIN - 1, -SIZE_STEP):
-        heights = _row_heights(table, widths, size)
+        heights = _row_heights(rows, widths, tone, size)
         if heights is not None and sum(heights) <= cy:
             growth = min(MAX_ROW_GROWTH, cy / sum(heights))
             return size, [round(height * growth) for height in heights]
-    raise ComponentError(f"the table '{table[0][0]}' does not fit; use fewer rows or shorter cells")
+    name = rows[0][0].text
+    raise ComponentError(f"the table '{name}' does not fit; use fewer rows or shorter cells")
 
 
-def _cell(text: str, size: int, *, head: bool, first: bool, fill: str) -> str:
-    """One cell; the header is white on dark, the first column bold."""
-    color = "lt1" if head else "dk1"
-    runs = runs_xml([Run(text, bold=head or first)], size, color, color) if text else ""
-    borders = "".join(f"<a:{side}><a:noFill/></a:{side}>" for side in ("lnL", "lnR", "lnT", "lnB"))
-    margins = f'marL="{CELL_X}" marR="{CELL_X}" marT="{CELL_Y}" marB="{CELL_Y}"'
+def _cell(cell: Item, style: Style, tone: Tone, *, ruled: bool) -> str:
+    """One cell without a fill, with a hairline under it but in the last row."""
+    text = paragraph_xml(Paragraph(cell.runs, style))
+    rule = stroke(tone.line, 1).replace("a:ln ", "a:lnB ").replace("</a:ln>", "</a:lnB>")
+    sides = "".join(f"<a:{side}><a:noFill/></a:{side}>" for side in ("lnL", "lnR", "lnT"))
+    borders = sides + (rule if ruled else "<a:lnB><a:noFill/></a:lnB>")
+    margins = f'marL="0" marR="{CELL_X}" marT="{CELL_Y}" marB="{CELL_Y}"'
     return (
-        f"<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>{paragraph(runs)}</a:txBody>"
-        f'<a:tcPr {margins} anchor="ctr">{borders}{fill}</a:tcPr></a:tc>'
+        f"<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>{text}</a:txBody>"
+        f'<a:tcPr {margins} anchor="ctr">{borders}<a:noFill/></a:tcPr></a:tc>'
     )
 
 
-def draw_table(spec: dict, box: Box) -> Drawn:
-    """A header row on the deep accent, then rows striped in the soft one."""
-    table = [spec["header"], *spec["rows"]]
+def draw(spec: Spec, box: Box, context: Context) -> Drawn:
+    """Rows between hairlines, the first column bold."""
+    spec.holds(Table)
+    spec.takes("widths")
+    table = spec.table()
+    rows = [table.header, *table.rows]
     widths = column_widths(spec, box.cx)
-    size, heights = fit_table(table, widths, box.cy)
-    rows: list[str] = []
-    for number, (row, height) in enumerate(zip(table, heights, strict=True)):
-        stripe = "accent6" if number % 2 else "lt1"
-        fill = scheme_fill("accent3" if number == 0 else stripe)
-        cells = "".join(
-            _cell(text, size, head=number == 0, first=column == 0, fill=fill)
-            for column, text in enumerate(row)
+    size, heights = fit_table(rows, widths, context.tone, box.cy)
+    body = "".join(
+        f'<a:tr h="{height}">'
+        + "".join(
+            _cell(
+                cell,
+                _style(context.tone, size, number, column),
+                context.tone,
+                ruled=number < len(rows) - 1,
+            )
+            for column, cell in enumerate(row)
         )
-        rows.append(f'<a:tr h="{height}">{cells}</a:tr>')
-    grid = "".join(f'<a:gridCol w="{width}"/>' for width in widths)
-    content = (
-        f'<a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>{grid}</a:tblGrid>'
-        f"{''.join(rows)}</a:tbl>"
+        + "</a:tr>"
+        for number, (row, height) in enumerate(zip(rows, heights, strict=True))
     )
+    grid = "".join(f'<a:gridCol w="{width}"/>' for width in widths)
+    content = f'<a:tbl><a:tblPr firstRow="1"/><a:tblGrid>{grid}</a:tblGrid>{body}</a:tbl>'
     used = sum(heights)
-    alt = f"Table with the columns {', '.join(filter(None, spec['header']))}"
+    alt = f"Table with the columns {', '.join(cell.text for cell in table.header if cell.text)}"
     frame = graphic_frame("Table", alt, box._replace(cy=used), TABLE_NS, content)
     return Drawn([frame], used)

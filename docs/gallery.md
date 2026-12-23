@@ -32,11 +32,11 @@ and sidebar navigation.
 The Beamer PDF's Markdown, rendered by Pandoc against a branded reference template generated from
 `brand.json` at build time. Code blocks are boxed in the brand palette.
 
-The `deck` target adds cards, charts and flows. All are native objects
+The `deck` target adds a cover, five colour tones, text blocks, charts and flows. All are native objects
 ([how](deck-components.md)).
 
 ```{image} ../images/deck-components.png
-:alt: Four slides with cards, a flow, a bar chart beside cards, and a table
+:alt: Four slides: a section, points with a lead, a chart beside points, and big numbers
 :width: 600px
 :align: center
 ```

@@ -9,14 +9,14 @@ from pathlib import Path
 import pytest
 
 from md2pdfLib.presentation.pptx import make_reference
+from md2pdfLib.presentation.pptx.geometry import RIGHT, SLIDE_CX, SLIDE_CY
 from md2pdfLib.presentation.pptx.make_reference import (
-    SEPARATOR_LAYOUTS,
-    SLIDE_CX,
-    SLIDE_CY,
+    CONTENT_LAYOUTS,
     ReferenceBuildError,
     build_reference,
 )
 from md2pdfLib.presentation.pptx.pptx_common import THEME_RE, brand_tokens, layout_name
+from md2pdfLib.presentation.pptx.tones import DEEP, NIGHT, fill
 
 BRAND = brand_tokens()
 
@@ -53,15 +53,15 @@ def _theme() -> str:
     )
 
 
-def _placeholder(ph_type: str, *, geometry: bool = False) -> str:
+def _placeholder(ph: str, *, geometry: bool = False) -> str:
     xfrm = (
         f'<a:xfrm><a:off x="{TITLE_X}" y="{TITLE_Y}"/>'
         f'<a:ext cx="{TITLE_CX}" cy="{TITLE_CY}"/></a:xfrm>'
     )
     sp_pr = f"<p:spPr>{xfrm}</p:spPr>" if geometry else "<p:spPr/>"
     return (
-        f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="{ph_type} 1"/>'
-        f'<p:nvPr><p:ph type="{ph_type}"/></p:nvPr></p:nvSpPr>{sp_pr}'
+        '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Placeholder"/>'
+        f"<p:nvPr><p:ph {ph}/></p:nvPr></p:nvSpPr>{sp_pr}"
         "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
     )
 
@@ -77,16 +77,23 @@ def _layout(name: str, placeholders: list[str], *, geometry: bool = False) -> st
 def _master() -> str:
     return (
         f"<p:sldMaster {_P} {_A}><p:cSld><p:spTree>"
-        f"{_placeholder('title', geometry=True)}"
-        "</p:spTree></p:cSld></p:sldMaster>"
+        f"{_placeholder('type="title"', geometry=True)}"
+        f"{_placeholder('type="body" idx="1"', geometry=True)}"
+        "</p:spTree></p:cSld><p:txStyles>"
+        '<p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle>'
+        '<p:bodyStyle><a:lvl1pPr marL="342900" indent="-342900"><a:spcBef><a:spcPct val="20000"/>'
+        '</a:spcBef><a:defRPr sz="3200"/></a:lvl1pPr></p:bodyStyle></p:txStyles></p:sldMaster>'
     )
 
 
 # Every layout build_reference expects to find, plus one it should ignore.
 LAYOUTS = [
-    ("Title Slide", ["ctrTitle", "subTitle"]),
-    ("Section Header", ["title", "body"]),
-    *[(name, ["title", "sldNum"]) for name in SEPARATOR_LAYOUTS],
+    ("Title Slide", ['type="ctrTitle"', 'type="subTitle" idx="1"']),
+    ("Section Header", ['type="title"', 'type="body" idx="1"']),
+    *[
+        (name, ['type="title"', *(f'idx="{idx}"' for idx in boxes)])
+        for name, boxes in CONTENT_LAYOUTS.items()
+    ],
     ("Blank", []),
 ]
 
@@ -180,63 +187,47 @@ def test_the_notes_master_theme_is_patched_too(stub_pandoc, tmp_path):
     assert _read(deck, "ppt/theme/theme1.xml") == _read(deck, "ppt/theme/theme2.xml")
 
 
-def test_the_title_layout_gets_the_wedge_and_its_image(stub_pandoc, tmp_path):
-    stub_pandoc()
-    deck = _built(tmp_path)
+def _layouts(deck: Path) -> dict[str, str]:
     with zipfile.ZipFile(deck) as z:
-        names = z.namelist()
-        title = next(
+        parts = [
             z.read(n).decode()
-            for n in names
-            if "slideLayout" in n and "Brand Wedge" in z.read(n).decode()
-        )
-    assert make_reference.TITLE_BG_MEDIA in names, "the wedge image must be embedded"
-    assert "Brand Wedge Edge" in title, "the accent sliver along the diagonal"
-    assert make_reference.TITLE_BG_REL_ID in title
-    # The jpg content type has to be declared or PowerPoint rejects the part.
-    assert 'Extension="jpg"' in _read(deck, "[Content_Types].xml")
-
-
-def test_content_layouts_get_the_separator_and_footline(stub_pandoc, tmp_path):
-    stub_pandoc()
-    deck = _built(tmp_path)
-    with zipfile.ZipFile(deck) as z:
-        patched = {
-            layout_name(z.read(n).decode()): z.read(n).decode()
             for n in z.namelist()
             if re.fullmatch(r"ppt/slideLayouts/slideLayout\d+\.xml", n)
-        }
-    for name in SEPARATOR_LAYOUTS:
-        xml = patched[name]
-        assert "Brand Separator" in xml, name
-        assert "Brand Footline" in xml, name
-        assert "Brand Footline Accent" in xml, name
+        ]
+    return {layout_name(xml) or "": xml for xml in parts}
+
+
+def test_the_title_and_section_layouts_are_dark(stub_pandoc, tmp_path):
+    """So a slide that someone adds in PowerPoint has the deck's look too."""
+    stub_pandoc()
+    layouts = _layouts(_built(tmp_path))
+    for name, color in (("Title Slide", NIGHT), ("Section Header", DEEP)):
+        assert f"<p:bg><p:bgPr>{fill(color)}" in layouts[name], name
+        assert "overrideClrMapping" in layouts[name], name
+
+
+def test_content_layouts_place_their_placeholders_without_decoration(stub_pandoc, tmp_path):
+    stub_pandoc()
+    layouts = _layouts(_built(tmp_path))
+    for name, boxes in CONTENT_LAYOUTS.items():
+        assert "Brand" not in layouts[name], name
+        assert all(f'<a:off x="{box.x}" y="{box.y}"/>' in layouts[name] for box in boxes.values())
+        assert all(box.right <= RIGHT + 1 for box in boxes.values()), name
 
 
 def test_the_blank_layout_is_left_alone(stub_pandoc, tmp_path):
     """Only the named layouts are branded; anything else passes through."""
     stub_pandoc()
-    with zipfile.ZipFile(_built(tmp_path)) as z:
-        blank = next(
-            z.read(n).decode()
-            for n in z.namelist()
-            if re.fullmatch(r"ppt/slideLayouts/slideLayout\d+\.xml", n)
-            and layout_name(z.read(n).decode()) == "Blank"
-        )
-    assert "Brand" not in blank
+    assert _layouts(_built(tmp_path))["Blank"] == _layout("Blank", [])
 
 
-def test_the_section_layout_goes_accent_on_dark(stub_pandoc, tmp_path):
+def test_the_master_sets_bold_left_titles_and_hanging_bullets(stub_pandoc, tmp_path):
     stub_pandoc()
-    with zipfile.ZipFile(_built(tmp_path)) as z:
-        section = next(
-            z.read(n).decode()
-            for n in z.namelist()
-            if re.fullmatch(r"ppt/slideLayouts/slideLayout\d+\.xml", n)
-            and layout_name(z.read(n).decode()) == "Section Header"
-        )
-    assert '<a:schemeClr val="dk1"/>' in section  # dark background
-    assert '<a:schemeClr val="accent1"/>' in section  # accent title
+    master = _read(_built(tmp_path), "ppt/slideMasters/slideMaster1.xml")
+    title = master[master.index("<p:titleStyle>") : master.index("</p:titleStyle>")]
+    body = master[master.index("<p:bodyStyle>") : master.index("</p:bodyStyle>")]
+    assert 'algn="l"' in title and 'sz="3000" b="1"' in title
+    assert 'sz="1800"' in body and "<a:buClr>" in body
 
 
 def test_a_supplied_brand_is_used_instead_of_the_packaged_one(stub_pandoc, tmp_path):
@@ -276,7 +267,7 @@ def test_a_changed_slide_size_fails_loudly(stub_pandoc, tmp_path, monkeypatch):
         _built(tmp_path)
 
 
-@pytest.mark.parametrize("missing", ["Title Slide", "Section Header", SEPARATOR_LAYOUTS[0]])
+@pytest.mark.parametrize("missing", ["Title Slide", "Section Header", next(iter(CONTENT_LAYOUTS))])
 def test_a_missing_layout_fails_loudly(stub_pandoc, tmp_path, missing: str):
     """Pandoc's default deck changing shape must not quietly half-brand a deck."""
     stub_pandoc(omit_layout=missing)
@@ -299,7 +290,7 @@ def test_a_deck_with_no_theme_fails_loudly(tmp_path, monkeypatch):
 
 
 def test_a_deck_with_no_master_fails_loudly(tmp_path, monkeypatch):
-    """The content layouts read their title geometry from it."""
+    """Every layout inherits its title and body from it."""
 
     def no_master(dest: Path) -> None:
         _default_deck(dest)
@@ -311,22 +302,6 @@ def test_a_deck_with_no_master_fails_loudly(tmp_path, monkeypatch):
 
     monkeypatch.setattr(make_reference, "default_reference_pptx", no_master)
     with pytest.raises(ReferenceBuildError, match="No slide master"):
-        _built(tmp_path)
-
-
-def test_a_title_layout_without_a_rels_part_fails_loudly(tmp_path, monkeypatch):
-    """The wedge image is attached through it, so a missing one loses the image."""
-
-    def no_rels(dest: Path) -> None:
-        _default_deck(dest)
-        with zipfile.ZipFile(dest) as z:
-            parts = {n: z.read(n) for n in z.namelist() if "slideLayouts/_rels" not in n}
-        with zipfile.ZipFile(dest, "w") as z:
-            for name, payload in parts.items():
-                z.writestr(name, payload)
-
-    monkeypatch.setattr(make_reference, "default_reference_pptx", no_rels)
-    with pytest.raises(ReferenceBuildError, match="no rels part"):
         _built(tmp_path)
 
 

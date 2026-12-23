@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     MD2PDF_ROOT,
     SP_RE,
@@ -33,7 +34,6 @@ from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
 # The file presets.pptx passes as --syntax-highlighting, so box fill and text always agree.
 SLIDE_HIGHLIGHT_THEME = MD2PDF_ROOT / "themes" / "pygments.theme"
 
-EMU_PER_POINT = 12700
 EMU_PER_MM = 36000
 
 # tcolorbox geometry from brand-code-block.tex: 3mm padding, 2mm arc, the slides' 1.3pt rule.

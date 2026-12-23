@@ -1,3 +1,8 @@
 title: Deck components
 subtitle: Every block a PowerPoint deck can use
 date: ""
+cover: ../presentation/images/title-background.jpg
+cover-alt: A plush toy with big round eyes
+cover-focus: "0.5,0.36"
+cover-box: "0.825,0.312,0.17,0.132"
+cover-tag: eye 98%

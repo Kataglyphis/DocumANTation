@@ -14,7 +14,13 @@
 - Add the `deck` target: a PowerPoint deck from Markdown in any repository, named by `DECK_DIR` and `DECK_NAME`.
   Fenced divs become native cards, big numbers, flows, bar charts with their data, and tables, all in the brand's
   colours. `data/deck/` shows each one and `docs/deck-components.md` explains them.
-- Fix the PowerPoint decks' content types. The title image had none, so strict readers such as python-pptx refused the
+- The PowerPoint decks have a new look: large type on one of five tones per slide, a cover picture on the title slide,
+  a contents slide with one frame per slide, section slides with a number, a sentence and a picture, and a closing
+  slide for links. `cards` lost their boxes, tables their filled head and content slides their rule and grey bar. A
+  deck written before gets the look without a change.
+- A deck's headings take attributes such as `{tone=night}`, and `points` sets text with one large lead. An unknown
+  attribute or mark now stops the build. Slide titles are no longer numbered.
+- Fix the PowerPoint decks' content types. A title image had none, so strict readers such as python-pptx refused the
   file. The strict build now fails on a part without a content type.
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
   runs from `codeql.yml`, weekly and on `main`.

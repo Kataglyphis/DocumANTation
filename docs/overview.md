@@ -72,7 +72,7 @@ deck that leaves the brand.
 
 ### `deck`
 
-A PowerPoint deck from a directory in any repository, with native cards, charts and flows
+A PowerPoint deck from a directory in any repository, with native text blocks, charts and flows
 ([Deck components](deck-components.md)). `data/deck/` holds the showcase.
 
 ### `demo`

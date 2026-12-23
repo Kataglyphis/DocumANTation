@@ -88,9 +88,6 @@ def pptx() -> BuildConfig:
             # Depth 1 like beamer's TOC; pptx cannot paginate a TOC that overflows.
             "--toc",
             "--toc-depth=1",
-            # Beamer's theme numbers frametitles; pptx needs the numbers in the AST.
-            "--lua-filter",
-            "md2pdfLib/presentation/pptx/number-titles.lua",
             "--lua-filter",
             "md2pdfLib/presentation/pptx/components.lua",
         ],

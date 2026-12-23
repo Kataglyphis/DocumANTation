@@ -8,6 +8,7 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 MD2PDF_ROOT = Path(__file__).resolve().parents[2]
 BRAND_TOKENS = MD2PDF_ROOT / "style" / "brand.tokens.json"
@@ -90,7 +91,7 @@ def sized_runs(fragment: str, size: int) -> str:
 
 # The one skeleton every added shape shares, so a schema fix lands once.
 _SHAPE = (
-    '<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{name}"/>'
+    '<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{name}"{description}'
     "{cnv_sp_pr}{nv_pr}</p:nvSpPr>"
     '<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
     "{geometry}{fill}{line}</p:spPr>"
@@ -121,11 +122,18 @@ def shape(
     nv_pr: str = "<p:nvPr/>",
     body_pr: str = "<a:bodyPr/>",
     body: str = "<a:p/>",
+    alt: str = "",
+    click: str = "",
 ) -> str:
-    """One positioned ``<p:sp>`` in EMU; keyword-only so two EMU values cannot swap silently."""
+    """One positioned ``<p:sp>`` in EMU; keyword-only so two EMU values cannot swap silently.
+
+    *click* is the ``<a:hlinkClick>`` that makes the whole shape a link.
+    """
+    described = f" descr={quoteattr(alt)}" if alt else ""
     return _SHAPE.format(
         shape_id=shape_id,
         name=name,
+        description=f"{described}>{click}</p:cNvPr>" if click else f"{described}/>",
         x=x,
         y=y,
         cx=cx,
@@ -190,6 +198,10 @@ class DeckParts:
     def read(self, name: str) -> str:
         """The decoded XML of archive part *name*, as a transform last wrote it."""
         return (self.added.get(name) or self._z.read(name)).decode()
+
+    def has(self, name: str) -> bool:
+        """Whether the deck holds part *name*, or a transform added it."""
+        return name in self._names or name in self.added
 
     def master(self) -> str:
         """The first slide master's XML, or ``""`` when the deck has none."""
@@ -260,20 +272,26 @@ def dangling_layout_media(deck: Path) -> dict[str, set[str]]:
 
 
 def run_cli(
-    action: Callable[[Path], str],
+    action: Callable[..., str],
     *,
     errors: tuple[type[Exception], ...] = (),
+    optional: str = "",
 ) -> None:
-    """Run *action* on the ``<deck.pptx>`` argument; listed *errors* exit 1, others traceback."""
-    if len(sys.argv) != 2:
-        print(f"Usage: {Path(sys.argv[0]).name} <deck.pptx>", file=sys.stderr)
+    """Run *action* on the ``<deck.pptx>`` argument; listed *errors* exit 1, others traceback.
+
+    *optional* names a second file argument that the action also takes.
+    """
+    if len(sys.argv) not in ((2, 3) if optional else (2,)):
+        usage = f"<deck.pptx> [{optional}]" if optional else "<deck.pptx>"
+        print(f"Usage: {Path(sys.argv[0]).name} {usage}", file=sys.stderr)
         sys.exit(2)
-    deck = Path(sys.argv[1])
-    if not deck.is_file():
-        print(f"Error: no such deck: {deck}", file=sys.stderr)
-        sys.exit(1)
+    files = [Path(name) for name in sys.argv[1:]]
+    for file, kind in zip(files, ("deck", "metadata"), strict=False):
+        if not file.is_file():
+            print(f"Error: no such {kind}: {file}", file=sys.stderr)
+            sys.exit(1)
     try:
-        print(action(deck))
+        print(action(*files))
     except errors as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

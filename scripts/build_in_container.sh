@@ -63,12 +63,12 @@ strict_step() {
     fi
 }
 
-# finalize_deck.py is not a strict step: every deck needs the layout media pandoc drops.
+# finalize_deck.py is not a strict step: it draws every slide's look.
 pptx_steps() {
     local preset="$1" output="/data/out/$2.pptx" metadata="${3:-}"
-    CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx ${metadata}"
+    CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx"
     CMD+=" && uv run python /md2pdfLib/build.py ${preset} $2.pptx"
-    CMD+=" && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py ${output}"
+    CMD+=" && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py ${output} ${metadata}"
     strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/${preset}.json --format pandoc-json"
     # The log gate cannot see a clean build that came out off-brand, so check the deck.
     strict_step "uv run python /md2pdfLib/presentation/pptx/verify_brand.py ${output}"

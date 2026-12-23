@@ -1,98 +1,91 @@
-"""Shrink only overflowing frame titles: the title box cannot grow, it positions the rule."""
+"""Set a slide's title: large when short, on two lines when long."""
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 # Import as a package module even when run by path, or sibling modules load twice.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
-    SP_RE,
-    TEXT_RE,
-    TXBODY_RE,
-    DeckParts,
-    edit_slides,
-    master_style_size,
-    run_cli,
-    sized_runs,
+from md2pdfLib.presentation.pptx.deck_info import slide_text  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import LEFT, WIDTH, Box, down  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import TXBODY_RE, sized_runs  # noqa: E402
+from md2pdfLib.presentation.pptx.slide_xml import place, recolor, refill  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import NATURAL_PITCH, Style, wrap  # noqa: E402
+
+SHORT_TITLE = 34
+# make_reference.py writes this pitch into the master's title style.
+TITLE_PITCH = 1.1
+TITLE_SIZE = 3000
+
+
+class TitleSize(NamedTuple):
+    """One way to set a title."""
+
+    size: int
+    lines: int
+    baseline: float
+    top: float
+    """Where the content under it starts, as a share of the slide's height."""
+
+
+# From the best to the smallest that still outranks the body.
+_SIZES = (
+    TitleSize(3000, 1, 0.115, 0.18),
+    TitleSize(2600, 1, 0.107, 0.18),
+    TitleSize(2600, 2, 0.107, 0.26),
+    TitleSize(2400, 2, 0.103, 0.25),
+    TitleSize(2200, 2, 0.099, 0.24),
 )
-from md2pdfLib.presentation.pptx.style_code import EMU_PER_POINT, placeholder_box  # noqa: E402
-
-# Per-character advance, measured on a rendered deck just above the long titles that overflow.
-TITLE_ADVANCE = 0.57
-TITLE_LINE_HEIGHT = 1.2
-TITLE_SIZE_STEP = 50
-# Below this a title stops outranking the 24pt body; a longer one is the heading's to fix.
-TITLE_SIZE_MIN = 2200
-# What an unsized title run renders at when the master declares no size.
-TITLE_SIZE_DEFAULT = 3300
-
-_TITLE_PH_RE = re.compile(r'<p:ph\b[^>]*\btype="title"')
+_SHORT = TitleSize(3600, 1, 0.136, 0.20)
+NO_TITLE_TOP = 0.08
 
 
-def title_text_size(master_xml: str) -> int:
-    """The master's title size -- what an unsized title run renders at."""
-    return master_style_size(master_xml, "titleStyle", TITLE_SIZE_DEFAULT)
+def title_style(size: int) -> Style:
+    """The master's title style at *size*; its colour comes from the slide."""
+    return Style(size, "", bold=True, pitch=TITLE_PITCH)
 
 
-def fits(text: str, size: int, cx: int, cy: int) -> bool:
-    """Whether *text* at *size* fits one line of a *cx* x *cy* box; a second hits the rule."""
-    columns = max(1, int(cx // (size / 100 * TITLE_ADVANCE * EMU_PER_POINT)))
-    line_height = size / 100 * TITLE_LINE_HEIGHT * EMU_PER_POINT
-    return len(text) <= columns and line_height <= cy
+def title_size(text: str) -> TitleSize:
+    """The largest setting whose lines hold *text*."""
+    for setting in (_SHORT, *_SIZES) if len(text) <= SHORT_TITLE else _SIZES:
+        lines = wrap(text, title_style(setting.size), WIDTH)
+        if lines is not None and len(lines) <= setting.lines:
+            return setting
+    raise ComponentError("the title needs more than two lines; shorten it")
 
 
-def fit_title_size(text: str, cx: int, cy: int, cap: int) -> int:
-    """The largest size up to *cap* at which *text* stays in the box."""
-    for size in range(cap, TITLE_SIZE_MIN - 1, -TITLE_SIZE_STEP):
-        if fits(text, size, cx, cy):
-            return size
-    return TITLE_SIZE_MIN
+def title_box(setting: TitleSize) -> Box:
+    """The placeholder that puts a title's first baseline where *setting* wants it."""
+    style = title_style(setting.size)
+    tail = round((NATURAL_PITCH - TITLE_PITCH) * style.line / TITLE_PITCH)
+    return Box(
+        LEFT, down(setting.baseline) - style.ascent, WIDTH, setting.lines * style.line + tail
+    )
 
 
-def fit_slide_title(xml: str, layout_xml: str, master_xml: str) -> str | None:
-    """Return *xml* with an overflowing title shrunk, or None when it fits."""
-    cap = title_text_size(master_xml)
-    for sp in SP_RE.findall(xml):
-        if not _TITLE_PH_RE.search(sp):
-            continue
-        body = TXBODY_RE.search(sp)
-        geometry = placeholder_box(sp, layout_xml, master_xml)
-        if body is None or geometry is None:
-            continue
-        _, _, cx, cy = geometry
-        text = "".join(TEXT_RE.findall(body.group(2)))
-        if not text or fits(text, cap, cx, cy):
-            continue
-        sized = sized_runs(body.group(2), fit_title_size(text, cx, cy, cap))
-        new_sp = sp[: body.start(2)] + sized + sp[body.end(2) :]
-        # Sized runs keep their size, so a re-run on a finished deck is no change.
-        if new_sp == sp:
-            continue
-        return xml.replace(sp, new_sp, 1)
-    return None
+def set_title(sp: str, setting: TitleSize, color: str = "") -> str:
+    """Title placeholder *sp* at *setting*; *color* replaces the one the slide would give it."""
+    body = TXBODY_RE.search(sp)
+    if body is None:
+        return sp
+    text = sized_runs(body.group(2), setting.size)
+    return place(refill(sp, recolor(text, color) if color else text), title_box(setting))
 
 
-def fit_titles(deck: Path) -> int:
-    """Shrink every overflowing frame title in *deck*; return how many."""
-
-    def transform(parts: DeckParts, name: str, xml: str) -> str | None:
-        master_xml = parts.master()
-        if not master_xml:
-            return None
-        return fit_slide_title(xml, parts.layout(name), master_xml)
-
-    return edit_slides(deck, transform)
+def fit_title(xml: str, sp: str | None, color: str = "") -> str:
+    """*xml* with its title placeholder *sp* set at the size its text allows."""
+    if sp is None or not slide_text(sp).strip():
+        return xml
+    return xml.replace(sp, set_title(sp, title_size(slide_text(sp)), color), 1)
 
 
-def main() -> None:
-    run_cli(lambda deck: f"{deck.name}: titles fitted on {fit_titles(deck)} slides.")
-
-
-if __name__ == "__main__":
-    main()
+def content_top(sp: str | None) -> int:
+    """The y at which the content of a slide with title placeholder *sp* starts."""
+    text = slide_text(sp).strip() if sp else ""
+    return down(title_size(text).top if text else NO_TITLE_TOP)

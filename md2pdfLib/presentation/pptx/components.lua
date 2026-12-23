@@ -1,36 +1,16 @@
--- Turn a deck's component divs into markers components.py draws; see docs/deck-components.md#how-it-works.
+-- Turn a deck's component divs and slide attributes into markers that finalize_deck.py reads;
+-- see docs/deck-components.md#how-it-works.
 
-local LISTS = { cards = true, stats = true, flow = true }
-local TABLES = { chart = true, table = true }
+local KINDS = {}
+for name in ([[
+  area band cards chart chip corrections dialog dots flow hero lanes path photo plugs points row
+  scatter source spec stats table wall
+]]):gmatch("%a+") do KINDS[name] = true end
 
-local function fail(div, message)
-  error("components.lua: ::: " .. div.classes[1] .. ": " .. message, 0)
-end
+local SLIDE_KEYS = { alt = 1, figure = 1, focus = 1, layout = 1, line = 1, picture = 1, tone = 1 }
 
-local function text_runs(inlines)
-  local runs = pandoc.List()
-  local function add(text, bold, code)
-    local last = runs[#runs]
-    if last and last.bold == bold and last.code == code then
-      last.text = last.text .. text
-    else
-      runs:insert({ text = text, bold = bold, code = code })
-    end
-  end
-  local function walk(list, bold)
-    for _, el in ipairs(list) do
-      if el.t == "Strong" then walk(el.content, true)
-      elseif el.t == "Code" then add(el.text, bold, true)
-      elseif el.t == "Quoted" then
-        add("“", bold); walk(el.content, bold); add("”", bold)
-      elseif el.t == "Space" or el.t == "SoftBreak" or el.t == "LineBreak" then add(" ", bold)
-      elseif el.content then walk(el.content, bold)
-      else add(pandoc.utils.stringify(el), bold)
-      end
-    end
-  end
-  walk(inlines)
-  return runs
+local function fail(where, message)
+  error("components.lua: " .. where .. ": " .. message, 0)
 end
 
 local function attributes(el)
@@ -39,71 +19,141 @@ local function attributes(el)
   return attrs
 end
 
--- `**Head** text`, or `[**Head**]{.tone span=2} text`.
-local function list_item(div, blocks)
-  if #blocks ~= 1 or not blocks[1].content then fail(div, "an item is one paragraph") end
-  local inlines = blocks[1].content
-  local item = {}
-  local first = inlines[1]
-  if first and (first.t == "Strong" or first.t == "Span") then
-    item.head = pandoc.utils.stringify(first)
-    if first.t == "Span" then
-      item.tone = first.classes[1]
-      item.span = first.attributes.span
-    end
-    inlines:remove(1)
-    if inlines[1] and (inlines[1].t == "Space" or inlines[1].t == "SoftBreak") then
-      inlines:remove(1)
-    end
-  end
-  item.body = text_runs(inlines)
-  return item
+local function merged(outer, inner)
+  local out = {}
+  for key, value in pairs(outer or {}) do out[key] = value end
+  for key, value in pairs(inner) do out[key] = value end
+  return out
 end
 
-local function list_spec(div)
-  local list = div.content[1]
-  if #div.content ~= 1 or (list.t ~= "BulletList" and list.t ~= "OrderedList") then
-    fail(div, "holds exactly one list")
+-- Text runs, each with its style, its link and the classes and attributes of the spans around it.
+local function text_runs(where, inlines, images)
+  local runs, spans = pandoc.List(), 0
+  local function add(text, style)
+    local last = runs[#runs]
+    if last and last.style == style then last.text = last.text .. text
+    elseif text ~= "" then runs:insert({ text = text, style = style })
+    end
   end
-  local items = pandoc.List()
-  for _, blocks in ipairs(list.content) do items:insert(list_item(div, blocks)) end
-  return { items = items }
+  local function walk(list, style)
+    for _, el in ipairs(list) do
+      local tag = el.t
+      if tag == "Str" then add(el.text, style)
+      elseif tag == "Space" or tag == "SoftBreak" then add(" ", style)
+      elseif tag == "LineBreak" then add("\n", style)
+      elseif tag == "Strong" then walk(el.content, style.bold and style or merged(style, { bold = true }))
+      elseif tag == "Emph" then walk(el.content, merged(style, { italic = true }))
+      elseif tag == "Strikeout" then walk(el.content, merged(style, { strike = true }))
+      elseif tag == "Code" then add(el.text, merged(style, { code = true }))
+      elseif tag == "Link" then walk(el.content, merged(style, { link = el.target }))
+      elseif tag == "Quoted" then
+        local single = el.quotetype == "SingleQuote"
+        add(single and "‘" or "“", style); walk(el.content, style); add(single and "’" or "”", style)
+      elseif tag == "Span" then
+        if not style.span then spans = spans + 1 end
+        walk(el.content, merged(style, {
+          span = style.span or spans,
+          marks = pandoc.List(style.marks or {}) .. el.classes,
+          attrs = merged(style.attrs, attributes(el)),
+        }))
+      elseif tag == "Image" and images then images:insert(el)
+      elseif tag == "Image" then fail(where, "a picture stands on a line of its own")
+      elseif tag == "Note" then fail(where, "a footnote has no place on a slide")
+      elseif el.content then walk(el.content, style)
+      else add(pandoc.utils.stringify(el), style)
+      end
+    end
+  end
+  walk(inlines, {})
+  return runs:map(function(run)
+    local out = merged(run.style, { text = run.text })
+    return out
+  end)
 end
 
-local function table_spec(div)
-  if #div.content ~= 1 or div.content[1].t ~= "Table" then fail(div, "holds exactly one table") end
-  local simple = pandoc.utils.to_simple_table(div.content[1])
+local function image_block(where, image, caption)
+  return {
+    type = "image",
+    path = image.src,
+    alt = pandoc.utils.stringify(image.caption),
+    title = image.title,
+    caption = text_runs(where, caption or image.caption),
+    marks = image.classes,
+    attrs = attributes(image),
+  }
+end
+
+local function item(where, blocks)
+  if #blocks == 0 then return { runs = {} } end
+  if #blocks ~= 1 or not (blocks[1].t == "Plain" or blocks[1].t == "Para") then
+    fail(where, "an item is one paragraph")
+  end
+  local images = pandoc.List()
+  local runs = text_runs(where, blocks[1].content, images)
+  return { runs = runs, images = images:map(function(el) return image_block(where, el) end) }
+end
+
+local function table_block(where, el)
+  local simple = pandoc.utils.to_simple_table(el)
   local function cells(row)
-    return row:map(function(cell) return pandoc.utils.stringify(cell) end)
+    return pandoc.List(row):map(function(cell) return item(where, cell) end)
   end
-  return { header = cells(pandoc.List(simple.headers)),
-           rows = pandoc.List(simple.rows):map(function(r) return cells(pandoc.List(r)) end) }
+  return { type = "table", header = cells(simple.headers), rows = pandoc.List(simple.rows):map(cells) }
+end
+
+local function only_images(inlines)
+  local images = pandoc.List()
+  for _, el in ipairs(inlines) do
+    if el.t == "Image" then images:insert(el)
+    elseif el.t ~= "Space" and el.t ~= "SoftBreak" and el.t ~= "LineBreak" then return nil
+    end
+  end
+  return #images > 0 and images or nil
 end
 
 local to_spec
 
-local function row_spec(div)
-  local children = pandoc.List()
-  for _, child in ipairs(div.content) do
-    local spec = child.t == "Div" and to_spec(child)
-    if not spec or spec.kind == "source" then fail(div, "holds only components") end
-    children:insert(spec)
+local function content(where, blocks)
+  local out = pandoc.List()
+  for _, el in ipairs(blocks) do
+    if el.t == "BulletList" or el.t == "OrderedList" then
+      local items = pandoc.List(el.content):map(function(b) return item(where, b) end)
+      out:insert({ type = "list", ordered = el.t == "OrderedList", items = items })
+    elseif el.t == "Table" then out:insert(table_block(where, el))
+    elseif el.t == "Header" then
+      out:insert({ type = "heading", level = el.level, runs = text_runs(where, el.content) })
+    elseif el.t == "Figure" then
+      local inner = el.content[1] and el.content[1].content
+      local images = inner and only_images(inner)
+      if not images then fail(where, "a figure holds one picture") end
+      out:insert(image_block(where, images[1], pandoc.utils.blocks_to_inlines(el.caption.long)))
+    elseif el.t == "Para" or el.t == "Plain" then
+      local images = only_images(el.content)
+      if images then
+        out:extend(images:map(function(image) return image_block(where, image) end))
+      else
+        out:insert({ type = "text", runs = text_runs(where, el.content) })
+      end
+    elseif el.t == "Div" then
+      out:insert(to_spec(el) or fail(where, "holds an unknown component"))
+    elseif el.t ~= "RawBlock" then fail(where, "cannot hold a " .. el.t)
+    end
   end
-  return { children = children }
+  return out
 end
 
 function to_spec(div)
   local kind = div.classes[1]
-  local spec
-  if LISTS[kind] then spec = list_spec(div)
-  elseif TABLES[kind] then spec = table_spec(div)
-  elseif kind == "row" then spec = row_spec(div)
-  elseif kind == "source" then spec = { body = text_runs(pandoc.utils.blocks_to_inlines(div.content)) }
-  else return nil
-  end
-  spec.kind = kind
-  spec.attrs = attributes(div)
-  return spec
+  if not KINDS[kind] then return nil end
+  local marks = pandoc.List(div.classes)
+  marks:remove(1)
+  return {
+    type = "component",
+    kind = kind,
+    marks = marks,
+    attrs = attributes(div),
+    content = content("::: " .. kind, div.content),
+  }
 end
 
 local ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
@@ -115,10 +165,26 @@ local function marker(spec)
     .. '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>')
 end
 
+-- A section slide has no content area, so the title carries its slide's attributes as a comment.
+local function slide_marker(header)
+  local attrs = attributes(header)
+  if header.level > 2 or not next(attrs) then return nil end
+  for key in pairs(attrs) do
+    if not SLIDE_KEYS[key] then
+      fail("slide '" .. pandoc.utils.stringify(header) .. "'", "unknown attribute " .. key)
+    end
+  end
+  -- An XML comment must not hold two hyphens in a row.
+  local json = pandoc.json.encode(attrs):gsub("%-", "\\u002d")
+  header.content:insert(pandoc.RawInline("openxml", "<!--Brand Slide " .. json .. "-->"))
+  return header, false
+end
+
 return {
   {
     -- Top down, so a row meets its children before they become markers.
     traverse = "topdown",
+    Header = slide_marker,
     Div = function(div)
       local spec = to_spec(div)
       if spec then return marker(spec), false end

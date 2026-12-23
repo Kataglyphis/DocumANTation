@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from md2pdfLib.presentation.pptx.tones import SLOT_COLORS
 from style.generate_style import (
     BRAND_CSS,
     BRAND_JSON,
@@ -419,10 +420,10 @@ def test_every_palette_colour_and_role_is_actually_used():
     raw = json.loads(BRAND_JSON.read_text(encoding="utf-8"))
     used = _reads("".join(map(_hand_written, [*CSS_TARGETS, PARTS_CSS, *API_LAYOUTS])))
     in_roles = {v[1:] for pair in raw["roles"].values() for v in pair if v.startswith("@")}
-    # The LaTeX and PowerPoint renderers index the palette instead.
-    renderers = ("style/generate_style.py", "md2pdfLib/presentation/pptx/make_reference.py")
-    code = "".join((REPO_ROOT / p).read_text(encoding="utf-8") for p in renderers)
+    # The LaTeX renderer indexes the palette; PowerPoint fills its theme slots from it.
+    code = (REPO_ROOT / "style" / "generate_style.py").read_text(encoding="utf-8")
     in_code = set(re.findall(r"""\b(?:c|colors)\[["'](\w+)["']\]""", code))
+    in_code |= set(SLOT_COLORS.values())
 
     unused = [k for k in raw["colors"] if k not in in_roles | in_code and _css_var(k) not in used]
     unused += [k for k in raw["roles"] if _css_var(k, "--kg-") not in used]

@@ -24,16 +24,14 @@ Every auxiliary tool runs inside `data/out/`, so nothing is written next to the 
 `pptx` renders the same markdown as a PowerPoint deck:
 
 1. `make_reference.py` builds a brand-themed `reference.pptx` from `style/brand.json`: the Office
-   colour scheme and fonts, plus the beamer look ported into the slide layouts — a white title
-   slide with the beamer title page's image in a slanted right-hand wedge, bold small-caps
-   titles, section pages accent-on-dark, an accent separator rule under content titles, and the
-   footline strip with its accent block.
+   colour scheme and fonts, bold left titles, and layouts whose placeholders sit where the
+   build draws the slides. A slide you add in PowerPoint so has the deck's look too.
 2. Pandoc renders the deck against that reference document.
-3. `finalize_deck.py` finishes what Pandoc leaves undone: it re-attaches media that only a layout
-   references, unwraps Microsoft-only `mc:AlternateContent` so every viewer renders the content,
-   injects the footline slide numbers, and (via `style_code.py`) lifts each code block into the
-   beamer code box — dark fill, accent frame, sized to fit instead of running off the slide.
-   It also draws the [deck components](deck-components.md).
+3. `finalize_deck.py` finishes what Pandoc leaves undone: it unwraps Microsoft-only
+   `mc:AlternateContent` so every viewer renders the content, and (via `style_code.py`) lifts each
+   code block into the beamer code box — dark fill, accent frame, sized to fit instead of running
+   off the slide. Then `slides.py` draws every slide: the title with its cover, the contents, the
+   sections, and the content slides with their [components](deck-components.md).
 4. In strict mode, `verify_brand.py` fails the build if the deck's colours or theme fonts are not
    brand values. A part without a content type fails too. Nothing checks the OOXML schema.
 
@@ -44,7 +42,12 @@ The deck must look right in viewers that never re-lay it out:
 
 - Code and title sizes are computed, not left to `normAutofit`: LibreOffice honours a stored
   `fontScale` only when it agrees with its own measurement.
-- The slide number is a plain text shape: LibreOffice ignores slide-level `sldNum` placeholders.
+- The slide number is a field in a plain text shape: LibreOffice ignores slide-level `sldNum`
+  placeholders.
+- Pandoc drops the attributes of a heading. `components.lua` hides them in the title as an XML
+  comment, which `deck_info.py` reads and removes.
+- On a dark slide a colour map swaps the text and background slots, so text without a colour of its
+  own turns light. Text that a component draws always names its colour.
 - Unwrapping `mc:AlternateContent` re-declares the Choice's namespace prefixes on `<p:sld>`, or
   PowerPoint demands a repair.
 - Pandoc's repeated `cNvPr` ids within a slide are renumbered, because ECMA-376 requires them
@@ -60,7 +63,7 @@ mechanics in `pptx_common.py`; never write the archive loop again.
 | Change some slides and write the deck back | `edit_slides(deck, transform)` |
 | A slide's layout, master or layout name | the `DeckParts` passed to the transform |
 | Name the archive parts | `SLIDE_RE`, `MASTER_RE`, `THEME_RE`, `LAYOUT_RE`, `LAYOUT_RELS_RE`, `CHART_RE` |
-| Add a part beside a slide | `parts.added[name] = data`, and `declare_extension()` for a new file type |
+| Add a part beside a slide | `parts.added[name] = data`, with `relate()` and `declare_default()` or `declare_part()` from `package.py` |
 | Pin unsized runs to a font size | `sized_runs(fragment, size)` |
 | Add shapes to a slide or layout | `append_shapes(xml, shapes)`: literal, never `re.sub` |
 | Read the brand | `brand_tokens()`, from `md2pdfLib/style/`, the only copy the container mounts |
