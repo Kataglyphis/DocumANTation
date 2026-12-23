@@ -146,7 +146,7 @@ export(dressed, Path("toy-dressed.mp4"))
 ```
 
 `put_sound_under(film, sound, out)` needs all three files in one folder. `scripts/ffmpeg_in_container.sh` runs
-ffmpeg from a container image there, for a machine without one. `linux/scripts/ci-image-ref.sh` in ANTfrastructure
+ffmpeg from a container image there, for a machine without one. `ci-image-ref.sh` in ANTfrastructure
 prints the name of the family image. From Windows, with the runtime in WSL:
 
 ```bash
