@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TARGET_DIR="${TEXMFHOME:-$HOME/texmf}/tex/latex/commonstuff"
-SOURCE_DIR="${SCRIPT_DIR}/../template/latex"
+SOURCE_DIR="${SCRIPT_DIR}/../../third_party"
 
 echo "==> Removing old .sty files..."
 rm -rf "${TARGET_DIR:?}/awesome-beamer" "${TARGET_DIR:?}/smile"

@@ -3,13 +3,14 @@
 --
 -- Fenced divs:
 --   ::: {.note title="Watch out"}     → tcolorbox (book) / beamer block / HTML admonition
+--   ::: {.block title="..."}          → beamer block, like .alertblock and .examples (slides only)
 --   ::: {.theorem}                    → amsthm theorem
 --   ::: {.columns}                    → beamer columns / multicol (book) / CSS grid (HTML)
 --   ::: {.tab-set}                    → tcolorbox tabs (PDF) / HTML tab-set
 --   ::: {.notes}                      → \note{} (beamer only, stripped from book)
 --
 -- Code blocks:
---   ```lang {.listing title="file.rs"}     → titled tcolorbox
+--   ```lang {.listing title="file.rs"}     → titled tcolorbox / \slidelisting of the theme (beamer)
 --   ```lang {.listing linenos=true}        → with line numbers
 --   ```lang {.listing highlight="3,5-7"}   → highlighted lines
 --
@@ -33,9 +34,9 @@ local FORMAT_HTML = false
 
 local function is_latex() return FORMAT_LATEX or FORMAT_BEAMER end
 
-local function escape_latex(s)
-  return s:gsub("([_#&%%{}~^\\])", "\\%1")
-end
+local parts = dofile(pandoc.path.join({
+  pandoc.path.directory(PANDOC_SCRIPT_FILE), "slide-parts.lua",
+}))
 
 local function raw_before(text)
   return pandoc.RawBlock("latex", text)
@@ -55,25 +56,42 @@ local TITLE_CLASSES = {
   note = true, warning = true, tip = true, important = true, example = true,
 }
 
-local ADMONITION_CLASSES = {
-  note = true, warning = true, tip = true, important = true, example = true,
-  definition = true, theorem = true, lemma = true, corollary = true, proof = true,
-}
+local function is_admonition(cls)
+  return TITLE_CLASSES[cls] or parts.THEOREMS[cls] or (FORMAT_BEAMER and parts.BLOCKS[cls])
+end
+
+local function beamer_block(env, title, content)
+  local blocks = { raw_before("\\begin{" .. env .. "}{" .. parts.latex(title) .. "}") }
+  for _, b in ipairs(content) do blocks[#blocks + 1] = b end
+  blocks[#blocks + 1] = raw_before("\\end{" .. env .. "}")
+  return blocks
+end
 
 local function handle_admonition(div)
   local cls = div.classes[1]
   local title = div.attributes.title
   local env = cls
 
+  if FORMAT_BEAMER and parts.BLOCKS[cls] then
+    return beamer_block(parts.BLOCKS[cls], parts.panel_title(div), div.content)
+  end
+
   if is_latex() then
     local before
     if TITLE_CLASSES[cls] and title and title ~= "" then
-      before = string.format("\\begin{%s}{%s}", env, escape_latex(title))
+      before = string.format("\\begin{%s}{%s}", env, parts.latex(title))
+    elseif FORMAT_BEAMER and title and title ~= "" then
+      before = string.format("\\begin{%s}[{%s}]", env, parts.latex(title))
     else
       before = string.format("\\begin{%s}", env)
     end
     local blocks = { raw_before(before) }
     for _, b in ipairs(div.content) do blocks[#blocks + 1] = b end
+    local last = div.content[#div.content]
+    if FORMAT_BEAMER and cls == "proof" and last and last.t == "Para" then
+      -- Else the end mark takes a line of its own.
+      last.content:insert(pandoc.RawInline("latex", "\\qedhere"))
+    end
     blocks[#blocks + 1] = raw_before(string.format("\\end{%s}", env))
     return blocks
   end
@@ -87,11 +105,12 @@ local function handle_columns(div)
   if not is_latex() then return nil end
 
   if FORMAT_BEAMER then
-    -- Beamer: \begin{columns}[T] ... \end{columns}
-    local blocks = { raw_before("\\begin{columns}[T]") }
+    local shares = parts.column_shares(parts.columns(div))
+    local blocks = { raw_before("\\begin{columns}[T,onlytextwidth]") }
     for _, child in ipairs(div.content) do
       if child.t == "Div" and child.classes:includes("column") then
-        blocks[#blocks + 1] = raw_before("\\column{0.48\\textwidth}")
+        blocks[#blocks + 1] = raw_before(
+          string.format("\\column{%.3f\\textwidth}", shares:remove(1)))
         for _, b in ipairs(child.content) do
           blocks[#blocks + 1] = b
         end
@@ -135,17 +154,23 @@ end
 local function handle_tabset(div)
   if not is_latex() then return nil end
 
-  -- Collect tabs
-  local tabs = {}
-  for _, child in ipairs(div.content) do
-    if child.t == "Div" and child.classes:includes("tab") then
-      tabs[#tabs + 1] = {
-        title = child.attributes.title or "Tab",
-        content = child.content,
-      }
-    end
-  end
+  local tabs = parts.tabs(div):map(function(tab)
+    return { title = tab.attributes.title or "Tab", content = tab.content }
+  end)
   if #tabs == 0 then return nil end
+
+  if FORMAT_BEAMER then
+    local slide = {}
+    for _, tab in ipairs(tabs) do
+      if #tab.content == 1 and tab.content[1].t == "CodeBlock" then
+        tab.content[1].attributes.title = tab.title
+        slide[#slide + 1] = tab.content[1]
+      else
+        for _, b in ipairs(beamer_block("block", tab.title, tab.content)) do slide[#slide + 1] = b end
+      end
+    end
+    return slide
+  end
 
   -- Every tab, each under its own heading. Paper has no tabs to click, so the
   -- only honest rendering is all of them in sequence.
@@ -167,7 +192,7 @@ local function handle_tabset(div)
     end
     blocks[#blocks + 1] = raw_before(
       "\\noindent\\textbf{\\textcolor{brandAccentStrong}{"
-      .. escape_latex(tab.title) .. "}}\\par\\vspace{1mm}")
+      .. parts.latex(tab.title) .. "}}\\par\\vspace{1mm}")
     for _, b in ipairs(tab.content) do
       blocks[#blocks + 1] = b
     end
@@ -181,8 +206,7 @@ end
 
 local function handle_notes(div)
   if FORMAT_BEAMER then
-    local text = pandoc.utils.stringify(pandoc.Blocks(div.content))
-    return { raw_before("\\note{" .. escape_latex(text) .. "}") }
+    return { raw_before("\\note{" .. parts.note(div) .. "}") }
   end
   -- Strip notes from book and HTML output
   return {}
@@ -199,8 +223,15 @@ local function handle_codeblock(cb)
 
   if not title and not linenos and not highlight then return nil end
 
+  -- A slide has one code box, so the title goes into it and no second box around it.
+  if FORMAT_BEAMER then
+    if linenos then cb.classes:insert("numberLines") end
+    if not title then return cb end
+    return { raw_before("\\slidelisting{" .. parts.latex(title) .. "}"), cb }
+  end
+
   if title then
-    local safe_title = escape_latex(title)
+    local safe_title = parts.latex(title)
     local listing_opts = "style=tcblatex"
     if linenos then
       listing_opts = listing_opts .. ",numbers=left,numberstyle=\\tiny\\color{gray}"
@@ -234,8 +265,10 @@ end
 
 -- ── Glossary / nomenclature spans ────────────────────────────────────────
 
+-- Slides have no glossary, so the word stands alone there.
 local function handle_gls(span)
   if not is_latex() then return nil end
+  if FORMAT_BEAMER then return span.content end
   local text = pandoc.utils.stringify(span.content)
   local key = text:lower():gsub("%s+", "")
   return pandoc.RawInline("latex", "\\gls{" .. key .. "}")
@@ -243,10 +276,11 @@ end
 
 local function handle_nomen(span)
   if not is_latex() then return nil end
+  if FORMAT_BEAMER then return span.content end
   local text = pandoc.utils.stringify(span.content)
   local def = span.attributes.def or text
   return pandoc.RawInline("latex",
-    "\\nomenclature{" .. escape_latex(text) .. "}{" .. escape_latex(def) .. "}")
+    "\\nomenclature{" .. parts.latex(text) .. "}{" .. parts.latex(def) .. "}")
 end
 
 -- ── Algorithm / pseudocode blocks ────────────────────────────────────────
@@ -254,9 +288,13 @@ end
 local function handle_algorithm(cb)
   if not is_latex() then return nil end
   local title = cb.attributes.title or "Algorithm"
+  if FORMAT_BEAMER then
+    cb.attributes.title = title
+    return handle_codeblock(cb)
+  end
   return {
     raw_before("\\begin{algorithm}[H]"),
-    raw_before("\\caption{" .. escape_latex(title) .. "}"),
+    raw_before("\\caption{" .. parts.latex(title) .. "}"),
     raw_before("\\begin{algorithmic}[1]"),
     cb,
     raw_before("\\end{algorithmic}"),
@@ -272,7 +310,7 @@ local function dispatch_div(div)
   local cls = div.classes[1]
   if not cls then return nil end
 
-  if ADMONITION_CLASSES[cls] then return handle_admonition(div) end
+  if is_admonition(cls) then return handle_admonition(div) end
   if cls == "columns" then return handle_columns(div) end
   if cls == "tab-set" then return handle_tabset(div) end
   if cls == "notes" then return handle_notes(div) end

@@ -7,9 +7,15 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import fields
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from md2pdfLib.presentation.tone_table import Tone, palette, tones_of  # noqa: E402
+
 BRAND_JSON = REPO_ROOT / "style" / "brand.json"
 # Resolved tokens at a stable repo path for non-Python readers and inside the package for pip.
 TOKENS_TARGETS = [
@@ -23,6 +29,8 @@ STY_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-colors.tex"
 FONTS_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-fonts.tex"
 # On TEXINPUTS, so any document or class can \input{brand-identity.tex} by name.
 IDENTITY_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-identity.tex"
+# The beamer theme's side of presentation/tone_table.py.
+TONES_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-tones.tex"
 # The dark palette drives every code block: book, slides, pptx and web.
 SYNTAX_THEME_DARK = REPO_ROOT / "md2pdfLib/themes/pygments.theme"
 PYGMENTS_MODULE = REPO_ROOT / "sphinx-kataglyphis-theme/sphinx_kataglyphis/highlight.py"
@@ -203,6 +211,26 @@ def render_latex_fonts(brand: dict) -> str:
         )
         + "\n"
     )
+
+
+def render_latex_tones(brand: dict) -> str:
+    """The slide tones as xcolor names, ``nightTitle`` for the title colour of ``night``."""
+    tones = tones_of(brand)
+    parts = [f.name for f in fields(Tone) if f.name not in ("name", "dark")]
+    lines = [
+        f"% {NOTE}",
+        "% Assumes xcolor is already loaded by the class.",
+        f"\\providecommand{{\\slidetones}}{{{', '.join(tones)}}}",
+        f"\\providecommand{{\\slidetoneparts}}{{{','.join(part.capitalize() for part in parts)}}}",
+    ]
+    for name, tone in tones.items():
+        lines.append(f"\\expandafter\\providecommand\\csname slidetone@{name}\\endcsname{{}}")
+        lines += [
+            f"\\definecolor{{{name}{part.capitalize()}}}{{HTML}}{{{getattr(tone, part)}}}"
+            for part in parts
+        ]
+    lines.append(f"\\definecolor{{nightPale}}{{HTML}}{{{palette(brand)['pale']}}}")
+    return "\n".join(lines) + "\n"
 
 
 def _css_var(name: str, prefix: str = "--brand-") -> str:
@@ -497,6 +525,7 @@ def desired_outputs() -> dict[Path, str]:
         STY_PATH: render_latex(brand),
         FONTS_PATH: render_latex_fonts(brand),
         IDENTITY_PATH: render_latex_identity(brand),
+        TONES_PATH: render_latex_tones(brand),
         SYNTAX_THEME_DARK: render_syntax_theme(brand["syntax_dark"]),
         PYGMENTS_MODULE: render_pygments_module(brand),
         BRAND_CSS: render_brand_css(brand),

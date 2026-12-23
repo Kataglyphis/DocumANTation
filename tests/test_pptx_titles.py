@@ -1,111 +1,73 @@
-"""Tests for frame-title fitting: an overflowing title crosses the separator rule."""
+"""Tests for slide titles: the size follows the text, and nothing runs into the content."""
 
 from __future__ import annotations
 
 import re
-import zipfile
 from pathlib import Path
 
+import pytest
+from pptx_deck import boxes, content, placeholder, slide_xml, write_deck
+
+from md2pdfLib.presentation.pptx.drawing import ComponentError
 from md2pdfLib.presentation.pptx.fit_titles import (
-    TITLE_SIZE_MIN,
-    fit_slide_title,
-    fit_title_size,
-    fit_titles,
-    fits,
-    title_text_size,
+    NO_TITLE_TOP,
+    content_top,
+    fit_title,
+    title_box,
+    title_size,
+    title_style,
 )
+from md2pdfLib.presentation.pptx.geometry import WIDTH, down
+from md2pdfLib.presentation.pptx.slides import draw_slides
+from md2pdfLib.presentation.pptx.typeset import measure
 
-# The master's title box and size, as pandoc's reference deck defines them.
-TITLE_X, TITLE_Y, TITLE_CX, TITLE_CY = 457200, 205979, 8229600, 857250
-CAP = 3300
-MASTER_XML = (
-    "<p:sldMaster><p:cSld><p:spTree>"
-    '<p:sp><p:nvSpPr><p:nvPr><p:ph type="title" /></p:nvPr></p:nvSpPr>'
-    f'<p:spPr><a:xfrm><a:off x="{TITLE_X}" y="{TITLE_Y}" />'
-    f'<a:ext cx="{TITLE_CX}" cy="{TITLE_CY}" /></a:xfrm></p:spPr>'
-    "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld>"
-    f'<p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="{CAP}"/></a:lvl1pPr>'
-    "</p:titleStyle></p:txStyles></p:sldMaster>"
-)
-LAYOUT_XML = (
-    "<p:sldLayout><p:cSld><p:spTree>"
-    '<p:sp><p:nvSpPr><p:nvPr><p:ph type="title" /></p:nvPr></p:nvSpPr><p:spPr/>'
-    "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld></p:sldLayout>"
-)
-# The longest title in this deck; beamer keeps it on one line.
-LONG = "2.7 Code example: Rust (tiny CLI-like utility)"
-SHORT = "2.10 Trade-offs"
+SHORT = "The chip"
+USUAL = "My board comes close to the official numbers"
+WIDE = "The new plugin makes my detector 2.3 times as fast"
+LONG = "The new plugin makes my detector 2.3 times as fast as the old software on eight cores"
 
 
-def _slide(title: str) -> str:
-    return (
-        "<p:sld><p:cSld><p:spTree>"
-        '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title 1"/>'
-        '<p:nvPr><p:ph type="title" /></p:nvPr></p:nvSpPr><p:spPr/>'
-        f"<p:txBody><a:bodyPr /><a:lstStyle /><a:p><a:r><a:rPr />"
-        f"<a:t>{title}</a:t></a:r></a:p></p:txBody></p:sp>"
-        "</p:spTree></p:cSld></p:sld>"
-    )
+def _title(text: str) -> str:
+    return placeholder('type="title"', text, name="Title 1")
 
 
-def test_the_cap_is_read_from_the_master():
-    assert title_text_size(MASTER_XML) == CAP
+@pytest.mark.parametrize(("text", "size"), [(SHORT, 3600), (USUAL, 3000), (WIDE, 2600)])
+def test_a_title_is_as_large_as_its_length_allows(text: str, size: int):
+    setting = title_size(text)
+    assert (setting.size, setting.lines) == (size, 1)
+    assert measure(text, title_style(size)) <= WIDTH
 
 
-def test_a_short_title_is_left_at_the_master_size():
-    assert fits(SHORT, CAP, TITLE_CX, TITLE_CY)
-    assert fit_slide_title(_slide(SHORT), LAYOUT_XML, MASTER_XML) is None
+def test_a_long_title_takes_two_lines_before_it_gets_tiny():
+    setting = title_size(LONG)
+    assert setting.lines == 2 and setting.size >= 2200
 
 
-def test_the_deck_s_longest_title_no_longer_overflows():
-    assert not fits(LONG, CAP, TITLE_CX, TITLE_CY), "this is the bug being fixed"
-    size = fit_title_size(LONG, TITLE_CX, TITLE_CY, CAP)
-    assert size < CAP
-    assert fits(LONG, size, TITLE_CX, TITLE_CY)
+def test_a_title_of_three_lines_stops_the_build():
+    with pytest.raises(ComponentError, match="more than two lines"):
+        title_size(LONG * 3)
 
 
-def test_the_fitted_size_is_the_largest_that_fits():
-    size = fit_title_size(LONG, TITLE_CX, TITLE_CY, CAP)
-    assert not fits(LONG, size + 50, TITLE_CX, TITLE_CY)
+@pytest.mark.parametrize("text", [SHORT, USUAL, LONG])
+def test_the_content_starts_under_the_title(text: str):
+    setting = title_size(text)
+    last = down(setting.baseline) + (setting.lines - 1) * title_style(setting.size).line
+    assert last < content_top(_title(text))
+    assert title_box(setting).y > 0
 
 
-def test_an_impossible_title_stops_at_the_floor():
-    """Past the floor a title reads as body text; leave it long instead."""
-    assert fit_title_size("x" * 4000, TITLE_CX, TITLE_CY, CAP) == TITLE_SIZE_MIN
+def test_a_slide_without_a_title_gives_its_room_to_the_content():
+    assert content_top(None) == content_top(_title("")) == down(NO_TITLE_TOP)
+    assert fit_title("<p:sld/>", None) == "<p:sld/>"
 
 
-def test_the_size_lands_on_the_title_run():
-    out = fit_slide_title(_slide(LONG), LAYOUT_XML, MASTER_XML)
-    assert out is not None
-    size = fit_title_size(LONG, TITLE_CX, TITLE_CY, CAP)
-    assert f'sz="{size}"' in out
-    assert LONG in out, "the title text itself must survive"
-
-
-def test_fit_titles_only_rewrites_the_slides_that_overflow(tmp_path: Path):
-    deck = tmp_path / "deck.pptx"
-    rels = (
-        '<Relationships><Relationship Id="rId1" Type="x" '
-        'Target="../slideLayouts/slideLayout2.xml"/></Relationships>'
-    )
-    with zipfile.ZipFile(deck, "w") as z:
-        z.writestr("ppt/slideMasters/slideMaster1.xml", MASTER_XML)
-        z.writestr("ppt/slideLayouts/slideLayout2.xml", LAYOUT_XML)
-        z.writestr("ppt/slides/slide1.xml", _slide(LONG))
-        z.writestr("ppt/slides/_rels/slide1.xml.rels", rels)
-        z.writestr("ppt/slides/slide2.xml", _slide(SHORT))
-        z.writestr("ppt/slides/_rels/slide2.xml.rels", rels)
-
-    assert fit_titles(deck) == 1
-    with zipfile.ZipFile(deck) as z:
-        assert re.search(r'sz="\d+"', z.read("ppt/slides/slide1.xml").decode())
-        assert z.read("ppt/slides/slide2.xml").decode() == _slide(SHORT)
-
-    # Refitting a fitted deck must change nothing, since finalize_deck.py may re-run on it.
-    with zipfile.ZipFile(deck) as z:
-        before = {n: z.read(n) for n in z.namelist()}
-    assert fit_titles(deck) == 0
-    with zipfile.ZipFile(deck) as z:
-        assert {n: z.read(n) for n in z.namelist()} == before
+def test_the_size_and_the_text_reach_the_slide(tmp_path: Path):
+    deck = write_deck(tmp_path / "deck.pptx", content(LONG), content(SHORT))
+    draw_slides(deck)
+    for number, text in ((1, LONG), (2, SHORT)):
+        title = re.search(
+            r"<p:sp>(?:(?!</p:sp>).)*type=\"title\".*?</p:sp>", slide_xml(deck, number)
+        )
+        assert title and text in title.group(0)
+        assert f'sz="{title_size(text).size}"' in title.group(0)
+        assert boxes(title.group(0)) == [title_box(title_size(text))]

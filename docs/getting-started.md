@@ -173,10 +173,11 @@ It watches with `entr`; pair it with a PDF viewer that reloads by itself (`zathu
 ## Running the Container Manually
 
 `build_in_container.sh` and `make` wrap a plain `nerdctl run`. To debug or run a one-off
-command, mount `md2pdfLib/` and `data/` yourself:
+command, mount `md2pdfLib/` and `data/` yourself. Pass the script's LaTeX search path:
 
 ```bash
-nerdctl run --rm --entrypoint "" \
+TEXINPUTS="$(sed -n 's/^BRAND_TEXINPUTS="\(.*\)"$/\1/p' scripts/build_in_container.sh)"
+nerdctl run --rm --entrypoint "" -e TEXINPUTS="$TEXINPUTS" \
   -v "$(pwd)/md2pdfLib:/md2pdfLib" \
   -v "$(pwd)/data:/data" \
   pandoc_all sh -c '. md2pdf/bin/activate && uv run python /md2pdfLib/build.py beamer'

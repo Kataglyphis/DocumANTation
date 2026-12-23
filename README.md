@@ -63,7 +63,8 @@ Everything lands in `data/out/`. Every target, live rebuilds and the docs site:
 | Document types, layout and entry points | [docs/overview.md](docs/overview.md) |
 | Prerequisites, every target, live rebuilds | [docs/getting-started.md](docs/getting-started.md) |
 | Each target's stages and the strict checks | [docs/build-pipeline.md](docs/build-pipeline.md) |
-| Cards, charts and flows for a PowerPoint deck | [docs/deck-components.md](docs/deck-components.md) |
+| A PowerPoint deck from Markdown: slides, tones, text and pictures | [docs/deck-components.md](docs/deck-components.md) |
+| The figures of a deck, and what each one is for | [docs/deck-figures.md](docs/deck-figures.md) |
 | The docs theme and the family menu | [docs/docs-theme.md](docs/docs-theme.md) |
 | The workflows and the theme release | [docs/ci.md](docs/ci.md) |
 | Tooling, pinned versions, dependency updates | [docs/project-info.md](docs/project-info.md) |

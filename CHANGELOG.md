@@ -11,11 +11,45 @@
 - `family.json` names a site's live demo. The family bar, the start page and the demo's pictures link it from there.
 - `style/brand.css` also carries the parts that apps share: the button, the sky compass and the start screen. Add
   `rustdoc.css`, the Rust API pages' sheet, beside `dartdoc.css`.
-- Add the `deck` target: a PowerPoint deck from Markdown in any repository, named by `DECK_DIR` and `DECK_NAME`.
-  Fenced divs become native cards, big numbers, flows, bar charts with their data, and tables, all in the brand's
-  colours. `data/deck/` shows each one and `docs/deck-components.md` explains them.
-- Fix the PowerPoint decks' content types. The title image had none, so strict readers such as python-pptx refused the
-  file. The strict build now fails on a part without a content type.
+- Add the `deck` target: a PowerPoint deck from Markdown in any repository, named by `DECK_DIR` and `DECK_NAME`. Every
+  part is a native object that you can still edit. `data/deck/` shows them all, and `docs/deck-components.md` and
+  `docs/deck-figures.md` explain them.
+- A deck has a cover picture, a contents slide with one block per slide, numbered sections with a sentence and a
+  picture, and a closing slide for links. A heading picks one of five colour tones, as in `{tone=night}`. Plain text,
+  tables, pictures and code follow the same look, and a link to a heading jumps to its slide.
+- Text for a deck: `points` and `cards` for short texts, `stats` and `hero` for big numbers or one sentence, `wall` for
+  many names, `dialog` for a chat, `corrections` for wrong and right answers side by side. `photo` shows a picture with
+  frames on what matters, and `band` sets a part of the slide in another tone.
+- Figures for a deck:
+  - `table` holds exact values, `chart` compares bars, and `chart .stack` shows the parts of a sum.
+  - `scatter` shows two qualities at once and `dots` counts one by one. `lanes` shows how often a quick one finishes while
+    a slow one works, and `area` how small one amount is beside another.
+  - `path` shows steps and how far you are, `plugs` what plugs into what, `chip` the cores of a chip, and `spec` the
+    length of their vectors.
+- `charts: shapes` in `deck.yml` draws bar charts as plain shapes, for programs that show an Excel chart differently.
+- A deck is drawn right or the build stops: an unknown attribute, a lost picture, covered words or text without room is
+  an error with the slide's name. The build log names a slide whose text got small.
+- `md2pdfLib/film/` makes pictures, films and their sound in the brand's look with ArtCraft: cut a subject out of a photo,
+  set it on a new ground, plan a film with texts, frames and camera moves, and score it. `docs/films.md` goes the whole
+  way, and `data/film/` is a complete example.
+- A film on a slide: `film=` beside a picture in a `photo` plays it on the place of its still, and `opening` in `deck.yml`
+  plays one over the title slide by itself.
+- The Beamer slides have the look of the PowerPoint decks: tones, cover, contents, sections, quiet panels and a contact
+  slide. They come from our own theme, `beamerthemebrand`, which replaces `awesome-beamer`. Headings take `tone`,
+  `picture`, `focus`, `line` and `layout=closing`, and `::: source` sets the source line. The metadata key `background` is
+  now `cover`; `theme`, `toc-color` and `sec-num-depth` are gone.
+- A full Beamer slide shrinks its code, then its pictures, then its text. What still does not fit stops the build with
+  the slide's title and page. A `###` heading is a bold line, no longer a block, and an `{.unnumbered}` section counts
+  like the others.
+- Slides render `warning`, `tip`, `note` and `important` as blocks; before, beamer did not know them or took them for
+  speaker notes. `::: {.column width="58%"}` now works on slides, and columns always keep a gap.
+- The `pptx` target has the look of the decks and takes the cover and the date from the metadata of the Beamer slides.
+- Fix PowerPoint files that strict readers refused: a title image had no content type, and a deck without speaker notes
+  held an unused theme. The strict build now fails on a part without a content type.
+- Fix the `beamer` and `demo` targets: the old theme's closing slide loaded a deleted picture, so no PDF came out.
+- Fix the step that copies the old Beamer theme into the TeX tree: it looked in a folder that no longer exists.
+- Fix the strict build of `book` and `example`: Pandoc's setup for table captions counted as a warning in a document
+  without one.
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
   runs from `codeql.yml`, weekly and on `main`.
 

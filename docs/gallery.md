@@ -18,11 +18,11 @@ makeindex).
 
 ## Beamer Slides
 
-A 16:9 deck with the same dark code blocks, tcolorbox environments for definitions and examples,
-and sidebar navigation.
+A 16:9 PDF in the look of the PowerPoint decks. It has five colour tones, a cover and numbered sections.
+Panels hold notes and theorems ([how](build-pipeline.md#beamer-slides)).
 
 ```{image} ../images/beamer-slide.png
-:alt: Beamer title slide with brand styling
+:alt: Four Beamer slides: the cover, a section, notes on white, and a listing on black
 :width: 600px
 :align: center
 ```
@@ -32,11 +32,11 @@ and sidebar navigation.
 The Beamer PDF's Markdown, rendered by Pandoc against a branded reference template generated from
 `brand.json` at build time. Code blocks are boxed in the brand palette.
 
-The `deck` target adds cards, charts and flows. All are native objects
-([how](deck-components.md)).
+The `deck` target adds a cover, text blocks, pictures and [figures](deck-figures.md). All are native
+objects ([how](deck-components.md)).
 
 ```{image} ../images/deck-components.png
-:alt: Four slides with cards, a flow, a bar chart beside cards, and a table
+:alt: Four slides: a chip, points in a plane, the slide cut into 800 fields, and lanes filled with a picture
 :width: 600px
 :align: center
 ```

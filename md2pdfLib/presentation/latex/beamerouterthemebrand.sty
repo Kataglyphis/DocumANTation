@@ -1,0 +1,99 @@
+\ProvidesPackage{beamerouterthemebrand}[Title, source line and page number of the brand slides]
+% Every place is a share of the slide and the same as in presentation/pptx.
+\newcommand{\slideleft}{0.06}
+\newcommand{\slidewidth}{0.88}
+\newcommand{\slidebottom}{0.90}
+\newcommand{\slidefoot}{0.951}
+\newcommand{\slidesourcewidth}{0.845}
+\newcommand{\slidetopuntitled}{0.08}
+
+\setbeamersize{text margin left=\slideleft\paperwidth, text margin right=\slideleft\paperwidth}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+
+% The body starts right under its title; beamer's own "t" lets it float down.
+\define@key{beamerframe}{t}[true]{%
+  \beamer@frametopskip=0pt\relax
+  \beamer@framebottomskip=0pt plus 1fill\relax
+  \beamer@frametopskipautobreak=\beamer@frametopskip
+  \beamer@framebottomskipautobreak=\beamer@framebottomskip
+  \def\beamer@initfirstlineunskip{}%
+}
+\beamer@centeredfalse
+\patchcmd{\endbeamer@frameslide}
+  {\setbox\beamer@frametitlebox=\box\voidb@x}
+  {\setbox\beamer@frametitlebox=\vbox{\vbox to \slidetopuntitled\paperheight{}}}
+  {}{\PackageError{brand}{This beamer version places untitled slides in another way}{}}
+
+% The title: the first row whose size and lines hold it --------------------------------------------
+
+% \slidelook{title=30} forbids the first row for a long title.
+\gdef\slide@titlemax{36}
+% \slide@trytitle{size}{lines}{first baseline}{content top}{otherwise}
+\newcommand{\slide@trytitle}[5]{%
+  \slide@set{#1}{1.1}{\slidewidth\paperwidth}{\insertframetitle}%
+  \slide@iffits{\slidewidth\paperwidth}{\ifnum#1>\slide@titlemax\space 0\else #2\fi}{\maxdimen}{%
+    \vbox to #4\paperheight{\kern\dimexpr#3\paperheight-\ht\slide@box\relax \box\slide@box \vss}%
+  }{#5}%
+}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip \colorlet{slideLink}{slideTitle}%
+  % The math font has no bold cut, so an arrow would look thin among bold letters.
+  \let\slide@arrow\rightarrow \def\rightarrow{\mathrel{\pmb{\slide@arrow}}}%
+  \slide@trytitle{36}{1}{0.136}{0.20}{%
+  \slide@trytitle{30}{1}{0.115}{0.18}{%
+  \slide@trytitle{26}{1}{0.107}{0.18}{%
+  \slide@trytitle{26}{2}{0.107}{0.26}{%
+  \slide@trytitle{24}{2}{0.103}{0.25}{%
+  \slide@trytitle{22}{2}{0.099}{0.24}{%
+    \PackageError{brand}{The slide title "\beamer@frametitle" needs more than two lines}{}}}}}}}%
+  \vskip-0.25em% beamer adds this much below every title
+}
+\setbeamertemplate{frametitle continuation}{%
+  \ifnum\insertcontinuationcount>1 {\color{slideMuted} \insertcontinuationcount}\fi}
+
+% The foot: the source on the left, the page number on the right -----------------------------------
+
+\newcommand{\slide@source}{}
+\newcommand{\slidesource}[1]{\gdef\slide@source{#1}\ignorespaces}
+\newcommand{\slide@sourcebox}{%
+  \vbox{\hsize=\slidesourcewidth\paperwidth \parindent=0pt \raggedright
+    \slidefont{11}{1.23}\color{slideMuted}\slide@source\par
+    \ifnum\prevgraf>2
+      \PackageError{brand}{The source of slide \insertframenumber\space "\beamer@frametitle"
+        needs more than two lines}{}\fi}}
+
+\setbeamertemplate{footline}{%
+  \setbox0=\hbox to \paperwidth{%
+    \hskip\slideleft\paperwidth
+    \ifx\slide@source\@empty\else\slide@sourcebox\fi
+    \hfil{\slidefont{11}{1.23}\bfseries\color{slideStrong}\insertframenumber}%
+    \hskip\slideleft\paperwidth}%
+  \dp0=0pt
+  \vbox to \dimexpr\paperheight-\slidebottom\paperheight-4pt\relax{% beamer adds the 4pt
+    \vss\box0\kern\dimexpr\paperheight-\slidefoot\paperheight\relax}%
+}
+
+% A slide that is too full ------------------------------------------------------------------------
+
+% The space under a slide's last box needs no room.
+\AtEndEnvironment{beamer@framepauses}{\par\ifdim\lastskip>0pt \unskip\fi}
+\newcommand{\slide@checkroom}{%
+  \ifbeamer@plainframe\else\ifbeamer@autobreak\else
+    \@tempdima=\dimexpr\ht\beamer@framebox+\dp\beamer@framebox-\textheight\relax
+    \ifvoid\beamer@footins\else
+      \advance\@tempdima\dimexpr\ht\beamer@footins+\dp\beamer@footins\relax\fi
+    \ifdim\@tempdima>\vfuzz
+      \PackageError{brand}{Slide \insertframenumber\space "\beamer@frametitle" is
+        \fpeval{ceil(\@tempdima/\slidept)} points too full; shorten or split it}{}%
+    \fi
+  \fi\fi
+}
+% Beamer stretches every part of a broken slide, which LaTeX reports as a bad page.
+\pretocmd{\beamer@autobreakframebox}{\slide@checkroom \ifbeamer@autobreak\vbadness=10000 \fi}
+  {}{\PackageError{brand}{This beamer version fills its slides in another way}{}}
+
+% What one frame changes ends with that frame ------------------------------------------------------
+
+\define@key{beamerframe}{tone}{\slidetone{#1}}
+\apptocmd{\beamer@reseteecodes}{\slidetone{white}\gdef\slide@source{}\gdef\slide@titlemax{36}}{}{}

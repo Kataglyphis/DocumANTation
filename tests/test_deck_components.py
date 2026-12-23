@@ -2,336 +2,391 @@
 
 from __future__ import annotations
 
-import io
-import json
+import importlib
 import re
-import zipfile
 from pathlib import Path
-from xml.etree import ElementTree
-from xml.sax.saxutils import escape
 
 import pytest
-
-from md2pdfLib.presentation.pptx.cards import ARROW_CX, BODY_MIN, draw_cards, draw_flow
-from md2pdfLib.presentation.pptx.charts import BarChart, gap_width, parse_chart, workbook
-from md2pdfLib.presentation.pptx.components import MARKER_NAME, render_components
-from md2pdfLib.presentation.pptx.drawing import Box, ComponentError, positive, wrapped_lines
-from md2pdfLib.presentation.pptx.make_reference import FOOTLINE_Y
-from md2pdfLib.presentation.pptx.pptx_common import undeclared_parts
-from md2pdfLib.presentation.pptx.tables import column_widths, draw_table
-
-BOX = Box(457200, 1200151, 8229600, 3394472)
-OFFSET = re.compile(r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"/>')
-
-NAMESPACES = " ".join(
-    f'xmlns:{prefix}="http://schemas.openxmlformats.org/{path}/2006/{name}"'
-    for prefix, path, name in (
-        ("a", "drawingml", "main"),
-        ("p", "presentationml", "main"),
-        ("r", "officeDocument", "relationships"),
-    )
-)
-LAYOUT = (
-    f'<p:sldLayout {NAMESPACES}><p:cSld name="Title and Content"><p:spTree><p:sp><p:nvSpPr>'
-    '<p:cNvPr id="3" name="Content 2"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr>'
-    f'<p:spPr><a:xfrm><a:off x="{BOX.x}" y="{BOX.y}"/><a:ext cx="{BOX.cx}" cy="{BOX.cy}"/>'
-    "</a:xfrm></p:spPr></p:sp></p:spTree></p:cSld></p:sldLayout>"
-)
-TYPES = (
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-    '<Default Extension="xml" ContentType="application/xml"/>'
-    '<Default Extension="rels" ContentType="r"/></Types>'
+from deck_samples import OWN_GROUND, SAMPLES
+from pptx_deck import (
+    BODY,
+    MakeContext,
+    boxes,
+    content,
+    contrast,
+    draw_deck,
+    item,
+    listed,
+    named,
+    slide_xml,
+    source,
+    table,
 )
 
+from md2pdfLib.presentation.pptx import registry
+from md2pdfLib.presentation.pptx.components import (
+    MARKER_NAME,
+    STACK_GAP,
+    STACK_GAP_MAX,
+    STACK_GAP_MIN,
+    draw,
+    draw_stack,
+)
+from md2pdfLib.presentation.pptx.content import Bullets, Image, Item, Prose, Run, Spec
+from md2pdfLib.presentation.pptx.context import Context
+from md2pdfLib.presentation.pptx.drawing import ComponentError, Drawn, rectangle
+from md2pdfLib.presentation.pptx.geometry import (
+    CONTENT_BOTTOM,
+    FOOT_BASELINE,
+    LEFT,
+    RIGHT,
+    SLIDE,
+    Box,
+    across,
+    down,
+    points,
+)
+from md2pdfLib.presentation.pptx.points import COLUMN_GAP, LINE_MAX, PANEL_PADDING
+from md2pdfLib.presentation.pptx.tones import TONES, fill
+from md2pdfLib.presentation.pptx.typeset import head_style, measure
 
-def _item(head: str, text: str = "", **extra: str) -> dict:
-    return {"head": head, "body": [{"text": text}] if text else [], **extra}
-
-
-def _list(kind: str, *items: dict, **attrs: str) -> dict:
-    return {"kind": kind, "items": list(items), "attrs": attrs}
-
-
-def _table(kind: str, header: list[str], *rows: list[str], **attrs: str) -> dict:
-    return {"kind": kind, "header": header, "rows": list(rows), "attrs": attrs}
-
-
-CHART = _table("chart", ["Board", "Time"], ["A", "120"], ["B", "75.5"], unit="ms", highlight="B")
-
-
-def _marker(spec: dict) -> str:
-    descr = escape(json.dumps(spec), {'"': "&quot;"})
-    return (
-        f'<p:sp><p:nvSpPr><p:cNvPr id="9700" name="{MARKER_NAME}" descr="{descr}"/>'
-        "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>"
-    )
-
-
-def _placeholder(kind: str, text: str) -> str:
-    return (
-        f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="x"/><p:cNvSpPr/><p:nvPr><p:ph {kind}/></p:nvPr>'
-        "</p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr/>"
-        f"<a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>"
-    )
-
-
-def _deck(path: Path, *slides: list[dict], lead: str = "") -> Path:
-    """A deck with one slide per list of component specs, titled ``Slide n``."""
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("[Content_Types].xml", TYPES)
-        z.writestr("ppt/slideLayouts/slideLayout2.xml", LAYOUT)
-        for number, specs in enumerate(slides, 1):
-            body = _placeholder('type="title"', f"Slide {number}")
-            body += _placeholder('idx="1"', lead) if lead else ""
-            body += "".join(map(_marker, specs))
-            z.writestr(
-                f"ppt/slides/slide{number}.xml",
-                f"<p:sld {NAMESPACES}><p:cSld><p:spTree>{body}</p:spTree></p:cSld></p:sld>",
-            )
-            z.writestr(
-                f"ppt/slides/_rels/slide{number}.xml.rels",
-                '<Relationships><Relationship Id="rId1" Type="x" '
-                'Target="../slideLayouts/slideLayout2.xml"/></Relationships>',
-            )
-    return path
+BOX = BODY
+CHART = SAMPLES["chart"]
 
 
-def _slide(deck: Path, number: int = 1) -> str:
-    """One slide's XML, which must parse."""
-    with zipfile.ZipFile(deck) as z:
-        xml = z.read(f"ppt/slides/slide{number}.xml").decode()
-    ElementTree.fromstring(xml)
-    return xml
+def _sizes(shapes: list[str]) -> set[int]:
+    return {int(size) for size in re.findall(r'<a:rPr[^>]* sz="(\d+)"', "".join(shapes))}
 
 
-def _boxes(xml: str) -> list[Box]:
-    return [Box(*map(int, match)) for match in OFFSET.findall(xml)]
+# Every component
 
 
-# Text fitting
+def _drawable() -> list[str]:
+    """The components whose module exists; the others are still to be written."""
+    folder = Path(registry.__file__).parent
+    return [
+        kind
+        for kind, target in registry.COMPONENTS.items()
+        if (folder / f"{target.split(':')[0]}.py").is_file()
+    ]
 
 
-def test_a_word_wider_than_its_box_never_counts_as_fitting():
-    assert wrapped_lines("Donaudampfschifffahrt", 1200, 400000) is None
+@pytest.mark.parametrize("tone", TONES)
+@pytest.mark.parametrize("kind", sorted(SAMPLES.keys() - OWN_GROUND))
+def test_every_text_of_a_component_is_readable_on_every_tone(
+    kind: str, tone: str, context: MakeContext
+):
+    drawn = "".join(draw(SAMPLES[kind], BOX, context(tone)).shapes)
+    runs = re.findall(r"<a:rPr[^>]*><a:solidFill>(.*?)</a:solidFill>", drawn)
+    assert runs or kind == "chart", "a run without a colour depends on the viewer"
+    for color in runs:
+        assert contrast(color, TONES[tone].background) >= 4.5, color
 
 
-def test_a_non_breaking_space_keeps_a_number_with_its_unit():
-    width = 900000
-    assert wrapped_lines("up to 32 GB", 1200, width) == 1
-    assert wrapped_lines("runs up to 32 GB", 1200, width) == 2
-    assert wrapped_lines("runs\u00a0up\u00a0to\u00a032\u00a0GB", 1200, width) is None
+def test_a_component_without_a_module_says_what_is_missing(
+    context: MakeContext, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setitem(registry.COMPONENTS, "wall", "no_such_module:draw")
+    with pytest.raises(ComponentError, match="::: wall.*no_such_module.py is missing"):
+        draw(Spec("wall"), BOX, context())
 
 
-@pytest.mark.parametrize("raw", ["zero", "0", "-1"])
-def test_an_attribute_no_layout_can_use_is_named(raw: str):
-    with pytest.raises(ComponentError, match=f"columns={raw}"):
-        positive({"columns": raw}, "columns")
+def test_the_registry_and_the_filter_know_the_same_names():
+    lua = (Path(registry.__file__).parent / "components.lua").read_text("utf-8")
+    names = re.search(r"for name in \(\[\[(.*?)\]\]\)", lua, re.S)
+    assert names and set(names.group(1).split()) == set(registry.COMPONENTS)
 
 
-# Cards, numbers and flows
+@pytest.mark.parametrize(
+    ("spec", "message"),
+    [
+        (listed("points", item("A"), colums="3"), "does not know colums; it takes columns"),
+        (listed("flow", item("A"), item("B"), columns="2"), "does not know columns"),
+        (Spec("points", ("big",), blocks=(Bullets((item("A"),)),)), "does not know .big"),
+        (listed("points", item("A", "", "loud")), "'A' does not know .loud; it takes .lead"),
+        (listed("cards", item("A", "", "loud")), "'A' does not know .loud"),
+        (listed("cards", item("A", "", colour="red")), "'A' does not know colour"),
+        (listed("cards", item("A", "", "dark", "accent")), "takes one mark, not .dark .accent"),
+        (listed("flow", item("A", "", "dark"), item("B")), "'A' does not know .dark"),
+        (listed("stats", item("4", "cores", "dark")), "'4 cores' does not know .dark"),
+        (listed("points", Item((Run("A "), Run("b", marks=("key",), span=1)))), "know .key"),
+        (listed("points", Item((Run("A"),), (Image("a.png"),))), "'A' holds a picture"),
+        (table("table", ["A", "B"], ["x", "y"], widths="1,2,3"), "does not name 2 columns"),
+        (Spec("source", blocks=(Prose((Run("x", marks=("dim",), span=1),)),)), "know .dim"),
+        (source("word " * 80), "needs more than 2 lines"),
+        (listed("cards", item("A", "", span="3"), columns="2"), "spans 3 of 2 columns"),
+        (listed("cards", item("Long", "word " * 1800)), "does not fit"),
+        (listed("stats", item("far too many words for one line " * 3), columns="4"), "long"),
+        (table("cards", ["A"], ["b"]), "holds only a list, not a table"),
+        (listed("table", item("A")), "holds only a table, not a list"),
+        (listed("points", item("A"), columns="none"), "columns=none is no number"),
+        (listed("points", item("A"), columns="1.9"), "columns=1.9 must be a whole number"),
+        (listed("cards", item("A", "", span="1.5")), "span=1.5 must be a whole number"),
+        (listed("points", item("word " * 90, "", "lead"), item("A")), "does not fit at 24 pt"),
+        (listed("stats", *(item(str(n), "word " * 9) for n in range(24))), "fit at 11 pt"),
+        (listed("points", *(item("A") for _ in range(7))), "at most 6 items"),
+        (listed("points", item("A", "", "lead"), item("B", "", "lead")), "one lead at most"),
+        (listed("flow", item("A")), "2 to 6 steps"),
+        (listed("flow", *(item(str(n)) for n in range(7))), "2 to 6 steps"),
+        (Spec("row", blocks=(CHART,)), "at least two components"),
+    ],
+)
+def test_what_would_look_broken_is_refused(spec: Spec, message: str, context: MakeContext):
+    with pytest.raises(ComponentError, match=rf"^::: {spec.kind}: .*{re.escape(message)}"):
+        draw(spec, BOX, context())
 
 
-def test_cards_share_one_grid_and_stay_in_their_box():
-    spec = _list("cards", _item("Wide", span="2"), _item("B"), _item("C"), columns="3")
-    group, wide, second, third = _boxes(draw_cards(spec, BOX).shapes[0])
-    assert group.cx == BOX.cx
+# Points and cards
+
+
+def test_points_stand_on_the_slide_without_a_box(context: MakeContext):
+    drawn = draw(listed("points", item("A", "text"), item("B", "text")), BOX, context())
+    shape_properties = re.findall(r"<p:spPr>.*?</p:spPr>", drawn.shapes[0])
+    assert len(shape_properties) == 2
+    assert not any("solidFill" in properties for properties in shape_properties)
+
+
+def test_the_lead_is_the_largest_text_and_stands_left(context: MakeContext):
+    drawn = draw(SAMPLES["points"], BOX, context())
+    lead, *rest = drawn.shapes
+    assert max(_sizes([lead])) > max(_sizes(rest))
+    assert boxes(lead)[0].right < min(box.x for box in boxes("".join(rest)))
+
+
+def test_a_head_stays_on_one_line_when_the_other_columns_have_room(context: MakeContext):
+    def places(*heads: str, text: str = "word " * 16) -> list[Box]:
+        cells = [item(heads[0], "a few words"), *(item(head, text) for head in heads[1:])]
+        drawn = draw(listed("points", *cells, columns="3"), BOX, context()).shapes[0]
+        return [boxes(named(drawn, head))[0] for head in heads]
+
+    long = "No change without a yes"
+    head = measure([Run(long, bold=True)], head_style(TONES["white"]))
+    wide, second, third = places(long, "Two", "Six")
+    assert head <= wide.cx < head + points(3) and wide.right < second.x < second.right < third.x
+    assert second.cx == pytest.approx(third.cx, abs=2), "the others share the rest as before"
+    assert wide.cx > places("One", "Two", "Six")[0].cx, "a short head changes nothing"
+    last = places(f"{long} and so on", f"{long} at any time", "Two short words")[-1]
+    needed = measure([Run("Two short words", bold=True)], head_style(TONES["white"]))
+    assert last.cx > needed, "without room for all heads the columns stay as they were"
+
+
+def test_a_lead_with_many_long_points_moves_above_them(context: MakeContext):
+    others = [item(f"Point {n}", "one more sentence of a usual length " * 3) for n in range(5)]
+    drawn = draw(listed("points", item("Lead", "", "lead"), *others), BOX, context())
+    lead, rest = boxes(drawn.shapes[0])[0], boxes("".join(drawn.shapes[1:]))
+    assert all(lead.bottom < box.y for box in rest)
+
+
+def test_points_never_shrink_and_cards_say_when_they_do(context: MakeContext):
+    long = [item(f"H{n}", "some text " * 22) for n in range(6)]
+    with pytest.raises(ComponentError, match="does not fit at 14 pt"):
+        draw(listed("points", *long), BOX, context())
+    cards = draw(listed("cards", *long), BOX, context())
+    assert 1100 <= min(_sizes(cards.shapes)) < 1400 and cards.notes, "cards say so when they do"
+
+
+def test_two_columns_leave_no_hole_between_them(context: MakeContext):
+    pair = item("A", "a sentence of some length " * 3), item("B", "short")
+    drawn = draw(listed("points", *pair), BOX, context()).shapes[0]
+    _, first, second = boxes(drawn)
+    assert second.x <= across(0.4975) + 1
+    assert first.right <= BOX.x + LINE_MAX * 1.02
+
+
+def test_a_dark_card_keeps_its_panel_inside_its_column(context: MakeContext):
+    four = item("A", "text on a panel", "dark"), *(item(name, "text beside it") for name in "BCD")
+    drawn = draw(listed("cards", *four), BOX, context()).shapes[0]
+    panel, inside = boxes(named(drawn, "Panel A"))[0], boxes(named(drawn, "A"))[0]
+    beside = boxes(named(drawn, "B"))[0]
+    assert panel.x == BOX.x and panel.right <= beside.x - COLUMN_GAP + 1
+    assert (inside.x, inside.y) == (panel.x + PANEL_PADDING, panel.y + PANEL_PADDING)
+    assert panel.bottom == inside.bottom + PANEL_PADDING
+    assert beside.y == inside.y, "all heads of a row stand on one line"
+
+
+def test_cards_share_one_grid_and_stay_in_their_box(context: MakeContext):
+    cards = item("Wide", "", span="2"), item("B"), item("C")
+    drawn = draw(listed("cards", *cards, columns="3"), BOX, context())
+    group, wide, second, third = boxes(drawn.shapes[0])
     assert wide.y == second.y < third.y
-    assert wide.cx > 2 * second.cx
-    assert wide.x == third.x == BOX.x
-    assert abs(second.x + second.cx - (BOX.x + BOX.cx)) <= 1
+    assert wide.x == third.x == group.x == BOX.x
+    assert max(box.right for box in (wide, second, third)) <= BOX.right
 
 
-def test_the_theme_not_the_component_decides_the_colours():
-    drawn = draw_cards(_list("cards", _item("A", "text"), _item("B", tone="dark")), BOX)
-    assert "srgbClr" not in drawn.shapes[0]
-
-
-def test_every_number_of_one_component_has_one_size():
-    spec = _list("stats", _item("4", "issued"), _item("2 × 64 KB", "of cache"))
-    sizes = set(re.findall(r'sz="(\d{4})" b="1"', draw_cards(spec, BOX).shapes[0]))
-    assert len(sizes) == 1
-
-
-def test_a_flow_puts_an_arrow_between_steps_only():
-    drawn = draw_flow(_list("flow", _item("A"), _item("B"), _item("C")), BOX)
-    assert drawn.shapes[0].count('prst="rightArrow"') == 2
-    _, first, second, _, arrow, _ = _boxes(drawn.shapes[0])
-    assert first.x + first.cx < arrow.x
-    assert arrow.x + ARROW_CX < second.x
+def test_a_dark_card_gets_a_quiet_field_and_no_other_card(context: MakeContext):
+    drawn = draw(SAMPLES["cards"], BOX, context()).shapes[0]
+    assert drawn.count('name="Panel ') == 1
 
 
 def test_a_head_with_markup_characters_stays_well_formed(tmp_path: Path):
-    deck = _deck(tmp_path / "d.pptx", [_list("cards", _item('R&D <"x">', "a < b & c"))])
-    render_components(deck)
-    assert "R&amp;D" in _slide(deck)
+    deck = draw_deck(tmp_path, content("S", listed("cards", item('R&D <"x">', "a < b & c"))))
+    assert "R&amp;D" in slide_xml(deck)
 
 
-@pytest.mark.parametrize(
-    ("spec", "message"),
-    [
-        (_list("cards", _item("A", tone="loud")), "unknown tone .loud"),
-        (_list("cards", _item("A", span="3"), columns="2"), "spans 3 of 2 columns"),
-        (_list("cards", _item("Long", "word " * 900)), "does not fit"),
-        (_list("stats", _item("a number of far too many words for one line"), columns="4"), "long"),
-    ],
-)
-def test_cards_refuse_what_would_look_broken(spec: dict, message: str):
-    with pytest.raises(ComponentError, match=message):
-        draw_cards(spec, BOX)
+# Numbers
 
 
-@pytest.mark.parametrize("count", [1, 7])
-def test_a_flow_has_a_readable_number_of_steps(count: int):
-    with pytest.raises(ComponentError, match="2 to 6 steps"):
-        draw_flow(_list("flow", *(_item(str(i)) for i in range(count))), BOX)
+def test_every_number_of_one_component_has_one_size(context: MakeContext):
+    numbers = item("9"), item("23 of 26", "right"), item("4 ms", "each")
+    [drawn] = draw(listed("stats", *numbers), BOX, context()).shapes
+    [size] = _sizes([named(drawn, f"Number {name}") for name in ("9", "23 of 26", "4 ms")])
+    assert _sizes([named(drawn, "Unit 4 ms")]) == {size // 2}, "the unit is quieter"
 
 
-def test_no_card_text_goes_below_the_floor():
-    drawn = draw_cards(_list("cards", *(_item(f"H{i}", "some text " * 14) for i in range(8))), BOX)
-    assert min(map(int, re.findall(r'sz="(\d+)"', drawn.shapes[0]))) >= BODY_MIN
+def test_small_text_leaves_a_note_for_the_author(tmp_path: Path, capsys: pytest.CaptureFixture):
+    small = listed("cards", *(item(f"H{n}", "some text " * 22) for n in range(6)))
+    draw_deck(tmp_path, content("Small", small), content("Large", SAMPLES["stats"]))
+    notes = capsys.readouterr().err.splitlines()
+    assert len(notes) == 1 and re.match(r"Note: slide 'Small': text at 1[1-3](\.5)? pt", notes[0])
 
 
-# Tables
+# Several components on a slide
 
 
-def test_a_table_is_native_and_reports_its_height():
-    spec = _table("table", ["", "X"], ["Row", "1"], ["", ""], widths="1,3")
-    drawn = draw_table(spec, BOX)
-    heights = [int(h) for h in re.findall(r'<a:tr h="(\d+)"', drawn.shapes[0])]
-    widths = [int(w) for w in re.findall(r'<a:gridCol w="(\d+)"', drawn.shapes[0])]
-    assert sum(heights) == drawn.cy <= BOX.cy
-    assert widths[1] == pytest.approx(3 * widths[0], abs=3)
-    assert "srgbClr" not in drawn.shapes[0]
-
-
-def test_rows_of_equal_text_are_equally_high():
-    rows = [["name", "Columns the card takes"], ["other", "Columns of the grid now"]]
-    drawn = draw_table(_table("table", ["A", "B"], *rows), BOX)
-    assert len(set(re.findall(r'<a:tr h="(\d+)"', drawn.shapes[0]))) == 1
-
-
-def test_a_table_that_cannot_fit_is_refused():
-    with pytest.raises(ComponentError, match="does not fit"):
-        draw_table(_table("table", ["A", "B"], *([["x", "y"]] * 40)), BOX)
-    with pytest.raises(ComponentError, match="does not name 2 columns"):
-        column_widths(_table("table", ["A", "B"], ["x", "y"], widths="1,2,3"), BOX.cx)
-
-
-# Charts
-
-
-@pytest.mark.parametrize(
-    ("spec", "message"),
-    [
-        (_table("chart", ["", "a", "b", "c"], ["x", "1", "2", "3"]), "1 or 2 series"),
-        (_table("chart", ["", "a"], ["x", "12 ms"]), "put the unit in unit="),
-        (_table("chart", ["", "a"], ["x", "1"], highlight="y"), "names no row"),
-        (_table("chart", ["", "a", "b"], ["x", "1", "2"], highlight="x"), "one series"),
-    ],
-)
-def test_a_chart_refuses_what_it_could_not_show_truthfully(spec: dict, message: str):
-    with pytest.raises(ComponentError, match=message):
-        parse_chart(spec)
-
-
-def test_a_gap_in_the_table_stays_a_gap():
-    chart = parse_chart(_table("chart", ["", "a"], ["x", "1,250"], ["y", "–"]))
-    assert chart.series == (("a", (1250.0, None)),)
-    assert "y" not in chart.alt_text()
-
-
-def test_the_alt_text_says_every_value():
-    assert parse_chart(CHART).alt_text() == "Bar chart. Time. Time, A: 120 ms; Time, B: 75.5 ms."
-
-
-def test_bars_stay_slim_however_few_there_are():
-    one = BarChart(("a",), (("s", (1.0,)),))
-    many = BarChart(tuple("abcdefgh"), (("s", (1.0,) * 8),))
-    assert gap_width(one, BOX.cy) > gap_width(many, BOX.cy) >= 40
-
-
-def test_edit_data_opens_the_numbers_the_chart_shows():
-    with zipfile.ZipFile(io.BytesIO(workbook(parse_chart(CHART)))) as z:
-        sheet = z.read("xl/worksheets/sheet1.xml").decode()
-        for name in z.namelist():
-            ElementTree.fromstring(z.read(name))
-    assert re.findall(r"<v>([^<]+)</v>", sheet) == ["120", "75.5"]
-    assert re.findall(r"<t>([^<]*)</t>", sheet) == ["", "Time", "A", "B"]
-
-
-def test_charts_on_two_slides_get_their_own_parts(tmp_path: Path):
-    deck = _deck(tmp_path / "d.pptx", [CHART], [CHART, CHART])
-    assert render_components(deck) == 2
-    assert undeclared_parts(deck) == set()
-    with zipfile.ZipFile(deck) as z:
-        names = z.namelist()
-        types = z.read("[Content_Types].xml").decode()
-        rels = [z.read(f"ppt/slides/_rels/slide{n}.xml.rels").decode() for n in (1, 2)]
-        for n in (1, 2, 3):
-            ElementTree.fromstring(z.read(f"ppt/charts/chart{n}.xml"))
-    assert len(names) == len(set(names))
-    assert types.count('Extension="xlsx"') == 1
-    for n in (1, 2, 3):
-        assert f'PartName="/ppt/charts/chart{n}.xml"' in types
-        assert f"ppt/embeddings/chart{n}.xlsx" in names
-    assert [rel.count("rIdBrandChart") for rel in rels] == [1, 2]
-    assert 'r:id="rIdBrandChart1"' in _slide(deck, 1)
-
-
-# The slide
-
-
-def test_components_fill_the_slide_between_the_title_and_the_footline(tmp_path: Path):
-    specs = [
-        _list("stats", _item("1", "a"), _item("2", "b")),
-        {"kind": "row", "attrs": {}, "children": [CHART, _list("cards", _item("A", "text"))]},
-        {"kind": "source", "attrs": {}, "body": [{"text": "Source: here"}]},
-    ]
-    deck = _deck(tmp_path / "d.pptx", specs)
-    render_components(deck)
-    xml = _slide(deck)
+def test_components_fill_the_slide_between_the_title_and_the_foot(tmp_path: Path):
+    specs = SAMPLES["stats"], SAMPLES["row"], source("Source: here")
+    xml = slide_xml(draw_deck(tmp_path, content("Title", *specs)))
     assert MARKER_NAME not in xml
-    boxes = _boxes(xml)
-    assert min(b.y for b in boxes) >= BOX.y
-    assert max(b.y + b.cy for b in boxes) < FOOTLINE_Y
-    assert max(b.x + b.cx for b in boxes) <= BOX.x + BOX.cx
-    source = boxes[-1]
-    assert all(b.y + b.cy < source.y for b in boxes[:-1])
+    title, *drawn, foot, _ = boxes(xml)
+    assert min(box.y for box in drawn) > title.y
+    assert max(box.bottom for box in drawn) <= min(CONTENT_BOTTOM, foot.y)
+    assert max(box.right for box in drawn) <= RIGHT + 1
+    assert foot.y < FOOT_BASELINE < foot.bottom
 
 
-def test_height_weights_split_the_slide(tmp_path: Path):
-    low, high = ({**CHART, "attrs": {**CHART["attrs"], "height": h}} for h in ("1", "3"))
-    deck = _deck(tmp_path / "d.pptx", [low, high])
-    render_components(deck)
-    first, second = _boxes(_slide(deck))
+def _chart(**attrs: str) -> Spec:
+    return table("chart", ["", "a"], ["x", "1"], ["y", "2"], ["z", "3"], **attrs)
+
+
+def test_height_weights_split_the_slide(context: MakeContext):
+    drawn = draw_stack([_chart(height="1"), _chart(height="3")], BOX, context())
+    first, second = (boxes(shape)[0] for shape in drawn.shapes)
     assert second.cy == pytest.approx(3 * first.cy, abs=3)
-    assert first.y + first.cy < second.y
+    assert second.y - first.bottom == pytest.approx(STACK_GAP, abs=2)
+
+
+def test_the_gaps_of_a_stack_take_the_room_that_nothing_needs(context: MakeContext):
+    text = listed("cards", item("A", "text"))
+    drawn = draw_stack([text, text], BOX, context())
+    first, second = (boxes(shape)[0] for shape in drawn.shapes)
+    assert second.y - first.bottom == pytest.approx(STACK_GAP_MAX, abs=2)
+
+
+def test_a_full_stack_comes_closer_together_before_it_fails(context: MakeContext):
+    text = listed("cards", item("A", "text"))
+    cy = draw(text, BOX, context()).cy
+    assert _sizes(draw(text, BOX, context()).shapes) == {1600, 1400}
+    tight = BOX._replace(cy=2 * cy + STACK_GAP_MIN + down(0.005))
+    shapes = draw_stack([text] * 2, tight, context()).shapes
+    first, second = (boxes(shape)[0] for shape in shapes)
+    assert _sizes(shapes) == {1600, 1400}, "the gap shrinks before the text"
+    assert STACK_GAP_MIN - 1 <= second.y - first.bottom < STACK_GAP
+    with pytest.raises(ComponentError):
+        draw_stack([text] * 3, tight, context())
+
+
+def test_a_stack_that_is_drawn_twice_stores_its_chart_once(context: MakeContext):
+    charted = context()
+    draw_stack([listed("cards", item("A")), _chart(height="0.3")], BOX, charted)
+    assert [name for name in charted.parts.added if name.endswith(".xlsx")] == [
+        "ppt/embeddings/chart1.xlsx"
+    ]
+
+
+def test_a_height_below_one_is_a_share_of_the_slide(context: MakeContext):
+    chart = _chart(height="0.3")
+    drawn = draw_stack([chart, SAMPLES["points"]], BOX, context())
+    assert boxes(drawn.shapes[0])[0].cy == down(0.3)
+    with pytest.raises(ComponentError, match="add up to more"):
+        draw_stack([chart, chart, chart], BOX, context())
+
+
+def test_neighbours_with_and_without_a_title_start_their_figures_at_one_height(
+    context: MakeContext,
+):
+    row = Spec("row", blocks=(_chart(title="A title"), _chart(), _chart(title="A long one " * 6)))
+    shapes = draw(row, BOX, context()).shapes
+    frames = [boxes(shape)[0] for shape in shapes if "graphicFrame" in shape]
+    assert len({frame.y for frame in frames}) == 1 and frames[0].y > BOX.y
 
 
 def test_the_slides_own_text_stands_above_its_components(tmp_path: Path):
-    deck = _deck(tmp_path / "d.pptx", [_list("cards", _item("A"))], lead="First a sentence.")
-    render_components(deck)
-    lead, cards, _ = _boxes(_slide(deck))
-    assert lead.y == BOX.y
-    assert lead.y + lead.cy < cards.y
+    slide = content("Title", listed("cards", item("A")), lead="First a sentence.")
+    _, lead, cards, _ = boxes(slide_xml(draw_deck(tmp_path, slide)))
+    assert lead.x == LEFT
+    assert lead.bottom < cards.y
 
 
-def test_a_slide_without_components_is_untouched(tmp_path: Path):
-    deck = _deck(tmp_path / "d.pptx", [], lead="Only text.")
-    before = _slide(deck)
-    assert render_components(deck) == 0
-    assert _slide(deck) == before
+def test_an_error_names_the_slide(tmp_path: Path):
+    broken = listed("cards", item("A"), columns="none")
+    with pytest.raises(ComponentError, match="slide 'Slide 2': ::: cards: "):
+        draw_deck(tmp_path, content("Slide 1"), content("Slide 2", broken))
 
 
-@pytest.mark.parametrize(
-    "spec",
-    [
-        {"kind": "row", "attrs": {}, "children": [CHART]},
-        {"kind": "pie", "attrs": {}},
-        _list("cards", _item("A"), columns="none"),
-    ],
-)
-def test_an_error_names_the_slide(spec: dict, tmp_path: Path):
-    deck = _deck(tmp_path / "d.pptx", [_list("cards", _item("fine"))], [spec])
-    with pytest.raises(ComponentError, match="slide 'Slide 2': "):
-        render_components(deck)
+# What a component may ask of the slide
+
+
+@pytest.fixture
+def floor(monkeypatch: pytest.MonkeyPatch) -> list[Box]:
+    """Register a stand-in ``band`` that paints all it may; return the areas it was given."""
+    seen: list[Box] = []
+
+    def draw_floor(spec: Spec, box: Box, context: Context) -> Drawn:
+        seen.append(context.bleed)
+        night = TONES["night"]
+        behind = (rectangle("Floor", context.bleed, fill(night.background)),)
+        return Drawn([], 0, behind, title=night.title, foot=night, page=night)
+
+    monkeypatch.setattr(
+        "md2pdfLib.presentation.pptx.components.component",
+        lambda kind: draw_floor if kind == "band" else registry.component(kind),
+    )
+    return seen
+
+
+def test_a_lone_component_may_paint_the_whole_slide(tmp_path: Path, floor: list[Box]):
+    xml = slide_xml(draw_deck(tmp_path, content("Title", Spec("band"), source("Here"))))
+    assert floor == [SLIDE]
+    assert xml.index('name="Floor"') < xml.index('type="title"'), "it lies under the title"
+    white = fill(TONES["night"].title)
+    title = xml[xml.index('type="title"') :]
+    assert white in title[: title.index("</p:sp>")]
+    assert white in xml[xml.index('name="Brand Slide Number"') :]
+    foot = contrast(named(xml, "Source"), TONES["night"].background)
+    assert foot >= 4.5, "the source line takes the tone of what lies under it"
+
+
+def test_neighbours_share_the_slides_edges(context: MakeContext, floor: list[Box]):
+    draw_stack([Spec("band", attrs={"height": "1"}), Spec("band")], BOX, context())
+    first, second = floor
+    assert (first.y, second.bottom) == (0, SLIDE.bottom)
+    assert first.x == second.x == 0 and first.right == second.right == SLIDE.right
+
+
+def test_neighbours_in_a_row_paint_no_further_than_their_column(
+    context: MakeContext, floor: list[Box]
+):
+    draw(Spec("row", blocks=(Spec("band"), Spec("band"))), BOX, context())
+    left, right = floor
+    assert (left.x, right.right) == (0, SLIDE.right)
+    assert left.right == right.x and BOX.x < left.right < BOX.right
+
+
+def test_every_component_with_a_module_has_a_sample():
+    """So the tone test above covers a new component from its first day."""
+    assert set(_drawable()) == set(SAMPLES), "add a file to tests/deck_samples"
+
+
+def test_the_example_in_the_docs_draws_what_it_says(context: MakeContext):
+    """The docs teach the interface with a component; it must keep working."""
+    page = Path(__file__).resolve().parents[1] / "docs" / "deck-components.md"
+    example = re.search(r"```python\n(.*?)```", page.read_text("utf-8"), re.S)
+    assert example
+    names: dict = {"__name__": "example"}
+    for module in ("content", "context", "drawing", "geometry", "tones", "typeset"):
+        names |= vars(importlib.import_module(f"md2pdfLib.presentation.pptx.{module}"))
+    exec(compile(example.group(1), str(page), "exec"), names)
+    word = Spec("badge", blocks=source("Hello").blocks)
+    drawn = names["draw"](word, BOX, context())
+    assert "Hello" in drawn.shapes[0] and 'name="Badge"' in drawn.shapes[0]
+    assert drawn.cy == boxes(drawn.shapes[0])[0].cy

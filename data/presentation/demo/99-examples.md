@@ -220,3 +220,9 @@ ORDER BY
 
 - Unicode in code: `md-to-pdf`, `λ`, `äöüß`
 - Long inline code sample: `long_inline_identifier_that_tests_layout`
+
+## Links close the deck {layout=closing}
+
+- [DocumANTation](https://github.com/Kataglyphis/DocumANTation), the source of these slides
+- [Beamer slides](https://github.com/Kataglyphis/DocumANTation/blob/develop/docs/build-pipeline.md#beamer-slides), every attribute
+- [Pandoc's manual](https://pandoc.org/MANUAL.html#slide-shows), slides and columns

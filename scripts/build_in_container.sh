@@ -63,12 +63,12 @@ strict_step() {
     fi
 }
 
-# finalize_deck.py is not a strict step: every deck needs the layout media pandoc drops.
+# finalize_deck.py is not a strict step: it draws every slide's look.
 pptx_steps() {
     local preset="$1" output="/data/out/$2.pptx" metadata="${3:-}"
-    CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx ${metadata}"
+    CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/presentation/pptx/make_reference.py /data/out/reference.pptx"
     CMD+=" && uv run python /md2pdfLib/build.py ${preset} $2.pptx"
-    CMD+=" && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py ${output}"
+    CMD+=" && uv run python /md2pdfLib/presentation/pptx/finalize_deck.py ${output} ${metadata}"
     strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/${preset}.json --format pandoc-json"
     # The log gate cannot see a clean build that came out off-brand, so check the deck.
     strict_step "uv run python /md2pdfLib/presentation/pptx/verify_brand.py ${output}"
@@ -86,9 +86,8 @@ case "$TARGET" in
         CMD+=" --type book"
         ;;
     beamer|demo)
-        # demo is the showcase deck (presets.demo); both need the beamer themes in texmf.
-        CMD='. md2pdf/bin/activate && chmod +x /md2pdfLib/presentation/scripts/update_own_sty.sh && /md2pdfLib/presentation/scripts/update_own_sty.sh'
-        CMD+=" && uv run python /md2pdfLib/build.py ${TARGET}"
+        # demo is the showcase deck (presets.demo).
+        CMD=". md2pdf/bin/activate && uv run python /md2pdfLib/build.py ${TARGET}"
         strict_step "uv run python /md2pdfLib/check_build_log.py /data/out/${TARGET}.json --format pandoc-json"
         ;;
     example)
@@ -182,7 +181,7 @@ case "$TARGET" in
 esac
 
 # Brand snippets and classes resolve by name from anywhere; the trailing colon keeps the default path.
-BRAND_TEXINPUTS="/md2pdfLib/style:/md2pdfLib/cv/template/latex:/md2pdfLib/common/latex:/md2pdfLib/portfolio/latex:"
+BRAND_TEXINPUTS="/md2pdfLib/style:/md2pdfLib/cv/template/latex:/md2pdfLib/common/latex:/md2pdfLib/portfolio/latex:/md2pdfLib/presentation/latex:"
 
 "${CONTAINER_RUNTIME}" run --rm \
   --entrypoint "" \

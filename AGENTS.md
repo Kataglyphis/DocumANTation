@@ -18,6 +18,7 @@ colour, font and identity value comes from `style/brand.json`.
 | `md2pdfLib/` | Templates, presets, filters and scripts the container mounts |
 | `md2pdfLib/pandoc_builder.py` | The shared Pandoc build logic |
 | `md2pdfLib/presentation/pptx/` | The OOXML post-processing of the PowerPoint deck |
+| `md2pdfLib/film/` | Pictures, films and sound through ArtCraft's programs; runs on the host, never in CI |
 | `md2pdfLib/style/`, `md2pdfLib/themes/` | Generated from `style/brand.json`; never edit |
 | `md2pdfLib/book/template/latex/` | The only copy of the book templates |
 | `md2pdfLib/third_party/` | The `awesome-beamer` and `smile` submodules |
@@ -137,7 +138,9 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/getting-started.md](docs/getting-started.md) | Clone, build the image, build each document, live rebuilds |
 | [docs/overview.md](docs/overview.md) | The document types, the layout and the entry points |
 | [docs/build-pipeline.md](docs/build-pipeline.md) | Each target's stages, the pptx package, strict checks, a new document type |
-| [docs/deck-components.md](docs/deck-components.md) | The `deck` target and the Markdown for cards, charts and flows |
+| [docs/deck-components.md](docs/deck-components.md) | The `deck` target: its Markdown, slide tones, and how to add a component |
+| [docs/deck-figures.md](docs/deck-figures.md) | The figures of a deck: what each one is for and its Markdown |
+| [docs/films.md](docs/films.md) | Slides, cut-out pictures, films and sound from start to end, and the `md2pdfLib/film/` package |
 | [docs/docs-theme.md](docs/docs-theme.md) | `setup_theme()`, the family menu, `family.json`, a start page |
 | [docs/ci.md](docs/ci.md) | The workflows and the theme release |
 | [docs/project-info.md](docs/project-info.md) | Tooling, the version table, dependency updates |

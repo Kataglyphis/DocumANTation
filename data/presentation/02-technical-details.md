@@ -15,7 +15,7 @@
 ## Pipeline (Markdown $\rightarrow$ PDF)
 
 - Inputs: ordered `data/presentation/*.md`
-- Template: awesome-beamer theme
+- Theme: our own `beamerthemebrand`
 - Engine: `lualatex`
 - Citations: BibTeX + `--citeproc`
 

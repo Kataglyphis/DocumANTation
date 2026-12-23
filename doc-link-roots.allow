@@ -1,3 +1,6 @@
 # pandoc runs from the repo root with --resource-path . (md2pdfLib/pandoc_builder.py), so its sources link from there.
 data/book/* | .
 data/presentation/* | .
+# A deck finds a picture from the repository's root; the film guide shows the files of data/film.
+docs/deck-components.md | .
+docs/films.md | data/film

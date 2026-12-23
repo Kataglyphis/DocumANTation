@@ -8,6 +8,7 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 MD2PDF_ROOT = Path(__file__).resolve().parents[2]
 BRAND_TOKENS = MD2PDF_ROOT / "style" / "brand.tokens.json"
@@ -44,6 +45,12 @@ def layout_name(layout_xml: str) -> str:
     """The ``<p:cSld name>`` pandoc selects a layout by, or ``""`` to match nothing."""
     match = _CSLD_NAME_RE.search(layout_xml)
     return match.group(1) if match else ""
+
+
+def rels_part(part: str) -> str:
+    """The relationships part of *part*, such as a slide."""
+    folder, name = part.rsplit("/", 1)
+    return f"{folder}/_rels/{name}.rels"
 
 
 def geometry_of(fragment: str) -> tuple[int, int, int, int] | None:
@@ -91,19 +98,24 @@ def sized_runs(fragment: str, size: int) -> str:
 # The one skeleton every added shape shares, so a schema fix lands once.
 _SHAPE = (
     '<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{name}"/>'
-    "{cnv_sp_pr}{nv_pr}</p:nvSpPr>"
+    "{cnv_sp_pr}<p:nvPr/></p:nvSpPr>"
     '<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
     "{geometry}{fill}{line}</p:spPr>"
     "<p:txBody>{body_pr}<a:lstStyle/>{body}</p:txBody></p:sp>"
 )
 
 RECT_GEOMETRY = '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+
+
+def attribute(text: str) -> str:
+    """*text* escaped for the inside of a double-quoted XML attribute."""
+    return escape(text, {'"': "&quot;"})
+
+
+# What slides keep escaped beyond the entities that unescape() knows.
+ENTITIES = {"&quot;": '"', "&apos;": "'"}
 NO_FILL = "<a:noFill/>"
 NO_LINE = "<a:ln><a:noFill/></a:ln>"
-# A layout's own furniture, as opposed to a placeholder PowerPoint may reflow.
-USER_DRAWN = '<p:nvPr userDrawn="1"/>'
-# Edge-to-edge and vertically centred, for a one-line label on a coloured block.
-FLUSH_CENTERED_BODY = '<a:bodyPr anchor="ctr" lIns="0" rIns="0" tIns="0" bIns="0"/>'
 
 
 def shape(
@@ -118,14 +130,13 @@ def shape(
     fill: str = NO_FILL,
     line: str = NO_LINE,
     cnv_sp_pr: str = "<p:cNvSpPr/>",
-    nv_pr: str = "<p:nvPr/>",
     body_pr: str = "<a:bodyPr/>",
     body: str = "<a:p/>",
 ) -> str:
     """One positioned ``<p:sp>`` in EMU; keyword-only so two EMU values cannot swap silently."""
     return _SHAPE.format(
         shape_id=shape_id,
-        name=name,
+        name=attribute(name),
         x=x,
         y=y,
         cx=cx,
@@ -134,7 +145,6 @@ def shape(
         fill=fill,
         line=line,
         cnv_sp_pr=cnv_sp_pr,
-        nv_pr=nv_pr,
         body_pr=body_pr,
         body=body,
     )
@@ -163,12 +173,14 @@ def undeclared_parts(deck: Path) -> set[str]:
     return names - declared - set(_OVERRIDE_RE.findall(types)) - {CONTENT_TYPES}
 
 
-def rewrite_zip(deck: Path, updates: dict[str, bytes]) -> None:
-    """Rewrite *deck* in place with *updates* merged in; other parts keep their ZipInfo."""
+def rewrite_zip(deck: Path, updates: dict[str, bytes], removed: Iterable[str] = ()) -> None:
+    """Rewrite *deck* in place with *updates* and without *removed*; the rest keeps its ZipInfo."""
     with zipfile.ZipFile(deck) as z:
         infos = {i.filename: i for i in z.infolist()}
         existing = {name: z.read(name) for name in infos}
     existing.update(updates)
+    for name in removed:
+        existing.pop(name, None)
     with zipfile.ZipFile(deck, "w", zipfile.ZIP_DEFLATED) as z:
         for name, payload in existing.items():
             z.writestr(infos.get(name, name), payload)
@@ -184,12 +196,18 @@ class DeckParts:
         self._master: str | None = None
         self.added: dict[str, bytes] = {}
         """Parts a transform adds or rewrites beside its slide."""
+        self.removed: set[str] = set()
+        """Parts a transform takes out of the deck."""
         self.slides = [n for n in archive.namelist() if SLIDE_RE.fullmatch(n)]
         """The slide parts, in archive order."""
 
     def read(self, name: str) -> str:
         """The decoded XML of archive part *name*, as a transform last wrote it."""
         return (self.added.get(name) or self._z.read(name)).decode()
+
+    def has(self, name: str) -> bool:
+        """Whether the deck holds part *name*, or a transform added it."""
+        return name in self._names or name in self.added
 
     def master(self) -> str:
         """The first slide master's XML, or ``""`` when the deck has none."""
@@ -200,7 +218,7 @@ class DeckParts:
 
     def layout_part(self, slide: str) -> str:
         """Archive path of *slide*'s layout part, or ``""`` if unresolvable."""
-        rels = f"ppt/slides/_rels/{slide.rsplit('/', 1)[-1]}.rels"
+        rels = rels_part(slide)
         if rels not in self._names:
             return ""
         target = _LAYOUT_TARGET_RE.search(self.read(rels))
@@ -235,9 +253,9 @@ def edit_slides(deck: Path, transform: SlideTransform) -> int:
             new = transform(parts, name, parts.read(name))
             if new is not None:
                 updates[name] = new.encode()
-        if not updates:
+        if not updates and not parts.removed:
             return 0
-    rewrite_zip(deck, parts.added | updates)
+    rewrite_zip(deck, parts.added | updates, parts.removed)
     return len(updates)
 
 
@@ -260,20 +278,26 @@ def dangling_layout_media(deck: Path) -> dict[str, set[str]]:
 
 
 def run_cli(
-    action: Callable[[Path], str],
+    action: Callable[..., str],
     *,
     errors: tuple[type[Exception], ...] = (),
+    optional: str = "",
 ) -> None:
-    """Run *action* on the ``<deck.pptx>`` argument; listed *errors* exit 1, others traceback."""
-    if len(sys.argv) != 2:
-        print(f"Usage: {Path(sys.argv[0]).name} <deck.pptx>", file=sys.stderr)
+    """Run *action* on the ``<deck.pptx>`` argument; listed *errors* exit 1, others traceback.
+
+    *optional* names a second file argument that the action also takes.
+    """
+    if len(sys.argv) not in ((2, 3) if optional else (2,)):
+        usage = f"<deck.pptx> [{optional}]" if optional else "<deck.pptx>"
+        print(f"Usage: {Path(sys.argv[0]).name} {usage}", file=sys.stderr)
         sys.exit(2)
-    deck = Path(sys.argv[1])
-    if not deck.is_file():
-        print(f"Error: no such deck: {deck}", file=sys.stderr)
-        sys.exit(1)
+    files = [Path(name) for name in sys.argv[1:]]
+    for file, kind in zip(files, ("deck", "metadata"), strict=False):
+        if not file.is_file():
+            print(f"Error: no such {kind}: {file}", file=sys.stderr)
+            sys.exit(1)
     try:
-        print(action(deck))
+        print(action(*files))
     except errors as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

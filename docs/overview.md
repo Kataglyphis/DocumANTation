@@ -12,7 +12,7 @@ one containerized build flow for every document type.
 | **Brand-consistent code blocks** | `brand.json` → Pandoc + Pygments + LaTeX + CSS — same dark palette everywhere |
 | **Containerized builds** | One Dockerfile, pinned Pandoc (SHA256-verified) and uv, zero host dependencies beyond a container runtime |
 | **Strict build gates** | `STRICT_WARNINGS=1` turns Pandoc/LaTeX warnings into build failures — locally, since CI compiles no LaTeX |
-| **Generated style pipeline** | `generate_style.py` fans `brand.json` into 15 consumer files; `--check` prevents drift |
+| **Generated style pipeline** | `generate_style.py` fans `brand.json` into 16 consumer files; `--check` prevents drift |
 | **Identity is a token too** | Author, URL, GitHub handle and institute are generated into LaTeX, Pandoc metadata and Sphinx — never retyped |
 | **Reusable Sphinx theme** | `sphinx-kataglyphis-theme` — pip-installable package with brand tokens and Pygments styles |
 
@@ -62,7 +62,7 @@ glossary and nomenclature included.
 
 ### `beamer`
 
-Pandoc builds the presentation PDF through the custom Beamer template and theme.
+Pandoc builds the presentation PDF with our own [Beamer theme](build-pipeline.md#beamer-slides).
 
 ### `pptx`
 
@@ -72,12 +72,12 @@ deck that leaves the brand.
 
 ### `deck`
 
-A PowerPoint deck from a directory in any repository, with native cards, charts and flows
+A PowerPoint deck from a directory in any repository, with native text and figures
 ([Deck components](deck-components.md)). `data/deck/` holds the showcase.
 
 ### `demo`
 
-The slide primitives showcase in `data/presentation/demo/`, built as its own deck through the
+Every tone, block and kind of slide in `data/presentation/demo/`, built as its own deck through the
 same Beamer template. It needs its own target because `get_sorted_markdown_files()` lists a single
 level: Markdown in a subdirectory of an input directory never reaches Pandoc.
 

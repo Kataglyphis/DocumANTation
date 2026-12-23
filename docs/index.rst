@@ -36,7 +36,19 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
       :link: deck-components
       :link-type: doc
 
-      Cards, charts and flows for a PowerPoint deck in any repository.
+      A PowerPoint deck from Markdown in any repository: slides, tones, text and pictures.
+
+   .. grid-item-card:: Deck figures
+      :link: deck-figures
+      :link-type: doc
+
+      Charts, counted dots, chips and other figures of a deck, and what each one is for.
+
+   .. grid-item-card:: Slides, pictures and films
+      :link: films
+      :link-type: doc
+
+      One way through it all: from the text to a deck with a cut-out, a film and its sound.
 
    .. grid-item-card:: The docs theme
       :link: docs-theme
@@ -64,6 +76,8 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
    overview
    build-pipeline
    deck-components
+   deck-figures
+   films
    docs-theme
    ci
    project-info

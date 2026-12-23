@@ -10,22 +10,15 @@ from pathlib import Path
 import pytest
 
 from md2pdfLib.presentation.pptx.make_reference import (
-    SLIDE_CY,
-    TITLE_BG_IMAGE,
-    TITLE_BG_REL_ID,
-    TITLE_BG_SRCRECT_B,
-    TITLE_BG_SRCRECT_T,
-    WEDGE_CX,
+    CONTENT_LAYOUTS,
     ReferenceBuildError,
-    brand_theme_colors,
     build_reference,
-    deck_metadata,
-    patch_content_layout,
-    patch_section_header_layout,
     patch_theme_xml,
     patch_title_slide_layout,
 )
 from md2pdfLib.presentation.pptx.pptx_common import undeclared_parts
+from md2pdfLib.presentation.pptx.tones import NIGHT, fill
+from md2pdfLib.presentation.pptx.tones import theme_colors as brand_theme_colors
 from md2pdfLib.presentation.pptx.verify_brand import (
     BrandCheckError,
     brand_hexes,
@@ -151,18 +144,15 @@ def test_build_reference_against_real_pandoc(tmp_path):
             xml = z.read(name).decode()
             assert _colors(xml)["accent1"] == BRAND["colors"]["accent"].lstrip("#").upper()
             assert BRAND["fonts"]["main"] in xml
-        # layout branding landed: media part, title bg, dark section, separators
-        assert "ppt/media/brandTitleBg.jpg" in z.namelist()
         layouts = {
-            m.group(1): n
+            m.group(1): z.read(n).decode()
             for n in z.namelist()
             if n.startswith("ppt/slideLayouts/slideLayout")
             and n.endswith(".xml")
             and (m := re.search(r'<p:cSld name="([^"]+)"', z.read(n).decode()))
         }
-        assert f'r:embed="{TITLE_BG_REL_ID}"' in z.read(layouts["Title Slide"]).decode()
-        assert '<a:schemeClr val="dk1"/>' in z.read(layouts["Section Header"]).decode()
-        assert "Brand Separator" in z.read(layouts["Title and Content"]).decode()
+        assert fill(NIGHT) in layouts["Title Slide"]
+        assert layouts.keys() >= CONTENT_LAYOUTS.keys()
     assert not (tmp_path / "reference.default.pptx").exists(), "temp file left behind"
 
 
@@ -222,165 +212,26 @@ def test_gate_refuses_a_deck_with_nothing_to_check(tmp_path):
         off_brand_colors(empty, brand_hexes(BRAND))
 
 
-# Layout branding (the beamer look, ported)
-
-# Minimal, but shaped like pandoc's default deck's placeholders.
-TITLE_LAYOUT_XML = (
-    '<p:sldLayout><p:cSld name="Title Slide"><p:spTree>'
-    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr>'
-    '<p:spPr><a:xfrm><a:off x="685800" y="1597819"/>'
-    '<a:ext cx="7772400" cy="1102519"/></a:xfrm></p:spPr>'
-    "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Subtitle 2"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="subTitle" idx="1"/></p:nvPr></p:nvSpPr>'
-    '<p:spPr><a:xfrm><a:off x="1371600" y="2914650"/>'
-    '<a:ext cx="6400800" cy="1314450"/></a:xfrm></p:spPr>'
-    "<p:txBody><a:bodyPr/><a:lstStyle><a:lvl1pPr/></a:lstStyle><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld></p:sldLayout>"
-)
-
-SECTION_LAYOUT_XML = (
-    '<p:sldLayout><p:cSld name="Section Header"><p:spTree>'
-    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>'
-    '<p:spPr><a:xfrm><a:off x="722313" y="3305176"/>'
-    '<a:ext cx="7772400" cy="1021556"/></a:xfrm></p:spPr>'
-    "<p:txBody><a:bodyPr/><a:lstStyle><a:lvl1pPr/></a:lstStyle><a:p/></p:txBody></p:sp>"
-    '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Text 2"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>'
-    "<p:spPr/>"
-    "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld></p:sldLayout>"
-)
-
-# No title xfrm of its own, so geometry comes from the master, as in the real layout.
-CONTENT_LAYOUT_XML = (
-    '<p:sldLayout><p:cSld name="Title and Content"><p:spTree>'
-    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>'
-    "<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    '<p:sp><p:nvSpPr><p:cNvPr id="5" name="Slide Number"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="sldNum" sz="quarter" idx="4"/></p:nvPr></p:nvSpPr>'
-    "<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld></p:sldLayout>"
-)
-
-MASTER_XML = (
-    "<p:sldMaster><p:cSld><p:spTree>"
-    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/>'
-    '<p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>'
-    '<p:spPr><a:xfrm><a:off x="457200" y="274638"/>'
-    '<a:ext cx="8229600" cy="1143000"/></a:xfrm></p:spPr>'
-    "<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>"
-    "</p:spTree></p:cSld></p:sldMaster>"
-)
-
-
-def test_title_layout_is_white_with_image_wedge():
-    out = patch_title_slide_layout(TITLE_LAYOUT_XML)
-    # bg is white -- the beamer title page is NOT image-covered
-    assert re.search(r'<p:cSld name="Title Slide"><p:bg>', out)
-    assert '<a:schemeClr val="lt1"/>' in out.split("</p:bg>")[0]
-    # the image lives in the right-hand wedge, over an accent edge sliver
-    assert "Brand Wedge Edge" in out and "Brand Wedge" in out
-    assert out.index("Brand Wedge Edge") < out.index('"Brand Wedge"')
-    assert f'r:embed="{TITLE_BG_REL_ID}"' in out
-    assert f'<a:srcRect t="{TITLE_BG_SRCRECT_T}" b="{TITLE_BG_SRCRECT_B}"/>' in out
-    # title takes the frametitle treatment; the accent rule sits between texts
-    assert '<a:defRPr b="1" cap="small">' in out
-    assert "Brand Title Rule" in out
-
-
-def test_section_layout_goes_accent_on_dark():
-    out = patch_section_header_layout(SECTION_LAYOUT_XML)
-    assert '<a:solidFill><a:schemeClr val="dk1"/></a:solidFill>' in out
-    assert '<a:schemeClr val="accent1"/>' in out  # title text
-    assert '<a:schemeClr val="lt2"/>' in out  # body text
-    assert '<a:defRPr b="1" cap="small">' in out  # frametitle treatment
-
-
-def test_content_layout_separator_uses_master_geometry():
-    out = patch_content_layout(CONTENT_LAYOUT_XML, MASTER_XML, 9000)
-    # bar sits at the master title's left edge, directly under its box
-    assert '<a:off x="457200" y="1417638"/>' in out  # 274638 + 1143000
-    assert '<a:ext cx="8229600" cy="27432"/>' in out
-    assert '<a:schemeClr val="accent1"/>' in out
-    assert out.index("Brand Separator") < out.index("</p:spTree>")
-
-
-def test_content_layout_gets_footline_and_title_treatment():
-    out = patch_content_layout(CONTENT_LAYOUT_XML, MASTER_XML, 9000)
-    # the beamer footline: light strip across the bottom, accent block right
-    assert "Brand Footline" in out and "Brand Footline Accent" in out
-    assert '<a:schemeClr val="dk1"><a:alpha val="8000"/></a:schemeClr>' in out
-    # bold small-caps left-aligned title, like the beamer frametitle
-    assert '<a:lvl1pPr algn="l"><a:defRPr b="1" cap="small">' in out
-
-
-def test_layout_without_placeholder_fails_loudly():
-    with pytest.raises(ReferenceBuildError, match="ctrTitle"):
-        patch_title_slide_layout(SECTION_LAYOUT_XML.replace("Section Header", "Title Slide"))
-
-
-def _jpeg_size(path: Path) -> tuple[int, int]:
-    """Width/height from JPEG SOF markers -- no imaging dependency needed."""
-    data = path.read_bytes()
-    i = 2
-    while i < len(data):
-        assert data[i] == 0xFF, "not a JPEG marker"
-        marker = data[i + 1]
-        if marker in {0xC0, 0xC1, 0xC2, 0xC3}:  # SOF0..3
-            return (
-                int.from_bytes(data[i + 7 : i + 9], "big"),
-                int.from_bytes(data[i + 5 : i + 7], "big"),
-            )
-        i += 2 + int.from_bytes(data[i + 2 : i + 4], "big")
-    raise AssertionError("no SOF marker found")
-
-
-def test_srcrect_constants_match_the_actual_asset():
-    """The crop's total follows the image aspect; only the top/bottom split is framing."""
-    w, h = _jpeg_size(TITLE_BG_IMAGE)
-    visible = w * SLIDE_CY / WEDGE_CX
-    expected_total = round((h - visible) / h * 100_000)
-    assert abs((TITLE_BG_SRCRECT_T + TITLE_BG_SRCRECT_B) - expected_total) <= 100
-
-
-# Finalize: the media pandoc drops, and the gate that notices
+# Finalize, and the gates that look at its result
 
 
 def _mini_deck(tmp_path: Path, with_media: bool) -> Path:
-    """A deck whose Title Slide layout references the brand bg image."""
+    """A deck whose layout names an image, which pandoc drops when no slide uses it."""
     deck = tmp_path / "deck.pptx"
     rels = (
-        '<Relationships><Relationship Id="rIdBrandTitleBg" '
+        '<Relationships><Relationship Id="rId9" '
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
-        'Target="../media/brandTitleBg.jpg"/></Relationships>'
+        'Target="../media/picture.jpg"/></Relationships>'
     )
     with zipfile.ZipFile(deck, "w") as z:
-        # What pandoc leaves: the image and its type both gone, the layout still naming it.
         z.writestr(
             "[Content_Types].xml", '<Types><Default Extension="xml" ContentType="x"/></Types>'
         )
-        z.writestr("ppt/slideLayouts/slideLayout1.xml", TITLE_LAYOUT_XML)
+        z.writestr("ppt/slideLayouts/slideLayout1.xml", "<p:sldLayout/>")
         z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels)
         if with_media:
-            z.writestr("ppt/media/brandTitleBg.jpg", b"\xff\xd8jpegbytes")
+            z.writestr("ppt/media/picture.jpg", b"\xff\xd8jpegbytes")
     return deck
-
-
-def test_finalize_reattaches_dropped_layout_media(tmp_path: Path):
-    from md2pdfLib.presentation.pptx.finalize_deck import finalize, missing_layout_media
-
-    deck = _mini_deck(tmp_path, with_media=False)
-    assert missing_layout_media(deck) == {"ppt/media/brandTitleBg.jpg"}
-    added = finalize(deck)
-    assert added == ["ppt/media/brandTitleBg.jpg"]
-    with zipfile.ZipFile(deck) as z:
-        assert z.read("ppt/media/brandTitleBg.jpg") == TITLE_BG_IMAGE.read_bytes()
-    assert "ppt/media/brandTitleBg.jpg" not in undeclared_parts(deck)
-    assert missing_layout_media(deck) == set()
 
 
 def test_a_deck_without_content_types_declares_nothing(tmp_path: Path):
@@ -390,89 +241,28 @@ def test_a_deck_without_content_types_declares_nothing(tmp_path: Path):
     assert undeclared_parts(deck) == {"ppt/slides/slide1.xml"}
 
 
-def test_the_footline_takes_a_decks_own_title_and_keeps_the_shared_author(tmp_path: Path):
-    own = tmp_path / "deck.yml"
-    own.write_text('title: "A deck: of its own"\n', encoding="utf-8")
-    shared = deck_metadata()
-    assert deck_metadata(own) == {**shared, "title": "A deck: of its own"}
-
-
 def test_verify_brand_flags_dangling_layout_media(tmp_path: Path):
     from md2pdfLib.presentation.pptx.verify_brand import dangling_layout_media
 
     broken = _mini_deck(tmp_path, with_media=False)
     assert dangling_layout_media(broken) == {
-        "ppt/slideLayouts/_rels/slideLayout1.xml.rels": {"brandTitleBg.jpg"}
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels": {"picture.jpg"}
     }
     ok_dir = tmp_path / "ok"
     ok_dir.mkdir()
     assert dangling_layout_media(_mini_deck(ok_dir, with_media=True)) == {}
 
 
-def test_finalize_injects_slide_numbers_on_content_slides(tmp_path: Path):
-    from md2pdfLib.presentation.pptx.finalize_deck import finalize
-
-    deck = tmp_path / "deck.pptx"
-    rels = (
-        '<Relationships><Relationship Id="rId1" Type="x" '
-        'Target="../slideLayouts/slideLayout2.xml"/></Relationships>'
-    )
-    with zipfile.ZipFile(deck, "w") as z:
-        z.writestr("ppt/slideLayouts/slideLayout2.xml", CONTENT_LAYOUT_XML)
-        z.writestr("ppt/slides/slide1.xml", "<p:sld><p:cSld><p:spTree></p:spTree></p:cSld></p:sld>")
-        z.writestr("ppt/slides/_rels/slide1.xml.rels", rels)
-    done = finalize(deck)
-    assert "slide numbers on 1 slides" in done
-    with zipfile.ZipFile(deck) as z:
-        slide = z.read("ppt/slides/slide1.xml").decode()
-    # A plain shape, not a placeholder, which viewers ignore without header/footer settings.
-    assert "Brand Slide Number" in slide
-    assert '<a:off x="8229600" y="4914900"/>' in slide
-    assert 'type="slidenum"' in slide and "<p:ph " not in slide
-    # beamer-style "n / total": the deck in this test has exactly one slide
-    assert "<a:t> / 1</a:t>" in slide
-
-
-def test_content_layout_puts_slide_number_on_the_accent_block():
-    out = patch_content_layout(CONTENT_LAYOUT_XML, MASTER_XML, 9000)
-    assert 'type="sldNum"' in out
-    assert '<a:off x="8229600" y="4914900"/>' in out  # accent block geometry
-    assert '<a:lvl1pPr algn="ctr"><a:defRPr sz="1000" b="1">' in out
-    assert '<a:bodyPr anchor="ctr"' in out
-
-
-def test_content_layout_footline_carries_author_and_title():
-    author = BRAND["identity"]["name"]
-    out = patch_content_layout(
-        CONTENT_LAYOUT_XML, MASTER_XML, 9000, author=author, deck_title="My & Talk"
-    )
-    assert "Brand Footline Author" in out and f">{author}<" in out
-    # XML-escaped, centred, in the link colour -- like the beamer footline
-    assert "My &amp; Talk" in out
-    assert '<a:schemeClr val="hlink"/>' in out
-
-
-def test_content_layout_footline_text_is_optional():
-    out = patch_content_layout(CONTENT_LAYOUT_XML, MASTER_XML, 9000)
-    assert "Brand Footline Author" not in out
-    assert "Brand Footline Title" not in out
-
-
-def test_deck_metadata_reads_author_and_title():
-    from md2pdfLib.presentation.pptx.make_reference import deck_metadata
-
-    meta = deck_metadata()
-    # The author is generated from the identity, so compare against that, not a literal.
-    assert meta.get("author") == BRAND["identity"]["name"]
-    assert meta.get("title")
-
-
-def test_pptx_preset_gets_toc_and_numbering():
+def test_pptx_preset_gets_toc_and_components():
     args = pptx().extra_args
     assert "--toc" in args
-    assert "--lua-filter" in args
     lua = args[args.index("--lua-filter") + 1]
-    assert (REPO_ROOT / lua).is_file(), "numbering filter missing from the tree"
+    assert (REPO_ROOT / lua).name == "components.lua" and (REPO_ROOT / lua).is_file()
+
+
+def test_a_layout_without_its_placeholder_fails_loudly():
+    with pytest.raises(ReferenceBuildError, match="Title Slide has no placeholder.*ctrTitle"):
+        patch_title_slide_layout('<p:sldLayout><p:cSld name="Title Slide"/></p:sldLayout>')
 
 
 def test_finalize_unwraps_a14_alternate_content(tmp_path: Path):

@@ -41,7 +41,7 @@ def test_another_repositorys_deck_keeps_its_output(own_deck: Path, run_target: R
     assert f"{own_deck}:/data/deck" in args
     assert f"{own_deck}/out:/data/out" in args
     assert "build.py deck mine.pptx" in args[-1]
-    assert "make_reference.py /data/out/reference.pptx /data/deck/deck.yml" in args[-1]
+    assert "finalize_deck.py /data/out/mine.pptx /data/deck/deck.yml" in args[-1]
     assert (own_deck / "out" / ".gitignore").read_text("utf-8") == "*\n"
 
 

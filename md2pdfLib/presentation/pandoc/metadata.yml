@@ -1,6 +1,4 @@
 ---
-theme:
-  - awesome
 # generated:brand:start
 # GENERATED from style/brand.json by style/generate_style.py -- do not edit by hand.
 author: Jonas Heinle
@@ -18,17 +16,18 @@ linkcolor: brandLink
 urlcolor: brandLink
 citecolor: brandLink
 # generated:brand:end
-background: data/presentation/images/title-background.jpg
+cover: data/presentation/images/title-background.jpg
+cover-alt: A plush toy with big round eyes
+cover-focus: "0.5,0.36"
+cover-box: "0.825,0.312,0.17,0.132"
+cover-tag: eye 98%
 title: Create personal blog in flutter/dart
 subtitle: Cross platform UI toolkit for web
-location: Schwäbisch Hall
 date: \today
 biblio-title: References
-toc-color: black
-sec-num-depth: 3
 number-sections: true
 toc: true
-toc-title: Table of contents
+toc-title: Contents
 toc-depth: 2
 link-citations: true
 aspectratio: 169

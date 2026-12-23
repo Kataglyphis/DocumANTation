@@ -36,11 +36,9 @@ _FONT_RE = re.compile(r'<a:(majorFont|minorFont)>\s*<a:latin typeface="([^"]*)"'
 
 def brand_hexes(brand: dict) -> set[str]:
     """Every colour the brand defines, as bare uppercase hex."""
-    return {
-        value.lstrip("#").upper()
-        for section in ("colors", "syntax", "syntax_dark")
-        for value in brand[section].values()
-    }
+    flat = [v for section in ("colors", "syntax", "syntax_dark") for v in brand[section].values()]
+    roles = [value for pair in brand.get("roles", {}).values() for value in pair]
+    return {value.lstrip("#").upper() for value in flat + roles}
 
 
 def off_brand_colors(deck: Path, allowed: set[str]) -> dict[str, set[str]]:

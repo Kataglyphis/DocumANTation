@@ -1,0 +1,4 @@
+% Pandoc sets \captionsetup[table]; a document without a table caption fails the strict build on it.
+% Clearing it in a group marks it as used, and behind the group the tables still have it.
+\usepackage{caption}
+\begingroup\clearcaptionsetup*{table}\endgroup

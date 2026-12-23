@@ -22,14 +22,6 @@ DUPLICATED_ON_PURPOSE = {
             "sphinx-kataglyphis-theme/sphinx_kataglyphis/logo-t3-wireframe.png",
         }
     ),
-    frozenset(
-        {
-            # bookclass.cls renders it on the book title page, from the mount.
-            "md2pdfLib/book/template/latex/logos/Engine_logo.png",
-            # data/presentation/latex/main.tex passes it to beamer's \logo.
-            "md2pdfLib/presentation/images/logo.png",
-        }
-    ),
 }
 
 # The family menu's logos: an installed theme cannot reach images/; make_repo_logos.py writes both.
