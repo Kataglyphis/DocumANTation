@@ -16,7 +16,7 @@ Rows that open with the same bold word form a group. Bold words in a value cell 
 ## Bars start at a base or run to a target {tone=soft}
 
 ::: row
-::: {.chart title="Example power, watts" unit=W base="10, At rest" highlight="Board B"}
+::: {.chart title="Example power, watts" unit=W base="10, At rest" highlight="Board B" quiet="Board A"}
 | Board | Power |
 | --- | --- |
 | Board A | 24 |
@@ -108,11 +108,7 @@ Rows that open with the same bold word form a group. Bold words in a value cell 
 
 ## Lanes repeat until the slowest has finished {tone=night}
 
-::: {.stats height=0.16}
-- [**40 ms**]{.accent} instead of 240 ms
-:::
-
-::: {.lanes unit=ms highlight="With both" title="Example values, one block is one picture" film=../presentation/images/title-background.jpg focus="0.5,0.3"}
+::: {.lanes height=0.44 unit=ms highlight="With both" quiet="Old software" title="Example values, one block is one picture" film=../presentation/images/title-background.jpg focus="0.5,0.3"}
 | Setting | Time |
 | --- | --- |
 | Old software | 240 |
@@ -121,15 +117,21 @@ Rows that open with the same bold word form a group. Bold words in a value cell 
 | With both | 40 |
 :::
 
+::: {.points columns=3}
+- **A block** is one picture that is done.
+- **A dashed block** is not done when the slowest lane ends.
+- **The lanes** compare times where the slowest takes at least twice as long.
+:::
+
 ## The slide itself is the large amount {tone=deep}
 
 ::: {.area ratio=800}
 - **2.4\ GB** a model: all 800 fields of this slide
-- [**3\ MB**]{.key} a memory: one field
+- [**3\ MB**]{.key} one field: a memory
 
 ::: {.points columns=3}
-- **To scale** One gold field is exactly one of 800.
-- **Off the text** The grid leaves out the fields behind words.
+- **To scale** The gold field is one of 800.
+- **Between the lines** Words stand on the grid as on squared paper.
 - **Alone** The figure needs the slide for itself.
 :::
 :::

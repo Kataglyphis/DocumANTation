@@ -125,15 +125,17 @@ An item takes one mark.
 | Div | Content | Attributes |
 | --- | --- | --- |
 | `table` | A pipe table; the first column is bold | `widths="2,3,3"`, `emphasis` |
-| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight`, `base`, `target` |
+| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight`, `quiet`, `base`, `target` |
 | `chart .stack` | Parts and their total, drawn as one bar | `title`, `unit`, `highlight` |
 | `scatter` | Points in a plane: name, state, x, y and perhaps a note | `title`, `x`, `y`, `unit`, `goal`, `corner`, `xmin`, `xmax`, `ymin`, `ymax` |
 | `dots` | Counted things as dots, in one of four styles | `title`, `style`, `highlight`, `all` |
-| `lanes` | A table of names and times; every lane repeats until the slowest is done | `title`, `unit`, `highlight`, `film`, `focus` |
+| `lanes` | A table of names and times; every lane repeats until the slowest is done | `title` (needed), `unit`, `highlight`, `quiet`, `film`, `focus` |
 | `area` | Two amounts; the slide is the large one and one field is the small one | `ratio` |
 
 A cell holds a plain number, and `unit` holds what stands behind it. A figure shows every number as you wrote it, with
-your decimals. `highlight` names the rows in the strong colour, separated by commas.
+your decimals. `highlight` names the rows in the strong colour, separated by commas. In `chart` and `lanes`, `quiet`
+names the rows that the others are compared with, for example the X100 cores: they get their grey-green, and all other
+rows a green.
 
 #### Numbers
 
@@ -159,10 +161,10 @@ only around it.
 
 - A name with a bold head has the rest of its cell as a small note under it.
 - With two series the first bars carry their names, so there is no legend.
-- `base="13, At rest"` draws the start of every bar in grey. `target="100, Official"` draws a line to reach. Both need
-  one series, and a chart takes only one of them.
-- `{.chart .stack unit="$,€"}` takes one or two value columns, with a unit for each. The last row is the total, and
-  the build checks the sum.
+- `base="13, At rest"` leaves the start of every bar empty. `target="100, Official"` draws a line to reach. Each is a
+  number, a comma and its name; the unit stands in `unit`. Both need one series, and a chart takes only one of them.
+- `{.chart .stack unit="$,€"}` takes one or two value columns, with a unit for each. The last row is the total. Whole
+  numbers must add up to it exactly. Numbers with decimals may miss it by their rounding, and a `Note:` says so.
 
 #### Points in a plane
 
@@ -176,10 +178,13 @@ only around it.
 :::
 ```
 
-- It holds up to 5 items with up to 3 states each. An empty first cell continues the item above.
-- An arrow leads from each state to the next. The `.key` state is gold and has a dotted line, for a point that was
-  measured in another test.
-- The words find a free place beside their point. When there is none, change the bounds or shorten them.
+- An empty first cell continues the item above. It takes up to 5 items with up to 3 states each, but the words need
+  room: over the whole width, count on 3 items with 3 states or 5 with 2, and on 5 of 8 columns on 3 items.
+- An arrow leads from each state to the next, or a short line when they are close. The `.key` state is gold and has a
+  dotted line, for a point that was measured in another test. Two points that cover each other stop the build.
+- A state name has one look in the whole figure: the first state is hollow, the later ones are filled.
+- The words find a free place beside their point. A full figure sets them smaller, with a `Note:`, or ties them to their
+  point with a line. When there is still no room, give it more height, change the bounds or shorten the words.
 - `goal` tints the `corner` where a point should be: `top-left`, `top-right`, `bottom-left` or `bottom-right`.
 
 #### Counted dots
@@ -191,12 +196,13 @@ only around it.
 | `square` | A table of shares, one square of 100 dots per cell | `\| Idle \| 1 % \| 3 to 4.5 % \|` |
 | `field` | A list of two counts: how many down, how many across | `- **4** instructions per cycle` |
 
-In a `line` a group is `.key`, `.key-open`, `.open`, `.idle` or, without a mark, solid. A row holds at most 120 dots.
+In a `line` a group is `.key`, `.key-open`, `.open`, `.idle` or, without a mark, solid. A `field` takes no marks. A row
+holds at most 120 dots.
 
 #### Lanes
 
 ```markdown
-::: {.lanes unit=ms highlight="With both" film=photo.jpg focus="0.5,0.3" title="One block is one picture"}
+::: {.lanes unit=ms highlight="With both" quiet="Old software" film=photo.jpg focus="0.5,0.3" title="One block is one picture"}
 | Setting | Time |
 | --- | --- |
 | Old software | 240 |
@@ -205,9 +211,9 @@ In a `line` a group is `.key`, `.key-open`, `.open`, `.idle` or, without a mark,
 :::
 ```
 
-A lane is as long as the slowest time. Solid blocks are finished, the dashed one is not. `film` puts the picture at
-the start of every finished block, so that they can be counted. The slowest of 2 to 6 lanes must take at least twice
-the fastest time.
+A lane is as long as the slowest time. Solid blocks are finished, the dashed one is not. `title` must say what a block
+is. `film` fills every finished block with the picture, cropped around `focus`, and the values move beside the lanes.
+The slowest of 2 to 6 lanes must take at least twice the fastest time.
 
 #### An area to scale
 
@@ -215,8 +221,8 @@ the fastest time.
 ## The fast memory is small {tone=deep}
 
 ::: {.area ratio=800}
-- **2.4\ GB** my language model
-- [**3\ MB**]{.key} the fast memory
+- **2.4\ GB** my language model: all 800 fields of this slide
+- [**3\ MB**]{.key} one field: the fast memory
 
 ::: {.points columns=3}
 - **To scale** One field of the slide is the memory.
@@ -224,9 +230,10 @@ the fastest time.
 :::
 ```
 
-`ratio` says how many times the small amount fits into the large one, from 200 to 4000. The grid covers the whole
-slide and leaves out the fields behind words. The figure needs the slide for itself; one `points` block may stand
-inside it.
+`ratio` says how many times the small amount fits into the large one, from 200 to 4000. The build compares it with the
+two amounts and stops when it is off by more than 5 %. When their units cannot be compared, a `Note:` asks you to check.
+Words stand between the lines of the grid, which has gaps only behind letters. Too many words for the grid stop the
+build. The figure needs the slide for itself; one row of up to 4 `points` may stand inside it.
 
 ## What stops the build
 

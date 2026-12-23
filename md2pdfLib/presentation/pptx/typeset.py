@@ -34,6 +34,8 @@ _TIGHT_ASCENT = 0.955
 _NARROWER, _WIDER = 0.985, 1.01
 # For a box that settled() cannot adjust: a line this much shorter fits in every renderer.
 SAFE = 0.99
+# How high a capital letter or a digit stands over its baseline, in em.
+CAP_HEIGHT = 0.711
 _UNKNOWN_WIDTH = (600, 600)
 SIZE_STEP = 50
 # Running text below this size is worth a word in the build log.
@@ -203,6 +205,11 @@ def text_height(paragraphs: Iterable[Paragraph], cx: int) -> int | None:
             return None
         total += len(lines) * style.line + (before if number else 0)
     return total
+
+
+def middle_baseline(y: int, size: int) -> int:
+    """The baseline that puts the middle of digits and capitals of *size* at *y*."""
+    return y + round(size / 100 * CAP_HEIGHT / 2 * EMU_PER_POINT)
 
 
 def largest(biggest: int, smallest: int, fits: Callable[[int], bool]) -> int | None:

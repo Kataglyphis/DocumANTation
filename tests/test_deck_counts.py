@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import itertools
 import re
+from dataclasses import replace
 
 import pytest
 from deck_samples import SAMPLES
 from pptx_deck import BODY, MakeContext, boxes, contrast, item, jpeg, listed, table
 
 from md2pdfLib.presentation.pptx.components import draw
-from md2pdfLib.presentation.pptx.content import Spec
+from md2pdfLib.presentation.pptx.content import Run, Spec
 from md2pdfLib.presentation.pptx.dot_marks import dots
+from md2pdfLib.presentation.pptx.dots import TEXT
 from md2pdfLib.presentation.pptx.drawing import ComponentError
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_INCH, Box, across, down, points
-from md2pdfLib.presentation.pptx.tones import MIST, STRONG, TONES, fill
+from md2pdfLib.presentation.pptx.paints import bar_paint, near_paint, quiet_paint, second_paint
+from md2pdfLib.presentation.pptx.pptx_common import brand_tokens
+from md2pdfLib.presentation.pptx.tones import TONES, theme_colors
+from md2pdfLib.presentation.pptx.typeset import Style, measure
 
 LANES = SAMPLES["lanes"]
 WRONG = [("7", "none found", "key"), ("18", "wrong", "key-open"), ("53", "right", "idle")]
@@ -112,6 +118,50 @@ def test_a_square_is_filled_from_its_lowest_line_up(context: MakeContext):
     assert busy.bottom == pytest.approx(idle.bottom, abs=2) and busy.y < idle.y
 
 
+def test_a_long_range_is_set_smaller_than_the_gap_to_its_neighbour(context: MakeContext):
+    cells = ["12 to 13.5 %"] * 6
+    spec = table("dots", ["", *"ABCDEF"], ["x", *cells], style="square")
+    shapes = [shape for name, shape in _shapes(_drawn(spec, context)).items() if name[1:] == " x"]
+    for one, other in itertools.pairwise(shapes):
+        size = int(re.findall(r'sz="(\d+)"', one)[0])
+        runs = [Run(cells[0], bold=True)]
+        assert size < 2400 and boxes(one)[0].x + measure(runs, Style(size, "")) < boxes(other)[0].x
+
+
+def test_a_long_head_of_a_square_wraps_over_its_own_dots(context: MakeContext):
+    head = "Sending the picture to every viewer"
+    spec = table(
+        "dots", ["", head, "Two"], ["x", "4 %", "3 %"], ["y", "4 %", "3 %"], style="square"
+    )
+    box = BODY._replace(cx=BODY.cx * 5 // 8)
+    drawn = draw(spec, box, context())
+    shapes = _shapes(drawn.shapes[-1])
+    long, short = boxes(shapes[f"Name {head}"])[0], boxes(shapes["Name Two"])[0]
+    assert long.right < short.x and long.bottom == pytest.approx(short.bottom, abs=2)
+    assert long.cy > points(30), "two lines"
+    assert 'anchor="b"' in shapes["Name Two"], "the short one stands beside the last line"
+    every = [boxes(shape)[0] for shape in shapes.values()]
+    assert max(each.right for each in every) <= box.right + 2
+    assert box.y + drawn.cy == pytest.approx(max(each.bottom for each in every), abs=points(1))
+
+
+def test_a_legend_with_room_stays_on_one_line(context: MakeContext):
+    """The sum of rounded words may be a hair wider than the whole."""
+    words = "no answer at all", "wrong answer", "right answer", "a few more", "on"
+    spec = listed("dots", *(item("9", each) for each in words), style="line")
+    legend = [shape for name, shape in _shapes(_drawn(spec, context)).items() if "Group" in name]
+    assert len(legend) == 5
+    assert all(boxes(shape)[0].cy < 1.5 * points(TEXT / 100 * 1.2) for shape in legend)
+
+
+def test_a_legend_wraps_and_stays_inside_its_figure(context: MakeContext):
+    groups = [item("9", "words that explain a group of the dots " * 2) for _ in range(3)]
+    drawn = draw(listed("dots", *groups, style="line"), BODY, context())
+    every = [boxes(shape)[0] for shape in _shapes(drawn.shapes[-1]).values()]
+    assert max(each.right for each in every) <= BODY.right + 2
+    assert max(each.bottom for each in every) <= BODY.y + drawn.cy + 2
+
+
 def test_only_a_range_has_a_part_that_varies(context: MakeContext):
     spec = table("dots", ["", "A"], ["x", "4.5 %"], ["y", "4 to 4.5 %"], style="square")
     shapes = _shapes(_drawn(spec, context))
@@ -166,6 +216,17 @@ def test_every_dot_stands_out_from_its_slide(tone: str, state: str):
         (table("dots", ["", "A"], ["x", "49"], style="square"), "'49' is no share"),
         (table("dots", ["", "A"], ["x", "49 to 4 %"], style="square"), "is no share"),
         (table("dots", ["", "A"], ["x", "120 %"], style="square"), "is no share"),
+        (table("dots", ["", "A"], ["x", "1.2.3 %"], style="square"), "'1.2.3 %' is no share"),
+        (
+            table("dots", ["", "Donaudampfschiff" * 3, "B"], ["x", "1 %", "2 %"], style="square"),
+            "is wider than its squares; shorten it",
+        ),
+        (
+            listed("dots", *[item("1", "one more group of dots")] * 90, style="line"),
+            "need more room",
+        ),
+        (listed("dots", item("7", "Donaudampf" * 12), style="line"), "a word of"),
+        (listed("dots", item("4", "a", "accent"), item("12", "b"), style="field"), "accent"),
         (table("dots", ["", *"ABCDEFGHIJ"], ["x", *["1 %"] * 10], style="square"), "more width"),
     ],
 )
@@ -196,6 +257,19 @@ def test_a_name_that_meets_its_count_is_refused(context: MakeContext):
 # Lanes
 
 
+TWO = ["", "a"], ["x", "9"], ["y", "1"]
+
+
+def _lanes(header: list[str], *rows: list[str], **attrs: str) -> Spec:
+    return table("lanes", header, *rows, title="One block is one picture", **attrs)
+
+
+def _hex(paint: str) -> str:
+    """The colour of a fill as a plain number."""
+    value = re.findall(r'<a:(?:srgbClr|schemeClr) val="(\w+)"', paint)[0]
+    return theme_colors(brand_tokens()).get(value, value).lstrip("#")
+
+
 def test_every_lane_has_as_many_blocks_as_it_finishes(context: MakeContext):
     shapes = _shapes(_drawn(LANES, context))
     done = {
@@ -221,45 +295,93 @@ def test_blocks_are_as_long_as_their_time(context: MakeContext):
     assert rest.right == pytest.approx(slow.right, abs=2), "all lanes stop at one time"
 
 
-def test_a_film_starts_every_finished_block_with_the_same_picture(context: MakeContext):
+def _film(context: MakeContext, **attrs: str) -> dict[str, list[str]]:
+    """Every shape of the sample as a film, by its name."""
     made = context()
-    (made.folder / "cat.jpg").write_bytes(jpeg(1600, 900))
-    attrs = {**LANES.attrs, "film": "cat.jpg", "focus": "0.5,0.2"}
-    xml = draw(Spec("lanes", attrs=attrs, blocks=LANES.blocks), BODY, made).shapes[0]
-    pictures = [boxes(shape)[0] for shape in re.findall(r"<p:pic>.*?</p:pic>", xml, re.S)]
+    (made.folder / "cat.jpg").write_bytes(jpeg(900, 1600))
+    spec = Spec("lanes", attrs={**LANES.attrs, "film": "cat.jpg", **attrs}, blocks=LANES.blocks)
+    out: dict[str, list[str]] = {}
+    xml = draw(spec, BODY, made).shapes[-1]
+    for shape in re.findall(r"<p:(?:sp|pic)>.*?</p:(?:sp|pic)>", xml, re.S):
+        out.setdefault(re.findall(r'name="([^"]*)"', shape)[0], []).append(shape)
+    return out
+
+
+def test_a_film_fills_every_finished_block(context: MakeContext):
+    film = _film(context, focus="0.5,0.2")
+    [slow] = [boxes(shape)[0] for shape in film["Slow cores: 1 done"]]
+    pictures = [boxes(shape)[0] for name in film for shape in film[name] if "<p:pic>" in shape]
     assert len(pictures) == 1 + 2 + 4 + 5
-    assert len({(each.cx, each.cy) for each in pictures}) == 1
-    values = [
-        boxes(shape)[0].x for shape in re.findall(r"<p:sp>.*?</p:sp>", xml) if '"Value"' in shape
-    ]
-    assert min(values) > pictures[0].right, "the value stands beside the picture"
+    assert slow.inset(points(2)).cx < pictures[0].cx < slow.cx, "a thin frame has the lane's colour"
+    assert slow.inset(points(2)).cy < pictures[0].cy < slow.cy
+    assert len({each.cx for each in pictures}) == 4, "as wide as the block of its own lane"
+
+
+def test_the_values_of_a_film_stand_beside_it(context: MakeContext):
+    film = _film(context)
+    values, names = (
+        [boxes(shape)[0] for name in film if name.startswith(what) for shape in film[name]]
+        for what in ("Value", "Name")
+    )
+    start = boxes(film["Slow cores: 1 done"][0])[0].x
+    assert len(values) == len(names) == 4
+    assert all(
+        name.right < value.x and value.right < start
+        for name, value in zip(names, values, strict=True)
+    )
 
 
 @pytest.mark.parametrize("tone", TONES)
-def test_values_are_readable_on_their_blocks(tone: str, context: MakeContext):
-    xml = _drawn(LANES, context, tone=tone)
+@pytest.mark.parametrize(
+    ("attrs", "look"),
+    [
+        (
+            {"highlight": "With fast memory", "quiet": "Slow cores"},
+            ["quiet", "near", "near", "mark"],
+        ),
+        ({"highlight": "With fast memory"}, ["pale", "pale", "pale", "mark"]),
+        ({"quiet": "Slow cores"}, ["quiet", "mark", "mark", "mark"]),
+        ({}, ["mark"] * 4),
+    ],
+)
+def test_every_lane_shows_what_it_is(
+    attrs: dict[str, str], look: list[str], tone: str, context: MakeContext
+):
+    spec = replace(LANES, attrs={"title": "One block is one picture", "unit": "ms", **attrs})
+    xml, slide = _drawn(spec, context, tone=tone), TONES[tone]
+    paints = {"quiet": second_paint, "near": near_paint, "pale": quiet_paint, "mark": bar_paint}
     inks = re.findall(r'name="Value".*?<a:rPr[^>]*><a:solidFill>(.*?)</a:solidFill>', xml, re.S)
-    blocks = MIST, STRONG, STRONG, TONES[tone].mark
-    for color, block in zip(blocks, re.findall(r': \d done"/>.*?</p:sp>', xml, re.S), strict=True):
-        assert f"</a:custGeom>{fill(color)}" in block
-    for ink, block in zip(inks, blocks, strict=True):
-        assert contrast(ink, block) >= 4.5
+    blocks = re.findall(r': \d done"/>.*?</p:sp>', xml, re.S)
+    for name, ink, block in zip(look, inks, blocks, strict=True):
+        paint = paints[name](slide)
+        assert f"</a:custGeom>{paint}" in block
+        assert contrast(ink, _hex(paint)) >= 4.5
     names = re.findall(r'name="Name [^>]*>.*?<a:rPr[^>]*><a:solidFill>(.*?)</a:solidFill>', xml)
     assert len(names) == 4
-    assert all(contrast(name, TONES[tone].background) >= 4.5 for name in names)
+    assert all(contrast(name, slide.background) >= 4.5 for name in names)
+
+
+def test_a_rest_that_is_only_a_dirty_edge_is_left_out(context: MakeContext):
+    head, title = ["", "a"], "One block is one picture"
+    for quick, there in (("49.2", False), ("47", True)):
+        spec = table("lanes", head, ["Slow", "100"], ["Quick", quick], title=title)
+        assert ("Quick: not done" in _shapes(_drawn(spec, context))) == there
 
 
 @pytest.mark.parametrize(
     ("spec", "box", "message"),
     [
-        (table("lanes", ["", "a", "b"], ["x", "1", "2"]), BODY, "needs two columns"),
-        (table("lanes", ["", "a"], ["x", "1"]), BODY, "draws 2 to 6 lanes, not 1"),
-        (table("lanes", ["", "a"], ["x", "10"], ["y", "6"]), BODY, "use ::: chart"),
-        (table("lanes", ["", "a"], ["x", "10"], ["y", "-"]), BODY, "'y' needs a number"),
-        (table("lanes", ["", "a"], ["x", "9"], ["y", "1"], highlight="z"), BODY, "names no row"),
-        (table("lanes", ["", "a"], ["x", "9"], ["y", "1"], focus="0,0"), BODY, "focus= needs film"),
-        (table("lanes", ["", "a"], ["x", "99"], ["y", "1"], unit="ms"), BODY, "are too narrow"),
-        (table("lanes", ["", "a"], ["long name " * 5, "9"], ["y", "1"]), BODY, "shorten them"),
+        (_lanes(["", "a", "b"], ["x", "1", "2"]), BODY, "needs two columns"),
+        (_lanes(["", "a"], ["x", "1"]), BODY, "draws 2 to 6 lanes, not 1"),
+        (_lanes(["", "a"], ["x", "10"], ["y", "6"]), BODY, "use ::: chart"),
+        (_lanes(["", "a"], ["x", "10"], ["y", "-"]), BODY, "'y' needs a number"),
+        (_lanes(*TWO, highlight="z"), BODY, "highlight names no row of the figure: z"),
+        (_lanes(*TWO, quiet="z"), BODY, "quiet names no row of the figure: z"),
+        (_lanes(*TWO, quiet="x", highlight="x"), BODY, "'x' stands in highlight= and in quiet="),
+        (_lanes(*TWO, focus="0,0"), BODY, "focus= needs film"),
+        (table("lanes", *TWO), BODY, "needs title=, which says what a block is"),
+        (_lanes(["", "a"], ["x", "99"], ["y", "1"], unit="ms"), BODY, "are too narrow"),
+        (_lanes(["", "a"], ["long name " * 5, "9"], ["y", "1"]), BODY, "shorten them"),
         (LANES, BODY._replace(cy=down(0.2)), "need more height"),
     ],
 )

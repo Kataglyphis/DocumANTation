@@ -22,32 +22,32 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     stroke,
 )
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
-    EMU_PER_INCH,
     EMU_PER_POINT,
     Box,
     points,
 )
 from md2pdfLib.presentation.pptx.headings import draw_heading  # noqa: E402
-from md2pdfLib.presentation.pptx.paints import bar_paint, near_paint, second_paint  # noqa: E402
+from md2pdfLib.presentation.pptx.paints import marked_rows  # noqa: E402
 from md2pdfLib.presentation.pptx.paths import freeform  # noqa: E402
-from md2pdfLib.presentation.pptx.pictures import Picture, focus_point  # noqa: E402
-from md2pdfLib.presentation.pptx.tones import INK, Tone  # noqa: E402
-from md2pdfLib.presentation.pptx.typeset import Style, measure, text_at  # noqa: E402
-from md2pdfLib.presentation.pptx.values import Value, amount, chosen  # noqa: E402
+from md2pdfLib.presentation.pptx.pictures import focus_point  # noqa: E402
+from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import Style, measure, middle_baseline, text_at  # noqa: E402
+from md2pdfLib.presentation.pptx.values import Value, amount  # noqa: E402
 
 MAX_LANES = 6
 # With less between the slowest and the fastest, bars say it better.
 SPREAD_MIN = 2
 TEXT = 1400
-NAMES_MAX, NAME_SPACE = 0.34, points(14)
-PITCH_MIN, PITCH_MAX = round(0.34 * EMU_PER_INCH), round(0.52 * EMU_PER_INCH)
-THICK = 0.78
-GAP, RADIUS, PAD, INSET = points(3), points(3), points(6), points(2)
-FRAME_MIN, FRAME_MAX = 0.9, 1.5
+# The share of the width that the names may take, with their values beside a film.
+NAMES_MAX, NAME_SPACE = 0.4, points(14)
+PITCH_MIN, PITCH_MAX = points(24), points(37)
+FILM_PITCH_MAX = points(65)
+THICK, FILM_THICK = 0.78, 0.86
+GAP, RADIUS, PAD = points(3), points(3), points(6)
+# The colour of the lane frames its pictures; a narrower picture shows nothing.
+FRAME, PICTURE_MIN = points(1.5), points(20)
 # Less of a block than this is no more than a dirty edge.
 REST_MIN = points(9)
-# Digits are 0.71 em high, so this puts their middle on a line.
-DIGIT_MIDDLE = 0.355
 
 
 class Lane(NamedTuple):
@@ -71,17 +71,12 @@ def _parse_lanes(spec: Spec, tone: Tone) -> list[Lane]:
     slowest = max(value.number for value in values)
     if slowest < SPREAD_MIN * min(value.number for value in values):
         raise ComponentError("the slowest takes less than twice the fastest; use ::: chart")
-    marked = chosen(spec.attrs.get("highlight", ""), [name for name, _ in rows])
-    lanes = []
-    for (name, _), value in zip(rows, values, strict=True):
-        if name in marked:
-            look = bar_paint(tone), tone.background
-        elif value.number == slowest:
-            look = second_paint(tone), INK
-        else:
-            look = near_paint(tone), INK
-        lanes.append(Lane(name, value, *look, name in marked))
-    return lanes
+    names = [name for name, _ in rows]
+    looks = marked_rows(spec, {name: name for name in names}, tone)
+    return [
+        Lane(name, value, *looks.look(name), name in looks.marked)
+        for name, value in zip(names, values, strict=True)
+    ]
 
 
 def _block(x: float, cx: float, cy: float, *, whole: bool = True) -> str:
@@ -118,69 +113,72 @@ def _blocks(lane: Lane, bar: Box, slowest: float, tone: Tone) -> tuple[list[str]
     return shapes, boxes
 
 
-Film = tuple[Picture, tuple[float, float]]
+class Setting(NamedTuple):
+    """Where the lanes stand."""
+
+    bar: Box
+    """The first lane."""
+    pitch: int
+    """From one lane to the next."""
 
 
-def _pictures(film: Film, boxes: Sequence[Box], cx: int) -> list[str]:
-    """The same small picture at the start of every block, so that they can be counted."""
-    picture, focus = film
-    return [
-        picture.placed(Box(b.x + INSET, b.y + INSET, cx, b.cy - 2 * INSET), focus).xml()
-        for b in boxes
-    ]
-
-
-def _measure(lanes: Sequence[Lane], box: Box, unit: str, *, film: bool) -> tuple[Box, int, int]:
-    """(the first lane's bar, the distance to the next, the width of a small picture)."""
+def _measure(lanes: Sequence[Lane], box: Box, unit: str, *, film: bool) -> Setting:
+    """The places of the lanes beside their names; a film has the values there too."""
+    bold = Style(TEXT, "", bold=True)
     names = max(measure(lane.name, Style(TEXT, "", bold=lane.strong)) for lane in lanes)
-    if names > box.cx * NAMES_MAX:
-        raise ComponentError("the names need more than a third of the width; shorten them")
-    pitch = min(PITCH_MAX, box.cy // len(lanes))
+    values = max(measure(lane.value.with_unit(unit), bold) for lane in lanes)
+    side = names + NAME_SPACE + (values + NAME_SPACE if film else 0)
+    if side > box.cx * NAMES_MAX:
+        raise ComponentError("the names need too much of the width; shorten them")
+    pitch = min(FILM_PITCH_MAX if film else PITCH_MAX, box.cy // len(lanes))
     if pitch < PITCH_MIN:
         raise ComponentError("the lanes need more height; give it a larger height=")
-    side = names + NAME_SPACE
-    bar = Box(box.x + side, box.y, box.cx - side, round(pitch * THICK))
-    slowest = max(lane.value.number for lane in lanes)
-    fastest = min(lanes, key=lambda lane: lane.value.number)
-    shortest = round((bar.cx + GAP) * fastest.value.number / slowest) - GAP
-    words = measure(fastest.value.with_unit(unit), Style(TEXT, "", bold=True))
-    # A picture is as wide as the shortest block leaves it, but no wider than a photo.
-    high, free = bar.cy - 2 * INSET, shortest - words - 2 * PAD - (INSET if film else 0)
-    frame = min(round(high * FRAME_MAX), free) if film else 0
-    if free < (high * FRAME_MIN if film else 0):
+    thick = FILM_THICK if film else THICK
+    bar = Box(box.x + side, box.y, box.cx - side, round(pitch * thick))
+    fastest, slowest = (each(lanes, key=lambda lane: lane.value.number) for each in (min, max))
+    shortest = round((bar.cx + GAP) * fastest.value.number / slowest.value.number) - GAP
+    needed = PICTURE_MIN if film else measure(fastest.value.with_unit(unit), bold) + 2 * PAD
+    if shortest < needed:
         raise ComponentError(
-            f"the blocks of '{fastest.name}' are too narrow for their value; "
-            "make the figure wider, leave out film= or use ::: chart"
+            f"the blocks of '{fastest.name}' are too narrow for "
+            f"{'a picture' if film else 'their value'}; make the figure wider or use ::: chart"
         )
-    return bar, pitch, frame
+    return Setting(bar, pitch)
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     """One lane per row, as long as the slowest value and cut into blocks of its own."""
     spec.holds(Table)
-    spec.takes("title", "unit", "highlight", "film", "focus")
+    spec.takes("title", "unit", "highlight", "quiet", "film", "focus")
     tone, unit = context.tone, spec.attrs.get("unit", "")
     lanes = _parse_lanes(spec, tone)
     path = spec.attrs.get("film")
     if "focus" in spec.attrs and not path:
         raise ComponentError("focus= needs film=, the picture that it belongs to")
-    heading, area = draw_heading(spec.attrs.get("title", ""), box, context)
-    first, pitch, frame = _measure(lanes, area, unit, film=bool(path))
+    if not spec.attrs.get("title"):
+        raise ComponentError("needs title=, which says what a block is: 'One block is one picture'")
+    heading, area = draw_heading(spec.attrs["title"], box, context)
+    first, pitch = _measure(lanes, area, unit, film=bool(path))
     slowest = max(lane.value.number for lane in lanes)
-    film = (context.picture(path), focus_point(spec.attrs.get("focus"))) if path else None
+    focus = focus_point(spec.attrs.get("focus"))
     shapes = []
     for number, lane in enumerate(lanes):
         bar = first._replace(y=first.y + number * pitch)
-        baseline = bar.y + bar.cy // 2 + points(TEXT / 100 * DIGIT_MIDDLE)
+        baseline = middle_baseline(bar.y + bar.cy // 2, TEXT)
         style = Style(TEXT, tone.figure if lane.strong else tone.body, bold=lane.strong)
         shapes.append(text_at(f"Name {lane.name}", area.x, baseline, lane.name, style))
         blocks, boxes = _blocks(lane, bar, slowest, tone)
         shapes += blocks
-        if film:
-            shapes += _pictures(film, boxes, frame)
-        x = bar.x + PAD + (INSET + frame if film else 0)
-        value = Style(TEXT, lane.ink, bold=True)
-        shapes.append(text_at("Value", x, baseline, lane.value.with_unit(unit), value))
+        value = lane.value.with_unit(unit)
+        if path:
+            picture = context.picture(path)
+            shapes += [picture.placed(each.inset(FRAME), focus).xml() for each in boxes]
+            style = Style(TEXT, tone.figure if lane.strong else tone.strong, bold=True)
+            x = bar.x - NAME_SPACE
+            shapes.append(text_at("Value", x, baseline, value, style, align="r"))
+        else:
+            style = Style(TEXT, lane.ink, bold=True)
+            shapes.append(text_at("Value", bar.x + PAD, baseline, value, style))
     cy = (len(lanes) - 1) * pitch + first.cy
     alt = "; ".join(f"{lane.name}: {lane.value.with_unit(unit)}" for lane in lanes)
     figure = group("Lanes", area._replace(cy=cy), shapes, alt=f"Lanes. {alt}.")

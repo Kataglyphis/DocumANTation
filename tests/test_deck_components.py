@@ -44,9 +44,11 @@ from md2pdfLib.presentation.pptx.geometry import (
     Box,
     across,
     down,
+    points,
 )
 from md2pdfLib.presentation.pptx.points import COLUMN_GAP, LINE_MAX, PANEL_PADDING
 from md2pdfLib.presentation.pptx.tones import TONES, fill
+from md2pdfLib.presentation.pptx.typeset import head_style, measure
 
 BOX = BODY
 CHART = SAMPLES["chart"]
@@ -149,6 +151,23 @@ def test_the_lead_is_the_largest_text_and_stands_left(context: MakeContext):
     lead, *rest = drawn.shapes
     assert max(_sizes([lead])) > max(_sizes(rest))
     assert boxes(lead)[0].right < min(box.x for box in boxes("".join(rest)))
+
+
+def test_a_head_stays_on_one_line_when_the_other_columns_have_room(context: MakeContext):
+    def places(*heads: str, text: str = "word " * 16) -> list[Box]:
+        cells = [item(heads[0], "a few words"), *(item(head, text) for head in heads[1:])]
+        drawn = draw(listed("points", *cells, columns="3"), BOX, context()).shapes[0]
+        return [boxes(named(drawn, head))[0] for head in heads]
+
+    long = "No change without a yes"
+    head = measure([Run(long, bold=True)], head_style(TONES["white"]))
+    wide, second, third = places(long, "Two", "Six")
+    assert head <= wide.cx < head + points(3) and wide.right < second.x < second.right < third.x
+    assert second.cx == pytest.approx(third.cx, abs=2), "the others share the rest as before"
+    assert wide.cx > places("One", "Two", "Six")[0].cx, "a short head changes nothing"
+    last = places(f"{long} and so on", f"{long} at any time", "Two short words")[-1]
+    needed = measure([Run("Two short words", bold=True)], head_style(TONES["white"]))
+    assert last.cx > needed, "without room for all heads the columns stay as they were"
 
 
 def test_a_lead_with_many_long_points_moves_above_them(context: MakeContext):

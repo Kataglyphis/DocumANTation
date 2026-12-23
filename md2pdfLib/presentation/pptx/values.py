@@ -19,6 +19,9 @@ _BLANK = {"", "-", "–", "—", "n/a"}
 _NUMBER_RE = re.compile(r"(?:\d{1,3}(,\d{3})+|\d+)(?:\.(\d+))?")
 # These stand before their number, all other units behind it.
 _CURRENCIES = "$€£¥"
+_AMOUNT_RE = re.compile(rf"(?P<number>{_NUMBER_RE.pattern})\s*(?P<unit>\D+)")
+_NAMED_RE = re.compile(rf"(?P<number>{_NUMBER_RE.pattern})(?:,\s*(?P<name>\S.*))?")
+_BYTES = {"B": 1.0, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12}
 
 
 class Value(NamedTuple):
@@ -46,6 +49,10 @@ class Value(NamedTuple):
         return f'"{literal}"{code}' if unit in _CURRENCIES else f'{code}"{literal}"'
 
 
+def _number(text: str) -> float:
+    return float(text.replace(",", ""))
+
+
 def parse_value(cell: str) -> Value | None:
     """A table cell as a number, or None for a gap."""
     text = cell.strip()
@@ -55,7 +62,7 @@ def parse_value(cell: str) -> Value | None:
         raise ComponentError(f"cell '{cell}' is negative, but a length starts at zero")
     if not _NUMBER_RE.fullmatch(text):
         raise ComponentError(f"cell '{cell}' is no number; put the unit in unit=")
-    return Value(float(text.replace(",", "")), text)
+    return Value(_number(text), text)
 
 
 def amount(cell: str, name: str) -> Value:
@@ -66,17 +73,37 @@ def amount(cell: str, name: str) -> Value:
     return value
 
 
+def in_full(number: float) -> str:
+    """A calculated *number* in full, its thousands apart as an author writes them."""
+    return f"{number:,.6f}".rstrip("0").rstrip(".")
+
+
+def times(large: str, small: str) -> float | None:
+    """How often the amount *small* goes into *large*, None when their units do not compare."""
+    much, little = (_AMOUNT_RE.fullmatch(text.strip()) for text in (large, small))
+    if not much or not little:
+        return None
+    units = [each["unit"] for each in (much, little)]
+    if units[0] != units[1] and not _BYTES.keys() >= set(units):
+        return None
+    of, by = (_BYTES.get(unit, 1.0) for unit in units)
+    return _number(much["number"]) * of / (amount(little["number"], small).number * by)
+
+
 def named_value(text: str, key: str) -> tuple[Value, str]:
     """The number and the name that ``key="13, At rest"`` holds; the name may be missing."""
-    found = _NUMBER_RE.match(text.strip())
+    found = _NAMED_RE.fullmatch(text.strip())
     if found is None:
-        raise ComponentError(f'{key}="{text}" needs a number first, then its name')
-    return amount(found.group(), f"{key}="), text.strip()[found.end() :].strip(" ,")
+        raise ComponentError(
+            f'{key}="{text}" needs a number, a comma and its name, as in {key}="13, At rest"; '
+            "the unit belongs into unit="
+        )
+    return amount(found["number"], f"{key}="), found["name"] or ""
 
 
-def chosen(text: str, names: Sequence[str]) -> frozenset[str]:
-    """The rows that ``highlight=`` names, one name with commas or several between them."""
-    wanted = {text} if text in names else {name.strip() for name in text.split(",")} - {""}
+def chosen(text: str, names: Sequence[str], key: str = "highlight") -> frozenset[str]:
+    """The rows that attribute *key* names, one name with commas or several between them."""
+    wanted = ({text} if text in names else {name.strip() for name in text.split(",")}) - {""}
     if unknown := wanted - set(names):
-        raise ComponentError(f"highlight names no row of the figure: {', '.join(sorted(unknown))}")
+        raise ComponentError(f"{key} names no row of the figure: {', '.join(sorted(unknown))}")
     return frozenset(wanted)

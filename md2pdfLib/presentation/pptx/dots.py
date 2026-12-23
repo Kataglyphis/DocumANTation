@@ -34,6 +34,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     body_style,
     largest,
     measure,
+    middle_baseline,
     text_at,
     text_box,
     text_height,
@@ -136,13 +137,11 @@ def _beside(rows: Sequence[Row], states: Sequence[str], box: Box, tone: Tone) ->
         middle = box.y + number * each + each // 2
         field = Field(box.x + names, 0, pitch, row.total)
         field = field._replace(y=middle - field.diameter // 2)
-        # Digits are 0.71 em high, so this sets their middle on the dots' line.
-        shapes.append(
-            text_at(f"Name {row.name}", box.x, middle + points(NAME / 100 * 0.355), row.name, head)
-        )
+        baseline = middle_baseline(middle, NAME)
+        shapes.append(text_at(f"Name {row.name}", box.x, baseline, row.name, head))
         shapes += _row_dots(row, field, state, tone)
         x = box.x + names + most * pitch + SPACE
-        shapes += _write(row.name, row.words(tone), x, middle + points(COUNT / 100 * 0.355))
+        shapes += _write(row.name, row.words(tone), x, middle_baseline(middle, COUNT))
     return Drawn(shapes, each * len(rows))
 
 
@@ -206,19 +205,28 @@ def _legend(items: Sequence[Item], box: Box, tone: Tone) -> tuple[list[str], int
     """A sample dot, the number and its words for every group, and the height they take."""
     style = Style(TEXT, tone.body, strong=tone.strong)
     dot, shapes = points(TEXT / 100 * 0.7), []
-    x, y = box.x, box.y
+    x, y, lines = box.x, box.y, 1
+    # The middle of a sample dot stands where that of a capital letter does.
+    drop = style.ascent - middle_baseline(0, TEXT)
     for item in items:
         runs = (Run(plain(item.head), bold=True), Run(f" {plain(item.body)}"))
-        cx = dot + WORD_SPACE + measure(runs, style)
-        if x > box.x and x + cx > box.right:
-            x, y = box.x, y + style.line
-        baseline = y + style.ascent
-        # The middle of a sample dot stands where that of a capital letter does.
-        center = x + dot // 2, baseline - points(TEXT / 100 * 0.355)
-        shapes += dots(f"Sample {plain(item.head)}", [center], dot, item.mark or "on", tone)
-        shapes.append(text_at(f"Group {item.text}", x + dot + WORD_SPACE, baseline, runs, style))
-        x += cx + 2 * SPACE
-    return shapes, y + style.line - box.y
+        # A little more than measured, so that a rounded width breaks no word.
+        cx = measure(runs, style) + points(1)
+        if x > box.x and x + dot + WORD_SPACE + cx > box.right:
+            x, y, lines = box.x, y + lines * style.line, 1
+        words = Box(x + dot + WORD_SPACE, y, min(cx, box.right - x - dot - WORD_SPACE), 0)
+        cy = text_height([Paragraph(runs, style)], words.cx)
+        if cy is None:
+            raise ComponentError(f"a word of '{item.text}' is wider than the figure; shorten it")
+        lines = max(lines, cy // style.line)
+        shapes += dots(
+            f"Sample {plain(item.head)}", [(x + dot // 2, y + drop)], dot, item.mark or "on", tone
+        )
+        shapes.append(
+            text_box(f"Group {item.text}", words._replace(cy=cy), [Paragraph(runs, style)])
+        )
+        x = words.right + 2 * SPACE
+    return shapes, y + lines * style.line - box.y
 
 
 def _draw_line(spec: Spec, box: Box, tone: Tone) -> tuple[Drawn, str]:
@@ -238,6 +246,8 @@ def _draw_line(spec: Spec, box: Box, tone: Tone) -> tuple[Drawn, str]:
         shapes, cy = _legend(items, box, tone)
         cy += HEAD_GAP
     field = Field(box.x, box.y + cy, pitch, total)
+    if cy + field.diameter > box.cy:
+        raise ComponentError("the words of the groups need more room; shorten them")
     ends = list(itertools.accumulate(counts, initial=0))
     for item, (start, end) in zip(items, itertools.pairwise(ends), strict=True):
         shapes += field.dots(f"Dots {item.text}", range(start, end), item.mark or "on", tone)
@@ -251,7 +261,7 @@ SIDE = 10
 SQUARE_MIN, SQUARE_MAX = round(0.8 * EMU_PER_INCH), round(2.2 * EMU_PER_INCH)
 CELL_GAP, GROUP_GAP = points(14), points(16)
 VALUE = 2400
-_SHARE_RE = re.compile(r"([\d.]+)(?:\s*(?:to|-|–)\s*([\d.]+))?\s*%")
+_SHARE_RE = re.compile(r"(\d+(?:\.\d+)?)(?:\s*(?:to|-|–)\s*(\d+(?:\.\d+)?))?\s*%")
 
 
 class Share(NamedTuple):
@@ -306,13 +316,74 @@ def _square(share: Share, box: Box, tone: Tone) -> list[str]:
     ]
 
 
-def _words(share: Share, cell: int, size: int, tone: Tone) -> list[Paragraph]:
-    """The share in large type and what it is a share of."""
-    value = Style(size, tone.figure, bold=True, pitch=1.2)
+class Column(NamedTuple):
+    """A square and the words under it, which may use most of the gap to the next square."""
+
+    share: Share
+    square: Box
+    text: list[Paragraph]
+    cx: int
+
+
+class Squares(NamedTuple):
+    """All squares and words at one size, every place counted from the top left of the figure."""
+
+    heads: list[Column]
+    columns: list[Column]
+    top: int
+    cy: int
+
+
+def _columns(shares: Sequence[Share], lefts: Sequence[int], side: int, right: int) -> list[Column]:
+    """*shares* at *lefts*, without their words."""
+    ends = [*(left - WORD_SPACE for left in lefts[1:]), right]
     return [
-        Paragraph((Run(share.text),), value),
-        Paragraph((Run(share.name),), body_style(tone)),
+        Column(share, Box(x, 0, side, side), [], end - x)
+        for share, x, end in zip(shares, lefts, ends, strict=True)
     ]
+
+
+def _worded(column: Column, size: int, tone: Tone) -> Column:
+    """*column* with its share in large type and what it is a share of."""
+    value = Style(size, tone.figure, bold=True, pitch=1.2)
+    share, name = (Run(column.share.text),), (Run(column.share.name),)
+    return column._replace(text=[Paragraph(share, value), Paragraph(name, body_style(tone))])
+
+
+def _tallest(columns: Sequence[Column]) -> int:
+    """The height of the longest words, refusing a word that is wider than its place."""
+    out = 0
+    for column in columns:
+        cy = text_height(column.text, column.cx)
+        if cy is None:
+            words = " ".join(plain(each.runs) for each in column.text)
+            raise ComponentError(f"a word of '{words}' is wider than its squares; shorten it")
+        out = max(out, cy)
+    return out
+
+
+def _squares(groups: Sequence[Sequence[Share]], side: int, cx: int, tone: Tone) -> Squares:
+    """Squares of *side* from the left, their words under them and the groups' names above."""
+    pitch, step = side + CELL_GAP, len(groups[0]) * (side + CELL_GAP) + GROUP_GAP
+    every = [share for shares in groups for share in shares]
+    lefts = [g * step + n * pitch for g, shares in enumerate(groups) for n in range(len(shares))]
+    plain_columns = _columns(every, lefts, side, cx)
+
+    def fits(size: int) -> bool:
+        worded = (_worded(column, size, tone) for column in plain_columns)
+        return all(measure(*column.text[0][:2]) <= column.cx for column in worded)
+
+    size = largest(VALUE, TEXT, fits)
+    if size is None:
+        raise ComponentError(f"{len(every)} squares side by side need more width")
+    columns = [_worded(column, size, tone) for column in plain_columns]
+    style = Style(NAME, tone.strong, bold=True, pitch=1.2)
+    heads = [
+        head._replace(text=[Paragraph((Run(head.share.group),), style)])
+        for head in _columns([shares[0] for shares in groups], lefts[:: len(groups[0])], side, cx)
+    ]
+    top = _tallest(heads) + HEAD_GAP
+    return Squares(heads, columns, top, top + side + HEAD_GAP + _tallest(columns))
 
 
 def _draw_squares(spec: Spec, box: Box, tone: Tone) -> tuple[Drawn, str]:
@@ -320,36 +391,29 @@ def _draw_squares(spec: Spec, box: Box, tone: Tone) -> tuple[Drawn, str]:
     spec.holds(Table)
     spec.takes("style", "title")
     groups = _parse_shares(spec)
-    every = [share for shares in groups for share in shares]
-    head = Style(NAME, tone.strong, bold=True)
-    side = (box.cx - (len(every) - 1) * CELL_GAP - (len(groups) - 1) * GROUP_GAP) // len(every)
-    # The words may use most of the gap to the next square.
-    cell = side + CELL_GAP - WORD_SPACE
-    size = largest(
-        VALUE,
-        TEXT,
-        lambda size: all(
-            measure(share.text, _words(share, cell, size, tone)[0].style) <= cell for share in every
-        ),
-    )
-    if side < SQUARE_MIN or size is None:
-        raise ComponentError(f"{len(every)} squares side by side need more width")
-    texts = [_words(share, cell, size, tone) for share in every]
-    below = HEAD_GAP + max(text_height(text, cell) or box.cy for text in texts)
-    side = min(side, SQUARE_MAX, box.cy - head.line - HEAD_GAP - below)
-    if side < SQUARE_MIN:
+    count = len(groups) * len(groups[0])
+    widest = (box.cx - (count - 1) * CELL_GAP - (len(groups) - 1) * GROUP_GAP) // count
+    if widest < SQUARE_MIN:
+        raise ComponentError(f"{count} squares side by side need more width")
+    for side in range(min(widest, SQUARE_MAX), SQUARE_MIN - 1, -points(1)):
+        found = _squares(groups, side, box.cx, tone)
+        if found.cy <= box.cy:
+            break
+    else:
         raise ComponentError("the squares and their words need more height; set a larger height=")
-    shapes, x, top = [], box.x, box.y + head.line + HEAD_GAP
-    for number, (share, text) in enumerate(zip(every, texts, strict=True)):
-        if number % len(groups[0]) == 0:
-            x += GROUP_GAP if number else 0
-            shapes.append(text_at(f"Name {share.group}", x, box.y + head.ascent, share.group, head))
-        shapes += _square(share, Box(x, top, side, side), tone)
-        under = Box(x, top + side + HEAD_GAP, cell, below - HEAD_GAP)
+    shapes, top = [], box.y + found.top
+    for share, square, text, cx in found.heads:
+        # Names of one line and of two all stand on their squares.
+        place = Box(box.x + square.x, box.y, cx, found.top - HEAD_GAP)
+        shapes.append(text_box(f"Name {share.group}", place, text, anchor="b"))
+    for share, square, text, cx in found.columns:
+        shapes += _square(share, square._replace(x=box.x + square.x, y=top), tone)
+        under = Box(box.x + square.x, top + square.cy + HEAD_GAP, cx, _tallest(found.columns))
         shapes.append(text_box(f"{share.group} {share.name}", under, text))
-        x += side + CELL_GAP
-    alt = "; ".join(f"{share.group}, {share.name}: {share.text}" for share in every)
-    return Drawn(shapes, top + side + below - box.y), alt
+    alt = "; ".join(
+        f"{one.share.group}, {one.share.name}: {one.share.text}" for one in found.columns
+    )
+    return Drawn(shapes, found.cy), alt
 
 
 # Two counts that span a field
@@ -357,7 +421,7 @@ def _draw_squares(spec: Spec, box: Box, tone: Tone) -> tuple[Drawn, str]:
 
 def _parse_field(spec: Spec) -> tuple[Sequence[Item], int, int]:
     """Both items, how many dots stand below each other and how many side by side."""
-    items = spec.items(".accent")
+    items = spec.items()
     if len(items) != 2:
         raise ComponentError("style=field needs two items: how many down, how many across")
     down, across = (_whole(plain(item.head), item.text) for item in items)

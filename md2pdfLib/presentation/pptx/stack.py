@@ -41,7 +41,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     text_box,
     text_height,
 )
-from md2pdfLib.presentation.pptx.values import Value, amount, chosen  # noqa: E402
+from md2pdfLib.presentation.pptx.values import Value, amount, chosen, in_full  # noqa: E402
 
 # The bar grows with its room.
 BAR_SHARE, BAR_MIN, BAR_MAX = 0.22, points(26), points(48)
@@ -71,17 +71,21 @@ def _decimals(value: Value) -> int:
     return len(value.text.partition(".")[2])
 
 
-def _checked(parts: Sequence[Part], total: Part) -> None:
-    """Refuse a total that its parts do not add up to, apart from rounding."""
+def _checked(parts: Sequence[Part], total: Part) -> tuple[str, ...]:
+    """Refuse a total that its parts do not add up to; a rounded one gets a note."""
+    notes = []
     for column, value in enumerate(total.values):
         numbers = [part.values[column] for part in parts]
-        rounding = len(parts) / 2 * 10 ** -max(map(_decimals, [value, *numbers]))
-        found = sum(each.number for each in numbers)
-        if abs(found - value.number) > rounding:
-            raise ComponentError(
-                f"the last row of a stack is the sum: '{total.name}' says {value.text}, "
-                f"but the parts add up to {found:g}"
-            )
+        decimals = max(map(_decimals, [value, *numbers]))
+        found = round(sum(each.number for each in numbers), decimals)
+        difference = round(abs(found - value.number), decimals)
+        said = f"'{total.name}' says {value.text}, but the parts add up to {in_full(found)}"
+        # Only decimals are a sign of rounding; whole numbers have to add up.
+        if difference > (len(parts) / 2 * 10**-decimals if decimals else 0):
+            raise ComponentError(f"the last row of a stack is the sum: {said}")
+        if difference:
+            notes.append(f"{said}, which is right only for rounded numbers")
+    return tuple(notes)
 
 
 def _parse(spec: Spec) -> tuple[list[Part], Part, list[str]]:
@@ -94,7 +98,6 @@ def _parse(spec: Spec) -> tuple[list[Part], Part, list[str]]:
     if len(units) != len(header) - 1:
         raise ComponentError(f"unit={spec.attrs['unit']} does not fit {len(header) - 1} columns")
     *parts, total = (Part(row[0], tuple(amount(cell, row[0]) for cell in row[1:])) for row in rows)
-    _checked(parts, total)
     return parts, total, units
 
 
@@ -139,6 +142,8 @@ def _total(total: Part, units: Sequence[str], bar: Box, tone: Tone) -> list[str]
     note = Style(TOTAL_NOTE, tone.body)
     texts = [(total.name, note), (first, Style(TOTAL, tone.figure, bold=True))]
     texts += [(text, note) for text in others]
+    if sum(measure(*each) for each in texts) + TOTAL_GAP * (len(texts) - 1) > bar.cx:
+        raise ComponentError(f"'{total.name}' is too long to stand over the bar; shorten it")
     baseline, x, shapes = bar.y - SPAN_GAP - points(8), bar.right, []
     for text, style in reversed(texts):
         shapes.append(text_at(f"Total {text}", x, baseline, text, style, align="r"))
@@ -175,6 +180,7 @@ def draw_stack_bar(spec: Spec, box: Box, context: Context) -> Drawn:
     spec.holds(Table)
     spec.takes("title", "unit", "highlight", ".stack")
     tone, (parts, total, units) = context.tone, _parse(spec)
+    notes = _checked(parts, total)
     heading, area = draw_heading(spec.attrs.get("title", ""), box, context)
     top = Style(TOTAL, "", pitch=1.1).line + SPAN_GAP
     thick = max(BAR_MIN, min(BAR_MAX, round(area.cy * BAR_SHARE)))
@@ -204,4 +210,4 @@ def draw_stack_bar(spec: Spec, box: Box, context: Context) -> Drawn:
         raise ComponentError(f"the bar and its labels need more room; set height={needed}")
     alt = _alt([*parts, total], units)
     figure = group("Stack", area._replace(cy=used), shapes, alt=alt)
-    return Drawn([*heading, figure], area.y + used - box.y)
+    return Drawn([*heading, figure], area.y + used - box.y, notes=notes)

@@ -10,6 +10,8 @@ SAMPLE = table(
     ["Fast cores", "101"],
     ["With a plugin", "59"],
     ["With fast memory", "43"],
+    title="One block is one picture",
     unit="ms",
     highlight="With fast memory",
+    quiet="Slow cores",
 )

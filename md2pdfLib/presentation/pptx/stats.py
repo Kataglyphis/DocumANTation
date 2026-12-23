@@ -26,6 +26,7 @@ from md2pdfLib.presentation.pptx.points import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    CAP_HEIGHT,
     SIZE_STEP,
     Paragraph,
     Style,
@@ -44,7 +45,9 @@ LEAD, LEAD_MAX = 1.6, 6000
 UNIT, UNIT_GAP = 0.5, 0.12
 SIZE_MAX, SIZE_MIN = 1400, 1100
 # A number alone on its line, and the text beside it.
-ALONE_MAX, BESIDE_MAX = 9600, 2400
+ALONE_MAX, BESIDE_MAX = 12000, 2400
+# How far a unit or the text beside a number reaches under the baseline, in em of the number.
+UNIT_DROP = 0.1
 # Narrower text than this breaks after every second word.
 TEXT_CX = across(0.14)
 TEXT_GAP = points(3)
@@ -173,19 +176,19 @@ def _number(stat: Stat, x: int, baseline: int, style: Style) -> list[str]:
 
 def _alone(stat: Stat, box: Box, tone: Tone) -> Drawn | None:
     """One number as high as its box with its text beside it, None when that needs more width."""
-    size = min(ALONE_MAX, int(box.cy / points(1.1) * 100))
+    # The number has no descenders, so only its capitals and the drop of its text take room.
+    size = min(ALONE_MAX, int(box.cy / points(CAP_HEIGHT + UNIT_DROP) * 100))
     style = stat.style(size, tone)
     small = Style(max(SIZE_MAX, min(BESIDE_MAX, size // 2)), tone.strong, bold=True)
     x = box.x + stat.width(style) + COLUMN_GAP
     if size < NUMBER_MAX or x + measure(stat.item.body, small) > box.right:
         return None
-    baseline = box.y + style.ascent
+    baseline = box.y + round(points(size / 100) * CAP_HEIGHT)
+    used = baseline + round(points(size / 100) * UNIT_DROP) - box.y
     shapes = _number(stat, box.x, baseline, style)
     if stat.item.body:
         shapes.append(text_at("Text", x, baseline, stat.item.body, small))
-    return Drawn(
-        [group("Numbers", box._replace(cy=style.line), shapes, alt=stat.item.text)], style.line
-    )
+    return Drawn([group("Numbers", box._replace(cy=used), shapes, alt=stat.item.text)], used)
 
 
 def _shapes(stat: Stat, column: Box, baseline: int, setting: Setting, tone: Tone) -> list[str]:

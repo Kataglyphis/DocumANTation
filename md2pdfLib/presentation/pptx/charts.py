@@ -34,8 +34,9 @@ from md2pdfLib.presentation.pptx.package import (  # noqa: E402
     relate,
 )
 from md2pdfLib.presentation.pptx.paints import (  # noqa: E402
-    bar_paint,
-    quiet_paint,
+    Rows,
+    base_paint,
+    marked_rows,
     second_paint,
 )
 from md2pdfLib.presentation.pptx.stack import draw_stack_bar  # noqa: E402
@@ -51,7 +52,6 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.values import (  # noqa: E402
     Value,
-    chosen,
     named_value,
     parse_value,
 )
@@ -107,8 +107,8 @@ class BarChart:
     series: tuple[Series, ...]
     title: str = ""
     unit: str = ""
-    highlight: frozenset[str] = frozenset()
-    tone: Tone = TONES["white"]
+    rows: Rows = Rows(TONES["white"])
+    """Which rows matter most, and the colours of all."""
     base: Mark | None = None
     """The first part of every bar, which is there before anything happens."""
     target: Mark | None = None
@@ -126,6 +126,11 @@ class BarChart:
         values += [f"{what}: {mark.text(self.unit)}" for what, mark in marks if mark]
         return f"Bar chart. {self.title or self.series[0][0]}. {'; '.join(values)}."
 
+    @property
+    def tone(self) -> Tone:
+        """The colours of the slide."""
+        return self.rows.tone
+
     def label(self, index: int, row: int) -> str:
         """What stands beside the bar of series *index* in *row*, "" at a gap."""
         name, values = self.series[index]
@@ -142,8 +147,8 @@ class BarChart:
         return len(self.series) > 1 and row == first
 
     def strong(self, row: int) -> bool:
-        """Whether the bar of *row* has the colour of what matters."""
-        return not self.highlight or self.categories[row] in self.highlight
+        """Whether *row* is one of those that matter most."""
+        return self.categories[row] in self.rows.marked
 
     def longest(self) -> float:
         """The largest number that the chart shows."""
@@ -185,10 +190,9 @@ def parse_chart(spec: Spec, tone: Tone = TONES["white"]) -> BarChart:
         raise ComponentError(f"a chart takes 1 or 2 series, not {len(names)}; split it")
     categories = tuple(row[0] for row in rows)
     rows_by_name = {_row_name(row[0]): row[0].text for row in table.rows}
-    wanted = chosen(spec.attrs.get("highlight", ""), tuple(rows_by_name))
-    highlight = frozenset(rows_by_name[name] for name in wanted)
-    if highlight and len(names) > 1:
-        raise ComponentError("highlight needs a chart with one series")
+    looks = marked_rows(spec, rows_by_name, tone)
+    if (looks.marked or looks.quiet) and len(names) > 1:
+        raise ComponentError("highlight= and quiet= need a chart with one series")
     columns = zip(*(row[1:] for row in rows), strict=True)
     series = tuple(
         (name, tuple(parse_value(cell) for cell in column))
@@ -199,7 +203,7 @@ def parse_chart(spec: Spec, tone: Tone = TONES["white"]) -> BarChart:
             raise ComponentError(f"the column '{name}' holds no number")
     title, unit = spec.attrs.get("title", ""), spec.attrs.get("unit", "")
     marks = _mark(spec, "base"), _mark(spec, "target")
-    chart = BarChart(categories, series, title, unit, highlight, tone, *marks)
+    chart = BarChart(categories, series, title, unit, looks, *marks)
     _check_marks(chart)
     return chart
 
@@ -264,7 +268,7 @@ def _look(chart: BarChart, index: int, row: int, plot: Plot) -> Look | None:
         end, target = plot.at(value.number), plot.at(chart.target.value.number)
         width = _label_width(chart, index, row, plot.size)
         if end <= target and width <= end - plot.frame.x:
-            return Look(code, tone.background if chart.strong(row) else tone.strong, "inEnd")
+            return Look(code, chart.rows.look(chart.categories[row]).ink, "inEnd")
         if end <= target <= end + width:
             raise ComponentError(f"the value of '{chart.categories[row]}' stands on the target")
     return Look(code, tone.strong, named=chart.names(index, row))
@@ -322,17 +326,20 @@ def _all_series(chart: BarChart, plot: Plot) -> str:
     """Every ``<c:ser>`` with its cached values and direct labels."""
     tone, out = chart.tone, []
     for index, (name, _) in enumerate(chart.series):
+        paint = second_paint(tone) if index else chart.rows.look().paint
+        own = [
+            chart.rows.look(category).paint if not index else paint for category in chart.categories
+        ]
         marked = "".join(
             f'<c:dPt><c:idx val="{row}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/>'
-            f"<c:spPr>{bar_paint(tone)}</c:spPr></c:dPt>"
-            for row in range(len(chart.categories))
-            if chart.highlight and chart.strong(row)
+            f"<c:spPr>{each}</c:spPr></c:dPt>"
+            for row, each in enumerate(own)
+            if each != paint
         )
-        paint = quiet_paint(tone) if chart.highlight else (bar_paint, second_paint)[index](tone)
         labels = _labels_xml(chart, index, plot)
         out.append(_series_xml(chart, index, name, paint, marked + labels))
     if chart.base:
-        out.append(_series_xml(chart, 1, _columns(chart)[1][0], second_paint(tone), ""))
+        out.append(_series_xml(chart, 1, _columns(chart)[1][0], base_paint(tone), ""))
     return "".join(out)
 
 
@@ -450,9 +457,9 @@ def _names(chart: BarChart, cells: Sequence[Item], box: Box, cy: int) -> tuple[l
     """The names of the rows at the left of *box*, one in every *cy*, and their width."""
 
     def named(size: int) -> list[list[Paragraph]]:
-        bold = [bool(chart.highlight) and chart.strong(row) for row in range(len(cells))]
         return [
-            _name(cell, chart.tone, size, strong=on) for cell, on in zip(cells, bold, strict=True)
+            _name(cell, chart.tone, size, strong=chart.strong(row))
+            for row, cell in enumerate(cells)
         ]
 
     def width(size: int) -> int:
@@ -489,6 +496,8 @@ def _marks(chart: BarChart, plot: Plot, area: Box) -> list[str]:
         return []
     tone, style = chart.tone, Style(MARK_SIZE, chart.tone.strong, bold=True, pitch=1.2)
     baseline, text = area.y + style.ascent, mark.text(chart.unit)
+    if measure(text, style) > (plot.frame.cx if chart.base else area.cx):
+        raise ComponentError(f"'{mark.name}' is wider than the chart; shorten it")
     if chart.base:
         return [text_at("Base", plot.frame.x, baseline, text, style)] if mark.name else []
     x, half = plot.at(mark.value.number), measure(text, style) // 2
@@ -507,7 +516,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     if "stack" in spec.marks:
         return draw_stack_bar(spec, box, context)
     spec.holds(Table)
-    spec.takes("title", "unit", "highlight", "base", "target", ".stack")
+    spec.takes("title", "unit", "highlight", "quiet", "base", "target", ".stack")
     chart = parse_chart(spec, context.tone)
     heading, area = draw_heading(chart.title, box, context)
     top = MARK_ROOM if chart.target or (chart.base and chart.base.name) else 0

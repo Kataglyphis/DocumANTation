@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
@@ -32,6 +32,8 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     as_runs,
     block,
     body_style,
+    head_style,
+    measure,
     small_text,
     text_box,
     text_height,
@@ -121,6 +123,29 @@ def _weights(rows: list[list[Cell]], columns: int) -> list[float]:
     return [max(length, max(longest) / WIDEST, 1) for length in longest]
 
 
+def _head_width(cells: Iterable[Cell]) -> int:
+    """How wide a column is that keeps the heads of *cells* on one line."""
+    widths = (
+        measure(cell.item.head, head_style(cell.tone)) + 2 * _padding([cell]) for cell in cells
+    )
+    # A little more than measured, so that a rounded width breaks no head.
+    return max(widths, default=0) + points(1)
+
+
+def _for_heads(rows: list[list[Cell]], weights: list[float], cx: int) -> list[float]:
+    """*weights*, or wider columns for long heads where the others have the room to spare."""
+    usable = cx - COLUMN_GAP * (len(weights) - 1)
+    needs = [_head_width(row[n] for row in rows if n < len(row)) for n in range(len(weights))]
+    fixed = {n: need for n, need in enumerate(needs) if need * sum(weights) > weights[n] * usable}
+    left = sum(weight for n, weight in enumerate(weights) if n not in fixed)
+    if not fixed or not left:
+        return weights
+    share = (usable - sum(fixed.values())) / left
+    widths = [fixed.get(n, weight * share) for n, weight in enumerate(weights)]
+    fits = all(cx >= need for cx, need in zip(widths, needs, strict=True))
+    return widths if fits else weights
+
+
 def _columns(box: Box, weights: Sequence[float]) -> list[Box]:
     """Columns by *weights*, none wider than a readable line, and no hole between them."""
     widths = [min(each.cx, LINE_MAX) for each in box.columns(weights, COLUMN_GAP)]
@@ -170,7 +195,9 @@ def draw_grid(
     """
     rows = _rows(cells, columns)
     spans = any(cell.span > 1 for cell in cells)
-    weights = [1.0] * columns if equal or spans else _weights(rows, columns)
+    weights = [1.0] * columns
+    if not equal and not spans:
+        weights = _for_heads(rows, _weights(rows, columns), box.cx)
     # Steps keep the pitch of their line, whose stations the caller draws.
     grid = Grid(rows, box.columns(weights, COLUMN_GAP) if equal else _columns(box, weights))
     gaps = len(rows) - 1

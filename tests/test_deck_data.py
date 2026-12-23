@@ -31,6 +31,7 @@ from md2pdfLib.presentation.pptx.charts import (
     CHART_NS,
     BarChart,
     Plot,
+    _look,
     chart_xml,
     gap_width,
     parse_chart,
@@ -40,11 +41,17 @@ from md2pdfLib.presentation.pptx.charts import (
 from md2pdfLib.presentation.pptx.components import draw
 from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table
 from md2pdfLib.presentation.pptx.drawing import ComponentError
-from md2pdfLib.presentation.pptx.geometry import LEFT, across, down
+from md2pdfLib.presentation.pptx.geometry import LEFT, across, down, points
 from md2pdfLib.presentation.pptx.headings import draw_heading
-from md2pdfLib.presentation.pptx.paints import bar_paint, near_paint, quiet_paint, second_paint
-from md2pdfLib.presentation.pptx.pptx_common import undeclared_parts
-from md2pdfLib.presentation.pptx.tones import MIST, TONES, fill
+from md2pdfLib.presentation.pptx.paints import (
+    bar_paint,
+    base_paint,
+    near_paint,
+    quiet_paint,
+    second_paint,
+)
+from md2pdfLib.presentation.pptx.pptx_common import brand_tokens, undeclared_parts
+from md2pdfLib.presentation.pptx.tones import MIST, TONES, Tone, fill, theme_colors
 from md2pdfLib.presentation.pptx.typeset import NATURAL_PITCH, Style, measure
 from md2pdfLib.presentation.pptx.values import Value
 
@@ -121,6 +128,8 @@ def test_a_number_alone_on_a_flat_row_stands_beside_its_text(context: MakeContex
     number, text = (named(drawn.shapes[0], name) for name in ("Number 43 ms", "Text"))
     assert _runs(number)[0][1] > 4400 and drawn.cy <= flat.cy
     assert boxes(text)[0].x > boxes(named(drawn.shapes[0], "Unit 43 ms"))[0].x
+    high = draw(only, BOX._replace(cy=down(0.182)), context())
+    assert _runs(high.shapes[0])[0][1] >= 9000 and high.cy <= down(0.182)
     narrow = draw(only, flat._replace(cx=across(0.2), cy=down(0.3)), context()).shapes[0]
     under = boxes(named(narrow, "Text 43 ms"))[0]
     assert under.y > boxes(named(narrow, "Number 43 ms"))[0].y, "without the width it stands under"
@@ -287,6 +296,53 @@ def test_every_bar_stands_out_from_its_slide_and_from_its_neighbour(tone):
         assert contrast(color, tone.background) >= 3
 
 
+def _bars(chart: BarChart) -> list[str]:
+    """The paint of every bar of the first series."""
+    first = _xml(chart).split("<c:ser>")[1]
+    own = dict(re.findall(r'<c:dPt><c:idx val="(\d)"/>.*?<c:spPr>(.*?)</c:spPr>', first, re.S))
+    usual = first.partition("<c:spPr>")[2].partition("</c:spPr>")[0]
+    return [own.get(str(row), usual) for row in range(len(chart.categories))]
+
+
+@pytest.mark.parametrize("tone", TONES.values(), ids=TONES)
+def test_the_rows_of_a_chart_show_which_ones_are_compared(tone: Tone):
+    rows = ["X100", "9"], ["A100", "7"], ["New", "2"]
+    mark, near, pale, quiet = (
+        paint(tone) for paint in (bar_paint, near_paint, quiet_paint, second_paint)
+    )
+    for attrs, wanted in (
+        ({}, [mark, mark, mark]),
+        ({"highlight": "New"}, [pale, pale, mark]),
+        ({"quiet": "X100"}, [quiet, mark, mark]),
+        ({"highlight": "New", "quiet": "X100"}, [quiet, near, mark]),
+    ):
+        assert _bars(parse_chart(table("chart", ["", "ms"], *rows, **attrs), tone)) == wanted
+
+
+@pytest.mark.parametrize("tone", TONES.values(), ids=TONES)
+def test_the_base_of_a_bar_never_looks_like_a_kind_of_core(tone: Tone):
+    rows = ["X100", "25"], ["A100", "22"], ["New", "23"]
+    spec = table("chart", ["", "W"], *rows, base="13, At rest", highlight="New", quiet="X100")
+    chart = parse_chart(spec, tone)
+    base = _xml(chart).split("<c:ser>")[2].partition("<c:spPr>")[2].partition("</c:spPr>")[0]
+    assert base == base_paint(tone) and base not in _bars(chart)
+    assert base.startswith(fill(tone.background)), "empty, so that the rest is what came on top"
+    assert contrast(base.partition("<a:ln ")[2], tone.background) >= 3
+
+
+@pytest.mark.parametrize("tone", TONES.values(), ids=TONES)
+def test_a_value_inside_a_bar_is_readable(tone: Tone):
+    rows = ["X100", "70"], ["A100", "80"], ["New", "90"]
+    spec = table("chart", ["", "%"], *rows, target="100", highlight="New", quiet="X100")
+    chart = parse_chart(spec, tone)
+    slots = {slot: value.lstrip("#") for slot, value in theme_colors(brand_tokens()).items()}
+    for row, paint in enumerate(_bars(chart)):
+        look = _look(chart, 0, row, plot_bars(chart, BOX))
+        assert look and look.place == "inEnd"
+        ground = re.findall(r'<a:(?:srgbClr|schemeClr) val="(\w+)"', paint)[0]
+        assert contrast(fill(look.color), slots.get(ground, ground)) >= 4.5
+
+
 def test_the_first_bars_carry_the_names_of_their_series():
     chart = parse_chart(TWO)
     labels = [[chart.label(series, row) for row in (0, 1)] for series in (0, 1)]
@@ -427,13 +483,35 @@ def test_the_target_is_a_line_where_its_value_lies(context: MakeContext):
     places = re.findall(r'<c:idx val="(\d)"/><c:numFmt.*?<c:dLblPos val="(\w+)"/>', chart)
     assert places == [("2", "outEnd")] and chart.count('<c:dLblPos val="inEnd"/>') == 1
     assert "Target: Official  100" in drawn
+    edge = named(drawn, "Target edge")
+    assert boxes(edge)[0] == stroke_at and fill(TONES["white"].background) in edge
+    assert drawn.index("Target edge") < drawn.index("Target line"), "light around the line"
+
+
+@pytest.mark.parametrize(
+    ("rows", "target"),
+    [([["", "10"], ["", "100"]], "2"), ([["x", "50"], ["y", "80"]], "100")],
+    ids=["left", "right"],
+)
+def test_the_name_of_a_target_stays_inside_the_figure(
+    rows: list[list[str]], target: str, context: MakeContext
+):
+    spec = table("chart", ["", "a"], *rows, target=f"{target}, What the maker of the chip says")
+    [drawn] = draw(spec, BOX, context()).shapes
+    name, stroke_at = (boxes(named(drawn, each))[0] for each in ("Target", "Target line"))
+    assert BOX.x - 1 <= name.x and name.right <= BOX.right + 1
+    assert abs(name.x + name.cx // 2 - stroke_at.x) > points(20), "moved off the line's middle"
 
 
 @pytest.mark.parametrize(
     ("rows", "attrs", "message"),
     [
         ([["x", "12"]], {"base": "13"}, "'x' lies below base=13"),
-        ([["x", "12"]], {"base": "At rest"}, "needs a number first"),
+        ([["x", "12"]], {"base": "At rest"}, "needs a number, a comma and its name"),
+        ([["x", "12"]], {"base": "11 W, At rest"}, "needs a number, a comma and its name"),
+        ([["x", "12"]], {"target": "13 %"}, "needs a number, a comma and its name"),
+        ([["x", "12"]], {"base": "1, " + "a long name " * 12}, "is wider than the chart"),
+        ([["x", "12"]], {"target": "20, " + "a long name " * 12}, "is wider than the chart"),
         ([["x", "12"]], {"base": "1", "target": "20"}, "only one of them"),
         ([["x", "12", "3"]], {"target": "20"}, "with one series"),
         ([["x", "99"]], {"target": "100", "unit": "%"}, ""),
@@ -492,7 +570,10 @@ def test_no_part_of_a_stack_has_two_outlines(context: MakeContext):
 @pytest.mark.parametrize(
     ("rows", "attrs", "message"),
     [
-        ([["a", "1"], ["b", "2"], ["all", "5"]], {}, "the parts add up to 3"),
+        ([["a", "1"], ["b", "2"], ["all", "5"]], {}, "'all' says 5, but the parts add up to 3"),
+        ([["a", "409"], ["b", "20"], ["c", "82"], ["all", "512"]], {}, "add up to 511"),
+        ([["a", "33.3"], ["b", "33.3"], ["all", "66.8"]], {}, "add up to 66.6"),
+        ([["a", "1"], ["b", "2"], ["all of it " * 14, "3"]], {}, "too long to stand over the bar"),
         ([["a", "1"], ["b", "2"]], {}, "two or more parts"),
         ([["a", "1"], ["b", "0"], ["all", "1"]], {}, "'b' needs a number above zero"),
         ([["a", "1"], ["b", "2"], ["all", "3"]], {"unit": "$,€"}, "does not fit 1 columns"),
@@ -512,7 +593,19 @@ def test_a_stack_refuses_what_is_not_the_sum_of_its_parts(
 def test_rounded_parts_may_miss_their_total_by_the_rounding(context: MakeContext):
     rows = ["a", "33.3"], ["b", "33.3"], ["c", "33.3"], ["all", "100"]
     spec = Spec("chart", ("stack",), {}, table("chart", ["", "x"], *rows).blocks)
-    assert draw(spec, BOX, context()).cy <= BOX.cy
+    drawn = draw(spec, BOX, context())
+    assert drawn.cy <= BOX.cy
+    assert drawn.notes == (
+        "'all' says 100, but the parts add up to 99.9, which is right only for rounded numbers",
+    )
+    assert not draw(STACK, BOX, context()).notes
+
+
+def test_the_leader_of_a_part_starts_under_its_middle(context: MakeContext):
+    shapes = draw(STACK, BOX, context()).shapes[0]
+    part, leader = (boxes(named(shapes, name))[0] for name in ("Shipping", "Leader"))
+    assert leader.x == pytest.approx(part.x + part.cx / 2, abs=1) and leader.cx == 0
+    assert leader.y == part.bottom
 
 
 def test_a_flat_stack_says_which_height_it_needs(context: MakeContext):
