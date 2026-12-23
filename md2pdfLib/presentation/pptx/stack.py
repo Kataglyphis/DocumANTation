@@ -48,7 +48,7 @@ BAR_SHARE, BAR_MIN, BAR_MAX = 0.22, points(26), points(48)
 NUMBER, TOTAL, TOTAL_NOTE = 1800, 2800, 1600
 # From the bar to the line that spans it, and to the words under it.
 SPAN_GAP, LABEL_GAP = points(7), points(9)
-LABEL_SPACE, TOTAL_GAP = points(14), points(10)
+LABEL_SPACE, TOTAL_GAP = points(30), points(10)
 MAX_COLUMNS = 2
 
 

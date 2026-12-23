@@ -560,6 +560,13 @@ def test_the_parts_of_a_stack_are_as_long_as_their_values(context: MakeContext):
     assert 'name="Leader"' in drawn.shapes[0], "a short part is tied to its words"
 
 
+def test_the_words_of_two_small_parts_stand_well_apart(context: MakeContext):
+    """At 18 pt a gap of 14 pt read as one line: $20 €17 $82 €69."""
+    figure = draw(STACK, BOX, context()).shapes[0]
+    shipping, tax = (boxes(named(figure, f"Label {name}"))[0] for name in ("Shipping", "Tax"))
+    assert tax.x - shipping.right >= points(28)
+
+
 def test_no_part_of_a_stack_has_two_outlines(context: MakeContext):
     for tone in TONES:
         for name in ("Kit", "Shipping", "Tax"):
