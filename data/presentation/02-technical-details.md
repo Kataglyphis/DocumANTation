@@ -15,7 +15,7 @@
 ## Pipeline (Markdown $\rightarrow$ PDF)
 
 - Inputs: ordered `data/presentation/*.md`
-- Look: `beamerthemebrand`, in the colours of PowerPoint
+- Theme: our own `beamerthemebrand`
 - Engine: `lualatex`
 - Citations: BibTeX + `--citeproc`
 

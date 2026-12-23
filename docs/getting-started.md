@@ -34,7 +34,7 @@ carries everything the PDF pipeline needs; the host never installs TeX:
 - Ubuntu 26.04 with the full **TeX Live** distribution and **LuaLaTeX**
 - **Pandoc** (pinned via the `PANDOC_VERSION` build arg)
 - ImageMagick, Ghostscript, and a `uv`-managed `md2pdf` virtualenv
-- the `awesome-beamer` and `smile` LaTeX themes baked into `texmf`; our slides use their own theme
+- the `awesome-beamer` and `smile` LaTeX themes baked into `texmf`
 
 > The build pulls `texlive-full`, so the first build is large and slow. Check out the
 > beamer/smile submodules first (step 2): the image copies them in.
@@ -173,7 +173,7 @@ It watches with `entr`; pair it with a PDF viewer that reloads by itself (`zathu
 ## Running the Container Manually
 
 `build_in_container.sh` and `make` wrap a plain `nerdctl run`. To debug or run a one-off
-command, mount `md2pdfLib/` and `data/` yourself and pass the script's LaTeX search path:
+command, mount `md2pdfLib/` and `data/` yourself. Pass the script's LaTeX search path:
 
 ```bash
 TEXINPUTS="$(sed -n 's/^BRAND_TEXINPUTS="\(.*\)"$/\1/p' scripts/build_in_container.sh)"

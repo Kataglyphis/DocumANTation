@@ -78,7 +78,7 @@ A slide needs no component. A list shrinks from 18 to 11 pt until it fits. A pic
 its line under it, and two pictures in Pandoc's columns are equally high. A plain table looks like `::: table`.
 Pandoc's `background-image` works on a slide without `tone`.
 
-A link to a heading, such as `[the results](#results)`, jumps to its slide, in a component too.
+A link to a heading jumps to its slide, in a component too.
 
 ## The components
 
@@ -148,7 +148,7 @@ for one picture
 :::
 
 ::: {.photo width=2 focus="0.5,0.3" scrim=left}
-![The line under the picture](board.jpg){alt="What it shows"}
+![The line under the picture](images/deck-components.png){alt="What it shows"}
 
 - [Webcam]{box="0.02,0.01,0.46,0.38"}
 - [the button]{.bare box="0.5,0.6,0.1,0.1"}

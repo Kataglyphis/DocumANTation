@@ -1,4 +1,4 @@
-"""A film of twelve seconds, from a drawing to its sound; see docs/films.md."""
+"""A film of twelve seconds, from a drawing to its sound; see docs/films.md § What you need."""
 
 from __future__ import annotations
 

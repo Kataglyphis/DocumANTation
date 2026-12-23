@@ -26,8 +26,7 @@ from md2pdfLib.presentation.pptx.registry import component  # noqa: E402
 
 MARKER_NAME = "Brand Component Marker"
 _DESCR_RE = re.compile(r'\bdescr="([^"]*)"')
-# The room between two components: the usual one, the most that a half-empty slide gives, and
-# what a full one is left with. The usual one is no smaller than the gap inside a grid.
+# Usual, on a half-empty slide and on a full one; the usual one is no smaller than a grid's gap.
 STACK_GAP, STACK_GAP_MAX, STACK_GAP_MIN = down(0.085), down(0.12), down(0.043)
 
 

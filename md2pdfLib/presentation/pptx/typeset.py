@@ -29,8 +29,7 @@ from md2pdfLib.presentation.pptx.tones import Tone, fill  # noqa: E402
 NATURAL_PITCH = 1.2
 _ASCENT = 0.997
 _TIGHT_ASCENT = 0.955
-# How far a renderer's line may differ from the sum of the advances: kerning pulls letters
-# together, rounding each glyph pushes them apart.
+# A renderer's line against the sum of the advances: kerning narrows it, rounded glyphs widen it.
 _NARROWER, _WIDER = 0.985, 1.01
 # For a box that settled() cannot adjust: a line this much shorter fits in every renderer.
 SAFE = 0.99

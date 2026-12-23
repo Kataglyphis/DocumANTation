@@ -15,7 +15,7 @@ Every auxiliary tool runs inside `data/out/`, so nothing is written next to the 
 
 ## Presentation
 
-`beamer` uses Pandoc's own PDF flow: Pandoc runs two Lua filters and our Beamer template, and calls
+`beamer` uses Pandoc's own PDF flow. Pandoc runs two Lua filters and our Beamer template. It calls
 LuaLaTeX until the PDF is stable ([Beamer slides](#beamer-slides)).
 
 `pptx` renders the same markdown as a PowerPoint deck:
@@ -27,10 +27,10 @@ LuaLaTeX until the PDF is stable ([Beamer slides](#beamer-slides)).
 3. `finalize_deck.py` finishes what Pandoc leaves undone: it unwraps Microsoft-only
    `mc:AlternateContent` so every viewer renders the content, and (via `style_code.py`) lifts each
    code block into the beamer code box — dark fill, accent frame, sized to fit instead of running
-   off the slide. Then `slides.py` draws every slide: the title with its cover, the contents, the
-   sections, and the content slides with their [components](deck-components.md)
-   and [figures](deck-figures.md).
-4. In strict mode, `verify_brand.py` fails the build if the deck's colours or theme fonts are not
+   off the slide.
+4. `slides.py` draws every slide, with its [components](deck-components.md) and
+   [figures](deck-figures.md).
+5. In strict mode, `verify_brand.py` fails the build if the deck's colours or theme fonts are not
    brand values. A part without a content type fails too. Nothing checks the OOXML schema.
 
 `deck` runs the same steps on `DECK_DIR`. The default is `data/deck/`. Its `deck.yml` names the deck.

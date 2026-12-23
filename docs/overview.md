@@ -62,8 +62,7 @@ glossary and nomenclature included.
 
 ### `beamer`
 
-Pandoc builds the presentation PDF through our Beamer template and theme
-([Beamer slides](build-pipeline.md#beamer-slides)).
+Pandoc builds the presentation PDF with our own [Beamer theme](build-pipeline.md#beamer-slides).
 
 ### `pptx`
 
@@ -73,12 +72,12 @@ deck that leaves the brand.
 
 ### `deck`
 
-A PowerPoint deck from a directory in any repository, with native text blocks, pictures and figures
+A PowerPoint deck from a directory in any repository, with native text and figures
 ([Deck components](deck-components.md)). `data/deck/` holds the showcase.
 
 ### `demo`
 
-The showcase of every tone, block and kind of slide in `data/presentation/demo/`, built as its own deck through the
+Every tone, block and kind of slide in `data/presentation/demo/`, built as its own deck through the
 same Beamer template. It needs its own target because `get_sorted_markdown_files()` lists a single
 level: Markdown in a subdirectory of an input directory never reaches Pandoc.
 

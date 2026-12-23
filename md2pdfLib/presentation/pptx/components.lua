@@ -1,5 +1,5 @@
 -- Turn a deck's component divs and slide attributes into markers that finalize_deck.py reads;
--- see docs/deck-components.md#how-it-works.
+-- see docs/deck-components.md#adding-a-component.
 
 local parts = dofile(pandoc.path.join({
   pandoc.path.directory(PANDOC_SCRIPT_FILE), "..", "..", "common", "filters", "slide-parts.lua",

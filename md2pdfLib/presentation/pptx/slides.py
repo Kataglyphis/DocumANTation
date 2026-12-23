@@ -1,4 +1,4 @@
-"""Give every slide that pandoc wrote the deck's look; see docs/deck-components.md."""
+"""Give every slide that pandoc wrote the deck's look; see docs/deck-components.md § The components."""
 
 from __future__ import annotations
 

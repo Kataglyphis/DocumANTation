@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -96,6 +96,17 @@ def _arc(start: Point, args: list[float], end: Point) -> list[Segment]:
     ]
 
 
+def _points(kind: str, numbers: Sequence[float], here: Point, origin: Point) -> list[Point]:
+    """The absolute points of one command, whose numbers count from *origin*."""
+    ox, oy = origin
+    if kind == "H":
+        return [(ox + numbers[0], here[1])]
+    if kind == "V":
+        return [(here[0], oy + numbers[0])]
+    tail = numbers[5:] if kind == "A" else numbers
+    return [(ox + x, oy + y) for x, y in zip(tail[::2], tail[1::2], strict=True)]
+
+
 def parse_path(data: str) -> list[Segment]:
     """The absolute segments of SVG path *data*."""
     segments: list[Segment] = []
@@ -103,18 +114,11 @@ def parse_path(data: str) -> list[Segment]:
     handle: Point | None = None
     for command, numbers in _commands(data):
         kind, relative = command.upper(), command.islower()
-        ox, oy = here if relative else (0.0, 0.0)
         if kind == "Z":
             segments.append(Segment("Z"))
             here, handle = begin, None
             continue
-        if kind == "H":
-            points = [(ox + numbers[0], here[1])]
-        elif kind == "V":
-            points = [(here[0], oy + numbers[0])]
-        else:
-            tail = numbers[5:] if kind == "A" else numbers
-            points = [(ox + x, oy + y) for x, y in zip(tail[::2], tail[1::2], strict=True)]
+        points = _points(kind, numbers, here, here if relative else (0.0, 0.0))
         mirrored = here if handle is None else (2 * here[0] - handle[0], 2 * here[1] - handle[1])
         handle = None
         if kind == "A":

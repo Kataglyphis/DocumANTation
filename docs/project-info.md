@@ -17,7 +17,7 @@ wrapper uses the same tracked-file helper for the existing type-check directorie
 ANTfrastructure is checked out beside it. Reports go to ignored `logs/code-quality/`.
 
 `tests/test_brand_divs_filter.py` drives `md2pdfLib/common/filters/brand-divs.lua` through a real
-`pandoc` and skips where none is installed, and `tests/test_slides_filter.py` does so for the slides.
+`pandoc` and skips where none is installed. `tests/test_slides_filter.py` does so for the slides.
 CI installs the Dockerfile's Pandoc first. `tests/test_beamer_build.py` builds small slide decks with
 LuaLaTeX, which CI does not have. So run it in the image after a change to the slides' theme:
 
@@ -30,7 +30,7 @@ nerdctl run --rm --entrypoint "" -v "$(pwd):/repo" -w /repo pandoc_all \
 
 The `pandoc_all` container image carries everything the builds need: chiefly `pandoc` for the
 Markdown conversion and TeX Live/LuaLaTeX for the PDFs, plus the `awesome-beamer` and `smile`
-presentation-theme submodules. No target loads these two any more; `update_own_sty.sh` copies them
+presentation-theme submodules. No target loads these two any more. `update_own_sty.sh` copies them
 into a local TeX tree.
 
 | Component | Version | Source |

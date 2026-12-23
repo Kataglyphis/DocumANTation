@@ -245,6 +245,34 @@ def body_text_size(master_xml: str) -> int:
     return master_style_size(master_xml, "bodyStyle", BODY_SIZE_DEFAULT)
 
 
+def _code_shapes(code: list[str], room: Box, shape_id: int, fill: str) -> list[str]:
+    """A box for each paragraph of *code*, stacked; the height of *room* excludes the gaps."""
+    # Room in proportion to length, so one long block cannot starve a short one.
+    blocks = [code_lines(paragraph) for paragraph in code]
+    total_lines = sum(len(lines) for lines in blocks)
+    shapes: list[str] = []
+    cursor = room.y
+    for number, (paragraph, lines) in enumerate(zip(code, blocks, strict=True), shape_id):
+        allotted = int(room.cy * len(lines) / total_lines)
+        size, rendered = fit_code_size(lines, room.cx, allotted)
+        height = box_height(rendered, size)
+        if height > allotted:
+            raise CodeStyleError(
+                f"{rendered} lines of code do not fit at {CODE_SIZE_MIN / 100:g} pt; "
+                "split the slide"
+            )
+        shapes.append(code_shape(number, paragraph, size, room.x, cursor, room.cx, height, fill))
+        cursor += height + BOX_GAP_EMU
+    return shapes
+
+
+def _without(text: str, code: list[str]) -> str:
+    """The paragraphs of *text* that are no *code*; a text body needs at least one."""
+    for paragraph in code:
+        text = text.replace(paragraph, "", 1)
+    return text if _P_RE.search(text) else text + "<a:p/>"
+
+
 def style_slide(
     xml: str, layout_xml: str, master_xml: str, mono: re.Pattern[str], fill: str
 ) -> str | None:
@@ -274,29 +302,9 @@ def style_slide(
         if available <= 0:
             raise CodeStyleError("the text leaves no room for the code; split the slide")
 
-        # Room in proportion to length, so one long block cannot starve a short one.
-        blocks = [code_lines(paragraph) for paragraph in code]
-        total_lines = sum(len(lines) for lines in blocks)
-        shapes: list[str] = []
-        cursor = top
-        for paragraph, lines in zip(code, blocks, strict=True):
-            allotted = int(available * len(lines) / total_lines)
-            size, rendered = fit_code_size(lines, cx, allotted)
-            height = box_height(rendered, size)
-            if height > allotted:
-                raise CodeStyleError(
-                    f"{rendered} lines of code do not fit at {CODE_SIZE_MIN / 100:g} pt; "
-                    "split the slide"
-                )
-            shapes.append(code_shape(shape_id, paragraph, size, x, cursor, cx, height, fill))
-            shape_id += 1
-            cursor += height + BOX_GAP_EMU
-
-        stripped = body.group(2)
-        for paragraph in code:
-            stripped = stripped.replace(paragraph, "", 1)
-        if not _P_RE.search(stripped):
-            stripped += "<a:p/>"
+        shapes = _code_shapes(code, Box(x, top, cx, available), shape_id, fill)
+        shape_id += len(shapes)
+        stripped = _without(body.group(2), code)
         new_sp = sp[: body.start(2)] + stripped + sp[body.end(2) :]
         if box != Box(*geometry):
             new_sp = place(new_sp, box)

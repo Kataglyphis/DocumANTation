@@ -18,8 +18,8 @@ makeindex).
 
 ## Beamer Slides
 
-A 16:9 PDF in the look of the PowerPoint decks: five colour tones, a cover, numbered sections, and
-panels for notes and theorems ([how](build-pipeline.md#beamer-slides)).
+A 16:9 PDF in the look of the PowerPoint decks. It has five colour tones, a cover and numbered sections.
+Panels hold notes and theorems ([how](build-pipeline.md#beamer-slides)).
 
 ```{image} ../images/beamer-slide.png
 :alt: Four Beamer slides: the cover, a section, notes on white, and a listing on black
@@ -32,8 +32,8 @@ panels for notes and theorems ([how](build-pipeline.md#beamer-slides)).
 The Beamer PDF's Markdown, rendered by Pandoc against a branded reference template generated from
 `brand.json` at build time. Code blocks are boxed in the brand palette.
 
-The `deck` target adds a cover, five colour tones, text blocks, pictures and [figures](deck-figures.md). All are
-native objects ([how](deck-components.md)).
+The `deck` target adds a cover, text blocks, pictures and [figures](deck-figures.md). All are native
+objects ([how](deck-components.md)).
 
 ```{image} ../images/deck-components.png
 :alt: Four slides: a chip, points in a plane, the slide cut into 800 fields, and lanes filled with a picture

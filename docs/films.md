@@ -145,11 +145,12 @@ dressed = dress(project, Path("toy-dressed.fcproj"), sound, [(puzzled, 7.0, 8.5)
 export(dressed, Path("toy-dressed.mp4"))
 ```
 
-`put_sound_under(film, sound, out)` needs all three files in one folder. `scripts/ffmpeg_in_container.sh` runs the
-ffmpeg of the family image there, for a machine without one. From Windows, with the runtime in WSL:
+`put_sound_under(film, sound, out)` needs all three files in one folder. `scripts/ffmpeg_in_container.sh` runs
+ffmpeg from a container image there, for a machine without one. `linux/scripts/ci-image-ref.sh` in ANTfrastructure
+prints the name of the family image. From Windows, with the runtime in WSL:
 
 ```bash
-export FFMPEG="wsl.exe -e bash -l /mnt/c/path/to/DocumANTation/scripts/ffmpeg_in_container.sh"
+export FFMPEG="wsl.exe -e env FFMPEG_IMAGE=<image> bash -l /mnt/c/path/to/DocumANTation/scripts/ffmpeg_in_container.sh"
 ```
 
 ## 6. The film on its slide
