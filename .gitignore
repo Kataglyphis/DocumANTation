@@ -1,4 +1,5 @@
 data/out/
+data/film/out/
 
 # Python cache artifacts
 __pycache__/

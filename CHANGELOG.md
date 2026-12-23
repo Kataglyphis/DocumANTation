@@ -28,6 +28,11 @@
     length of their vectors.
 - A deck is drawn right or the build stops: an unknown attribute, a lost picture, covered words or text without room is
   an error with the slide's name. The build log names a slide whose text got small.
+- `md2pdfLib/film/` makes pictures, films and their sound in the brand's look with ArtCraft: cut a subject out of a photo,
+  set it on a new ground, plan a film with texts, frames and camera moves, and score it. `docs/films.md` goes the whole
+  way, and `data/film/` is a complete example.
+- A film on a slide: `film=` beside a picture in a `photo` plays it on the place of its still, and `opening` in `deck.yml`
+  plays one over the title slide by itself.
 - The Beamer slides have the look of the PowerPoint decks: tones, cover, contents, sections, quiet panels and a contact
   slide. They come from our own theme, `beamerthemebrand`, which replaces `awesome-beamer`. Headings take `tone`,
   `picture`, `focus`, `line` and `layout=closing`, and `::: source` sets the source line. The metadata key `background` is
