@@ -104,6 +104,13 @@ def patch_theme_xml(xml: str, colors: dict[str, str], font: str) -> str:
                 "Pandoc's default reference.pptx layout changed; update this patcher."
             )
 
+    # The default theme's shadows are black, which is no brand colour.
+    xml = re.sub(
+        r'<a:srgbClr val="000000">(.*?)</a:srgbClr>',
+        r'<a:schemeClr val="dk1">\1</a:schemeClr>',
+        xml,
+    )
+
     for role in ("majorFont", "minorFont"):
         pattern = re.compile(rf'(<a:{role}>\s*<a:latin typeface=")[^"]*(")')
         xml, count = pattern.subn(rf"\1{font}\2", xml)
