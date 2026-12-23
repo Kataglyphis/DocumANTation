@@ -17,7 +17,8 @@ from md2pdfLib.presentation.pptx.drawing import ComponentError, stroke  # noqa: 
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT  # noqa: E402
 from md2pdfLib.presentation.pptx.isometric import Block, Sides, View, solids  # noqa: E402
 from md2pdfLib.presentation.pptx.paths import Point  # noqa: E402
-from md2pdfLib.presentation.pptx.polygons import polygons  # noqa: E402
+from md2pdfLib.presentation.pptx.polygons import part_within, polygons  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import NO_LINE  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import (  # noqa: E402
     ACCENT,
     DEEP,
@@ -31,6 +32,7 @@ from md2pdfLib.presentation.pptx.tones import (  # noqa: E402
     SLATE,
     STRONG,
     WHITE,
+    Tone,
     fill,
 )
 
@@ -54,7 +56,12 @@ UNITS = (
     Block(UNIT_FROM, CORE_FROM, UNIT_DEPTH, KIND_DEPTH),
 )
 CORE_FIELD = Block(CORE_FROM, CORE_FROM, CORE_AREA - CORE_GAP, 2 * KIND_DEPTH + KIND_GAP - CORE_GAP)
+# The part of the die that a close-up shows.
+CORES_ONLY = CORE_FIELD.inset(-CORE_FROM, -CORE_FROM)
+DIE_COLORS = Sides(SLATE, MOSS, PINE)
 PADS, PAD_WIDTH, WAITING_LINE = 16, 0.11, 0.13
+# In points.
+EDGE = 0.75
 
 
 class Kind(NamedTuple):
@@ -99,11 +106,13 @@ def core_layers(count: int, *, first: bool) -> list[list[Block]]:
 
 
 def core_top(view: View, cores: Cores, *, first: bool) -> Point:
-    """The middle of the outermost core of a kind: the left one of the first, else the right one."""
+    """The outer end of a kind's outermost core: the left end of the first kind, else the right."""
     each = [block for layer in core_layers(cores.count, first=first) for block in layer]
     side = 1 if first else -1
     outer = min(each, key=lambda block: side * (block.u - block.v))
-    return outer.middle(view, 0 if cores.waiting else (PLAIN if first else STRONGER).high)
+    # A line to the middle of a long core would cross the one behind it.
+    end = outer._replace(du=outer.dv, u=outer.u if first else outer.u + outer.du - outer.dv)
+    return end.middle(view, 0 if cores.waiting else (PLAIN if first else STRONGER).high)
 
 
 def unit_top(view: View, number: int) -> Point:
@@ -124,7 +133,7 @@ def _pads(view: View) -> str:
     )
 
 
-def _cores(view: View, cores: Cores, *, first: bool) -> list[str]:
+def _cores(view: View, cores: Cores, *, first: bool, edge: str = NO_LINE) -> list[str]:
     """One kind of core; those that wait are dashed outlines on the die."""
     layers = core_layers(cores.count, first=first)
     kind, name = PLAIN if first else STRONGER, cores.name
@@ -136,7 +145,7 @@ def _cores(view: View, cores: Cores, *, first: bool) -> list[str]:
         return [polygons(f"{name} waiting", outlines, ink=ink)]
     fields = [block.inset(0.32, 0.32).outline(view, kind.high) for block in each]
     return [
-        *solids(name, view, layers, 0, kind.high, kind.sides),
+        *solids(name, view, layers, 0, kind.high, kind.sides, edge),
         polygons(f"{name} fields", fields, fill(kind.field)),
     ]
 
@@ -151,34 +160,74 @@ def _posts(name: str, view: View, block: Block, low: float, high: float) -> str:
     return polygons(f"Posts {name}", lines, ink=ink, closed=False)
 
 
-def draw_chip(view: View, kinds: Sequence[Cores], units: int, lift: float = 0) -> list[str]:
+def _edge(tone: Tone) -> str:
+    """The line round the dark layers, which a dark slide would swallow."""
+    return stroke(MIST, EDGE) if tone.dark else NO_LINE
+
+
+def draw_chip(
+    view: View, kinds: Sequence[Cores], units: int, tone: Tone, lift: float = 0
+) -> list[str]:
     """The board, the package, the die and what is on it; *lift* pulls the layers apart."""
     die, package, board = (view._replace(y=view.y + n * lift * view.unit) for n in (1, 2, 3))
     shapes = solids("Board", board, [[BOARD]], BOARD_LOW, PACKAGE_LOW, Sides(MINT, STRONG, PINE))
     shapes.append(_pads(board))
     layers = (
         ("Package", package, PACKAGE, PACKAGE_LOW, DIE_LOW, Sides(FOREST, PINE, MOSS)),
-        ("Die", die, DIE, DIE_LOW, 0, Sides(SLATE, MOSS, PINE)),
+        ("Die", die, DIE, DIE_LOW, 0, DIE_COLORS),
     )
     for name, where, block, low, high, colors in layers:
         if lift:
             shapes.append(_posts(name, where, block, low - lift, low))
-        shapes += solids(name, where, [[block]], low, high, colors)
+        shapes += solids(name, where, [[block]], low, high, colors, _edge(tone))
     if lift:
         shapes.append(_posts("Cores", view, CORE_FIELD, -lift, 0))
-    # The second kind stands behind the first.
-    shapes += [*_cores(view, kinds[1], first=False), *_cores(view, kinds[0], first=True)]
+    shapes += _both_kinds(view, kinds, tone)
     if units:
         # Plates this flat never hide each other.
         shapes += solids("Units", view, [UNITS[:units]], 0, UNIT_HIGH, Sides(DEEP, PINE, NIGHT))
     return shapes
 
 
-# How far the drawing reaches from its origin, in units: to both sides, up and down.
-HALF, OVER, BELOW = BOARD.du, STRONGER.high - CORE_FROM, BOARD.u + BOARD.du - BOARD_LOW
+def draw_close_up(view: View, kinds: Sequence[Cores], tone: Tone) -> list[str]:
+    """The cores on their part of the die and nothing else, so that they are as large as can be."""
+    die = solids("Die", view, [[CORES_ONLY]], DIE_LOW, 0, DIE_COLORS, _edge(tone))
+    return [*die, *_both_kinds(view, kinds, tone)]
 
 
-def board_edge(inside: float, unit: float) -> float:
-    """How far below the origin the chip starts, *inside* EMU from its left or right corner."""
-    # The taller cores stand out behind the board's edge.
-    return (5 - PACKAGE_LOW - 0.6) * unit - inside / 2
+def _both_kinds(view: View, kinds: Sequence[Cores], tone: Tone) -> list[str]:
+    """All cores; the second kind stands behind the first."""
+    # Without a line their tops would be holes in a slide of their own colour.
+    edge = stroke(tone.outline, EDGE) if tone.background == STRONGER.sides.top else NO_LINE
+    behind = _cores(view, kinds[1], first=False, edge=edge)
+    return [*behind, *_cores(view, kinds[0], first=True)]
+
+
+class Extent(NamedTuple):
+    """How far a drawing reaches from its origin, in units: to both sides, and down."""
+
+    half: float
+    below: float
+
+    def edge(self, inside: float, unit: float) -> float:
+        """How far below the origin it starts, *inside* EMU from its left or right corner."""
+        # The taller cores stand out over the edge behind them.
+        return (self.half / 2 - OVER) * unit - inside / 2
+
+
+# How far the tallest core rises over the origin, in units.
+OVER = STRONGER.high - CORE_FROM
+WHOLE = Extent(BOARD.du, BOARD.u + BOARD.du - BOARD_LOW)
+CLOSE_UP = Extent(CORES_ONLY.du, CORES_ONLY.du - DIE_LOW)
+
+
+def lost_part(view: View, extent: Extent, tone: Tone, way: Sequence[Point]) -> list[Point]:
+    """The part of a line from the chip's top, *way*, that runs over the colours it is drawn in."""
+    if extent is CLOSE_UP:
+        under = CORES_ONLY.silhouette(view, DIE_LOW, 0)
+    elif tone.dark:
+        # A light line is lost on the light board.
+        under = BOARD.silhouette(view, BOARD_LOW, PACKAGE_LOW)
+    else:
+        under = PACKAGE.silhouette(view, PACKAGE_LOW, DIE_LOW)
+    return part_within(way, under)

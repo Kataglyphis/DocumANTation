@@ -43,14 +43,16 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     text_at,
     text_box,
     text_height,
+    wrap,
 )
 
 MAX_STEPS = 6
-# Running text, and its size on a slide with room to spare.
-SIZE, SIZE_LARGE = 1400, 1600
+# Running text, and its sizes on a slide with room to spare.
+SIZE, SIZES_LARGE = 1400, (1800, 1600)
 # An old flow shrinks further, with a note in the build log.
 FLOW_SIZE_MIN = 1100
 WEIGHT = 2.7
+# The stations beside text of that size; larger text has larger ones.
 STATION, STATION_NOW = points(12.6), points(19)
 TEXT_GAP = points(8)
 COLUMN_GAP = across(0.026)
@@ -127,48 +129,81 @@ class Layout(NamedTuple):
     fan: Box
     """The room of the branches' curves and names, from the highest branch to the lowest."""
 
+    @property
+    def now(self) -> int:
+        """The diameter of the gold station."""
+        return _grown(STATION_NOW, self.size)
+
+    @property
+    def bottom(self) -> int:
+        """The lower end of the longest text."""
+        return max(column.bottom for column in self.columns)
+
+    @property
+    def whole(self) -> bool:
+        """Whether every head stands on one line."""
+        heads = (
+            (paragraph, column.cx)
+            for text, column in zip(self.texts, self.columns, strict=True)
+            for paragraph in text
+            if paragraph.style.bold
+        )
+        return all(len(wrap(head.runs, head.style, cx) or ()) == 1 for head, cx in heads)
+
     def level(self, step: int) -> int:
         """The y of the line at a step: it splits from the middle and goes on at the bottom."""
         return self.fan.bottom if step > self.fork else self.fan.y + self.fan.cy // 2
+
+
+def _grown(length: int, size: int) -> int:
+    """*length* beside text of *size*, never less than beside the usual one."""
+    return length * max(size, SIZE) // SIZE
 
 
 def _name_style(tone: Tone) -> Style:
     return Style(SIZE, tone.strong, bold=True, pitch=1.2)
 
 
-def _fan_box(names: Sequence[str], box: Box, tone: Tone) -> Box:
+def _fan_box(names: Sequence[str], box: Box, tone: Tone, size: int) -> Box:
     """The size of the branches; its x is still to be found."""
-    y = box.y + STATION_NOW // 2
+    y = box.y + _grown(STATION_NOW, size) // 2
     if not names:
         return Box(box.x, y, 0, 0)
     named = max(measure(name, _name_style(tone)) for name in names)
     return Box(box.x, y, FAN + named + 2 * NAME_GAP, (len(names) - 1) * BRANCH_PITCH)
 
 
-def _lay_out(steps: Sequence[Step], box: Box, tone: Tone, smallest: int) -> Layout:
-    """The columns of the texts at the largest size that fits."""
+def _laid(steps: Sequence[Step], box: Box, tone: Tone, size: int) -> Layout | None:
+    """The columns of the texts at *size*, None when they are higher than *box*."""
     fork = next((n for n, step in enumerate(steps) if step.branches), len(steps) - 1)
-    fan = _fan_box(steps[fork].branches, box, tone)
-    room = box.cx - (len(steps) - 1) * COLUMN_GAP - fan.cx
-    for size in (SIZE_LARGE, *range(SIZE, smallest - 1, -SIZE_STEP)):
-        texts = [step.text(tone, size) for step in steps]
-        widths = text_columns(texts, room)
-        if widths is None:
-            continue
-        laid = Layout(
-            texts,
-            [],
-            size,
-            fork,
-            fan._replace(x=box.x + sum(widths[: fork + 1]) + fork * COLUMN_GAP),
+    fan = _fan_box(steps[fork].branches, box, tone, size)
+    texts = [step.text(tone, size) for step in steps]
+    widths = text_columns(texts, box.cx - (len(steps) - 1) * COLUMN_GAP - fan.cx)
+    if widths is None:
+        return None
+    fan = fan._replace(x=box.x + sum(widths[: fork + 1]) + fork * COLUMN_GAP)
+    laid, x = Layout(texts, [], size, fork, fan), box.x
+    for n, (text, cx) in enumerate(zip(texts, widths, strict=True)):
+        y = laid.level(n) + laid.now // 2 + TEXT_GAP
+        laid.columns.append(Box(x, y, cx, text_height(text, cx) or 0))
+        x += cx + COLUMN_GAP + (fan.cx if n == fork else 0)
+    return laid if laid.bottom <= box.bottom else None
+
+
+def _lay_out(steps: Sequence[Step], box: Box, tone: Tone, smallest: int) -> Layout:
+    """The columns of the texts at the largest size that fits, if possible with whole heads."""
+    sizes = *SIZES_LARGE, *range(SIZE, smallest - 1, -SIZE_STEP)
+    fitting = [laid for size in sizes if (laid := _laid(steps, box, tone, size))]
+    if fitting:
+        # No head is worth running text below its usual size.
+        whole = (laid for laid in fitting if laid.size >= SIZE and laid.whole)
+        return next(whole, fitting[0])
+    if _laid([step._replace(branches=()) for step in steps], box, tone, smallest):
+        branches = max(len(step.branches) for step in steps)
+        raise ComponentError(
+            f"its {branches} branches leave too little room for the texts; "
+            "give the path more height= or split it into fewer"
         )
-        x = box.x
-        for n, (text, cx) in enumerate(zip(texts, widths, strict=True)):
-            y = laid.level(n) + STATION_NOW // 2 + TEXT_GAP
-            laid.columns.append(Box(x, y, cx, text_height(text, cx) or 0))
-            x += cx + COLUMN_GAP + (fan.cx if n == fork else 0)
-        if max(column.bottom for column in laid.columns) <= box.bottom:
-            return laid
     longest = max(steps, key=lambda step: len(step.item.text))
     raise ComponentError(
         f"the text of '{longest.name}' does not fit at {smallest / 100:g} pt; "
@@ -231,13 +266,16 @@ class Rail(NamedTuple):
 
     def fan(self, names: Sequence[str], fan: Box, right: int) -> list[str]:
         """A curve for each branch, its name over its line; the lowest one is the path itself."""
+        # The stations lie on the path, so nothing on another branch is still to come.
+        others = self._replace(turn=right) if self.turn > fan.x else self
         shapes = []
         for number, name in enumerate(names):
             y, label = fan.y + number * BRANCH_PITCH, name or str(number + 1)
             shapes.append(self.curve(f"Curve {label}", fan, y))
             # The line reaches into the curve, or a hairline shows between the two.
             start = fan.x + FAN - points(1)
-            shapes += self.straight(f"Branch {label}", start, right - ARROW, y)
+            rail = self if number == len(names) - 1 else others
+            shapes += rail.straight(f"Branch {label}", start, right - ARROW, y)
             shapes.append(self.arrow(right, y))
             if name:
                 x = fan.x + FAN + NAME_GAP
@@ -247,9 +285,9 @@ class Rail(NamedTuple):
         return shapes
 
 
-def _circle(step: Step, x: int, y: int) -> Box:
-    """The room of the station of *step*, its left edge at *x*."""
-    size = STATION_NOW if step.now else STATION
+def _circle(step: Step, x: int, y: int, text: int) -> Box:
+    """The room of the station of *step* beside text of size *text*, its left edge at *x*."""
+    size = _grown(STATION_NOW if step.now else STATION, text)
     return Box(x, y - size // 2, size, size)
 
 
@@ -261,12 +299,17 @@ def _station(step: Step, stop: Box, tone: Tone) -> str:
     return circle(f"Station {step.name}", *middle, stop.cx, fill(paint), ring)
 
 
+def _branched(names: Sequence[str]) -> str:
+    """The branches by their names, or only their number."""
+    return ", ".join(names) if all(names) else f"{len(names)} branches"
+
+
 def _alt(steps: Sequence[Step]) -> str:
     """The path in words, for a screen reader."""
     names = [
         step.name
         + (" (now)" if step.now else " (later)" if step.later else "")
-        + (f", which splits into {', '.join(filter(None, step.branches))}" if step.branches else "")
+        + (f", which splits into {_branched(step.branches)}" if step.branches else "")
         for step in steps
     ]
     return f"Path with {len(steps)} steps: {'; '.join(names)}"
@@ -279,7 +322,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     steps, tone = _steps(spec), context.tone
     laid = _lay_out(steps, box, tone, FLOW_SIZE_MIN if spec.kind == "flow" else SIZE)
     stops = [
-        _circle(step, c.x, laid.level(n))
+        _circle(step, c.x, laid.level(n), laid.size)
         for n, (step, c) in enumerate(zip(steps, laid.columns, strict=True))
     ]
     done = [stop.x for step, stop in zip(steps, stops, strict=True) if not step.later]
@@ -292,11 +335,10 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         shapes = rail.straight("Line", box.x, box.right - ARROW, laid.level(0))
         shapes.append(rail.arrow(box.right, laid.level(0)))
     shapes += [_station(step, stop, tone) for step, stop in zip(steps, stops, strict=True)]
-    frame = Box(box.x, box.y, box.cx, laid.fan.cy + STATION_NOW)
+    frame = Box(box.x, box.y, box.cx, laid.fan.cy + laid.now)
     texts = [
         text_box(step.name, column, text)
         for step, column, text in zip(steps, laid.columns, laid.texts, strict=True)
     ]
     path = group("Path", frame, shapes, alt=_alt(steps))
-    used = max(column.bottom for column in laid.columns) - box.y
-    return Drawn([path, *texts], used, notes=small_text(laid.size))
+    return Drawn([path, *texts], laid.bottom - box.y, notes=small_text(laid.size))

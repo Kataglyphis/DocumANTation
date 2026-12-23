@@ -23,7 +23,7 @@ Source: docs/deck-components.md. The drawing is not to scale.
 :::
 
 ::: {.points columns=1 width=8}
-- **Narrow** Beside a text the chip pulls its layers apart to use the height.
+- **Narrow** In a narrow column only the cores are drawn, as large as they can be.
 - **Counted** A head starts with its number of cores, from 2 to 8.
 - **Waiting** `waiting` names the cores that are there but not in use.
 :::
@@ -31,8 +31,8 @@ Source: docs/deck-components.md. The drawing is not to scale.
 
 ## Bars as long as the vectors {tone=soft}
 
-::: {.spec unit=bit height=2 title="One bar is one core, as long as its vectors"}
-| Cores | Length | Made for |
+::: {.spec unit=bit height=2}
+| One bar is one core | Vector length | Made for |
 | --- | --- | --- |
 | 8 × Big | 256 | Ordinary software |
 | 4 × Fast | 1024 | Long rows of numbers |

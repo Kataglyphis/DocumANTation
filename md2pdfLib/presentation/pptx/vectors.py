@@ -16,7 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.charts import bar_paint, second_paint  # noqa: E402
 from md2pdfLib.presentation.pptx.chip_model import core_count  # noqa: E402
-from md2pdfLib.presentation.pptx.content import Item, Spec, Table  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table, plain  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     ComponentError,
@@ -32,7 +32,6 @@ from md2pdfLib.presentation.pptx.tones import TONES, Tone, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
-    as_runs,
     body_style,
     fit,
     largest,
@@ -52,16 +51,19 @@ VALUE = Style(1800, BAND.figure, bold=True, pitch=1.2)
 HALF_CAPITAL = 0.355
 VALUE_GAP, PADDING = points(9), points(6)
 PITCH, PITCH_MIN, BAR = points(11), points(4), 0.7
+# What the longest bar takes at least of its room, and the shortest one at all.
+LONGEST_SHARE, SHORTEST = 1 / 3, points(4)
+LABEL, LABEL_GAP = 1400, points(4)
 
 
 class Kind(NamedTuple):
     """One row: so many cores of a name, with vectors of a length."""
 
-    name: str
+    name: tuple[Run, ...]
     cores: int
     length: float
-    value: str
-    text: Item | None
+    value: tuple[Run, ...]
+    text: tuple[Run, ...] = ()
 
 
 def _kinds(table: Table, unit: str) -> list[Kind]:
@@ -77,17 +79,41 @@ def _kinds(table: Table, unit: str) -> list[Kind]:
         if cores > MAX_CORES:
             raise ComponentError(f"draws {MAX_CORES} cores of a kind at most, not {cores}")
         number = positive({"length": length.text.replace(",", "")}, "length")
-        value = f"{length.text} {unit}".rstrip()
-        kinds.append(Kind(name.text, cores, number, value, text[0] if text else None))
+        value = (*length.runs, Run(f" {unit}")) if unit else length.runs
+        kinds.append(Kind(name.runs, cores, number, value, _described(table.header, text)))
     return kinds
+
+
+def _described(header: Sequence[Item], text: Sequence[Item]) -> tuple[Run, ...]:
+    """The words of a row's third cell after the name of their column."""
+    if not text or not text[0].runs:
+        return ()
+    label = (Run(f"{header[2].text}: "),) if header[2].text else ()
+    return (*label, *text[0].runs)
 
 
 def _texts(kind: Kind, name: Style, tone: Tone) -> list[Paragraph]:
     """The large name and the text under it."""
-    out = [Paragraph(as_runs(kind.name), name)]
-    if kind.text and kind.text.runs:
-        out.append(Paragraph(kind.text.runs, body_style(tone)))
-    return out
+    texts = Paragraph(kind.name, name), Paragraph(kind.text, body_style(tone))
+    return [text for text in texts if text.runs]
+
+
+def _labels(header: Sequence[Item], box: Box, tone: Tone) -> tuple[list[str], int]:
+    """The names of the first two columns over the cores and the bars, and the height they take."""
+    if not any(cell.text for cell in header[:2]):
+        return [], 0
+    style = body_style(tone, LABEL)
+    places = (0, BARS_FROM - 0.02), (BARS_FROM, 1 - BARS_FROM)
+    shapes = []
+    for cell, (x, cx) in zip(header, places, strict=False):
+        if measure(cell.runs, style) > cx * box.cx:
+            raise ComponentError(f"the column name '{cell.text}' is too long; shorten it")
+        if cell.runs:
+            left = box.x + round(x * box.cx)
+            shapes.append(
+                text_at(f"Label {cell.text}", left, box.y + style.ascent, cell.runs, style)
+            )
+    return shapes, style.line + LABEL_GAP
 
 
 class Scale(NamedTuple):
@@ -118,6 +144,14 @@ def _scale(kinds: Sequence[Kind], box: Box) -> Scale:
         raise ComponentError("has no room for its rows; shorten the texts or give it more height=")
     bars = round((1 - BARS_FROM) * box.cx) - VALUE_GAP
     unit = min((bars - measure(kind.value, VALUE)) / kind.length for kind in kinds)
+    lengths = [unit * kind.length for kind in kinds]
+    if max(lengths) < LONGEST_SHARE * bars:
+        raise ComponentError(
+            f"'{plain(kinds[0].value)}' leaves no room for the bars; "
+            "shorten unit= or give the figure more width="
+        )
+    if min(lengths) < SHORTEST:
+        raise ComponentError("has lengths too far apart: the shortest bar would be a dot")
     row = max(high(size) or 0, math.ceil(most * pitch)) + 2 * PADDING
     return Scale(name.at(size), pitch, unit, row)
 
@@ -138,28 +172,41 @@ def _row(kind: Kind, row: Box, scale: Scale, tone: Tone, *, longest: bool) -> li
     paint, value = bar_paint(tone) if longest else second_paint(tone), replace(VALUE, color=color)
     baseline = middle + round(HALF_CAPITAL * points(value.size / 100))
     return [
-        text_box(kind.name, Box(row.x, middle - cy // 2, cx, cy), texts),
-        polygons(f"Bars {kind.name}", bars, paint, ""),
-        text_at(f"Length {kind.name}", bar.right + VALUE_GAP, baseline, kind.value, value),
+        text_box(plain(kind.name), Box(row.x, middle - cy // 2, cx, cy), texts),
+        polygons(f"Bars {plain(kind.name)}", bars, paint, ""),
+        text_at(f"Length {plain(kind.name)}", bar.right + VALUE_GAP, baseline, kind.value, value),
     ]
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
-    """The rows under each other; the one with the longest vectors is the green one."""
+    """The rows under each other; the kinds with the longest vectors are green."""
     spec.holds(Table)
-    spec.takes("unit", "title")
-    kinds, tone = _kinds(spec.table(), spec.attrs.get("unit", "")), context.tone
-    heading, rest = draw_heading(spec.attrs.get("title", ""), box, context)
-    scale, top = _scale(kinds, rest), max(kinds, key=lambda kind: kind.length)
-    shapes, behind, y = [], [], rest.y
+    spec.takes("unit")
+    table, tone = spec.table(), context.tone
+    kinds = _kinds(table, spec.attrs.get("unit", ""))
+    # In a row the figure starts beside its neighbour's, under the neighbour's title.
+    _, rest = draw_heading("", box, context)
+    labels, taken = _labels(table.header, rest, tone)
+    rest = rest._replace(y=rest.y + taken, cy=rest.cy - taken)
+    scale, top = _scale(kinds, rest), max(kind.length for kind in kinds)
+    shapes, behind, y = labels, [], rest.y
     for kind in kinds:
-        row, longest = Box(box.x, y, box.cx, scale.row), kind is top
+        row, longest = Box(box.x, y, box.cx, scale.row), kind.length == top
         on = BAND if longest and not tone.dark else tone
         if on is not tone:
             band = row._replace(x=context.bleed.x, cx=context.bleed.cx)
             behind.append(rectangle("Band", band, fill(on.background)))
         shapes += _row(kind, row, scale, on, longest=longest)
         y += scale.row
-    alt = "; ".join(f"{kind.name}: vectors of {kind.value}" for kind in kinds)
-    figure = group("Vectors", Box(box.x, rest.y, box.cx, y - rest.y), shapes, alt=alt)
-    return Drawn([*heading, figure], y - box.y, behind=tuple(behind))
+    figure = group("Vectors", box._replace(cy=y - box.y), shapes, alt=_alt(table.header, kinds))
+    return Drawn([figure], y - box.y, behind=tuple(behind))
+
+
+def _alt(header: Sequence[Item], kinds: Sequence[Kind]) -> str:
+    """The figure in words, for a screen reader."""
+    length = header[1].text or "Length"
+    rows = (
+        f"{plain(kind.name)}: {plain(kind.value)}" + (f", {plain(kind.text)}" if kind.text else "")
+        for kind in kinds
+    )
+    return f"{length} of the kinds of cores: {'; '.join(rows)}"

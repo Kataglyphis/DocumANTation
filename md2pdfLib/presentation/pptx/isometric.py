@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.paths import Point  # noqa: E402
 from md2pdfLib.presentation.pptx.polygons import polygons  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import NO_LINE  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import fill  # noqa: E402
 
 
@@ -43,6 +44,11 @@ class Block(NamedTuple):
         plane = (self.u, self.v), (ends[0], self.v), ends, (self.u, ends[1])
         return [view.at(u, v, h) for u, v in plane]
 
+    def silhouette(self, view: View, low: float, high: float) -> list[Point]:
+        """The outer corners of the solid on it from *low* to *high*, from the back clockwise."""
+        (back, right, _, left), (_, *floor) = self.outline(view, high), self.outline(view, low)
+        return [back, right, *floor, left]
+
     def inset(self, du: float, dv: float) -> Block:
         """This block, smaller by *du* and *dv* on both of its sides."""
         return Block(self.u + du, self.v + dv, self.du - 2 * du, self.dv - 2 * dv)
@@ -61,9 +67,18 @@ class Sides(NamedTuple):
 
 
 def solids(
-    name: str, view: View, layers: Iterable[Sequence[Block]], low: float, high: float, colors: Sides
+    name: str,
+    view: View,
+    layers: Iterable[Sequence[Block]],
+    low: float,
+    high: float,
+    colors: Sides,
+    edge: str = NO_LINE,
 ) -> list[str]:
-    """Blocks from *low* to *high*; no two blocks of a layer overlap on the slide, back first."""
+    """Blocks from *low* to *high*; no two blocks of a layer overlap on the slide, back first.
+
+    *edge* is a stroke() round their tops.
+    """
     layers, shapes = list(layers), []
     for layer in layers:
         tops, floors = ([block.outline(view, h) for block in layer] for h in (high, low))
@@ -75,4 +90,4 @@ def solids(
             shapes.append(polygons(f"{name} {side}", faces, fill(color)))
     # From above, nothing of one height hides another top.
     tops = [block.outline(view, high) for layer in layers for block in layer]
-    return [*shapes, polygons(f"{name} top", tops, fill(colors.top))]
+    return [*shapes, polygons(f"{name} top", tops, fill(colors.top), edge)]

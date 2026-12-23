@@ -136,7 +136,7 @@ there is no legend. `highlight` names the rows in the strong colour, separated b
 | `path` | A list of 2 to 6 steps along a line | |
 | `plugs` | A list of 2 to 6 names, drawn as cards in a socket, and at most one `points` for the socket | `base`, `label` |
 | `chip` | A list: two kinds of cores, then up to 4 other units | `waiting` |
-| `spec` | A pipe table of 2 or 3 kinds of cores, the length of their vectors and, if you like, a text | `unit`, `title` |
+| `spec` | A pipe table of 2 or 3 kinds of cores, the length of their vectors and, if you like, a text | `unit` |
 
 ```markdown
 ::: {.path height=2}
@@ -154,8 +154,9 @@ there is no legend. `highlight` names the rows in the strong colour, separated b
 | `.muted` | Grey text |
 | `split="a,b,c"` | The line fans out behind this step, once per path, and goes on along the last branch. `split=3` draws branches without names |
 
-A path gives long texts the wider columns and keeps heads on one line. Its text is 16 pt where the slide has room, and
-14 pt otherwise. `flow` is the older name: it takes `.accent` for `.key`, and its text may shrink to 11 pt.
+A path gives long texts the wider columns. Its text is 18 or 16 pt where the slide has room and every head stays on one
+line, and 14 pt otherwise. The branches without stations are solid as soon as the step that splits is done. `flow` is
+the older name: it takes `.accent` for `.key`, and its text may shrink to 11 pt.
 
 ```markdown
 :::: {.plugs base="One runtime" label="In their slots"}
@@ -169,8 +170,10 @@ A path gives long texts the wider columns and keeps heads on one line. Its text 
 ::::
 ```
 
-The `.next` card hangs above its slot, one at most, and `cores` draws up to 16 cells on a card. As the last component
-of a slide, the base fills the slide's foot and the source line stands on it. In a row it stays in its column.
+The `.next` card hangs above its slot, one at most, and `cores` draws up to 16 cells on a card. A card without `cores`
+shows a small sign for a chip where it is high enough. `label` is a short line over the cards that sit; it stands over
+the widest run of them. As the last component of a slide, the base fills the slide's foot and the source line stands
+on it. In a row it stays in its column.
 
 ```markdown
 ::: {.chip waiting=fast}
@@ -181,20 +184,22 @@ of a slide, the base fills the slide's foot and the source line stands on it. In
 ```
 
 The first item is the white kind of core, the second the green one. Each head starts with its number of cores: 2, 4, 6
-or 8. `waiting` holds a part of a head, and those cores become dashed outlines. In a narrow column a chip without other
-units pulls its layers apart to use the height. The drawing is not to scale, so say that in the source line.
+or 8, and takes at most 46% of the chip's width. `waiting` holds a part of a head, and those cores become dashed
+outlines. In a column that is higher than wide, a chip without other units shows its cores alone, as large as they can
+be. The drawing is not to scale, so say that in the source line.
 
 ```markdown
-::: {.spec unit=bit title="One bar is one core, as long as its vectors"}
-| Cores | Length | Made for |
+::: {.spec unit=bit}
+| One bar is one core | Vector length | Made for |
 | --- | --- | --- |
 | 8 × Big | 256 | Ordinary software |
 | 4 × Fast | 1024 | Long rows of numbers |
 :::
 ```
 
-Each core is one bar, at most 16 of a kind, and the bars are true to scale. The kind with the longest vectors is green,
-and on a light slide it stands on a dark band.
+Each core is one bar, at most 16 of a kind, and the bars are true to scale. The first two column names stand over the
+cores and the bars, and the third one stands before each text; an empty name is left out. Every kind with the longest
+vectors is green, and on a light slide it stands on a dark band.
 
 ## What stops the build
 
@@ -213,6 +218,8 @@ A slide is drawn right or not at all. The error names the slide and the componen
   or two charts.
 - **A number cell holds a unit or a negative number.** Write the number alone and set `unit=`. Bars start at zero.
 - **A chip, a path or a socket has no room.** Shorten its texts or give it more `height`.
+- **The bars of a `spec` would be too short to compare.** Shorten `unit`, give it more `width`, or use a table where the
+  lengths are too far apart.
 - **There are more than 17 chapters**, which the contents slide cannot hold.
 
 Use a non-breaking space (`32\ GB`) to keep a number and its unit on one line.
@@ -273,6 +280,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 | Several texts on a grid | `draw_grid()` in `points.py` |
 | Texts side by side, long ones in wider columns | `text_columns()` in `columns.py` |
 | Many polygons or lines as one shape | `polygons()` in `polygons.py` |
+| The part of a line that lies on a shape | `part_within()` in `polygons.py` |
 | Solids seen from above at an angle | `isometric.py` |
 | A title over a figure | `draw_heading()` in `headings.py` |
 | The Excel file behind a chart | `workbook()` in `workbook.py` |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+import math
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -14,20 +16,22 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.chip_model import (  # noqa: E402
-    BELOW,
+    CLOSE_UP,
     CORE_ROWS,
-    HALF,
     MOST_CORES,
     OVER,
+    WHOLE,
     Cores,
-    board_edge,
+    Extent,
     core_count,
     core_top,
     draw_chip,
+    draw_close_up,
+    lost_part,
     unit_top,
 )
 from md2pdfLib.presentation.pptx.columns import text_columns  # noqa: E402
-from md2pdfLib.presentation.pptx.content import Bullets, Item, Run, Spec, plain  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Bullets, Item, Spec, plain  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     ComponentError,
@@ -63,7 +67,7 @@ LEADER_ROOM = points(18)
 LEADER, VIA = 1.5, points(7)
 UNIT_MAX, UNIT_MIN, UNIT_STEP = points(24), points(6), points(0.25)
 # How far the layers of the section figure stand apart, in units.
-LIFT, LIFT_MIN = 5, 1
+LIFT = 5
 # The widths that a text beside the chip may take, as shares of the figure.
 SIDE_WIDTHS = tuple(share / 100 for share in range(16, 48, 2))
 
@@ -102,7 +106,7 @@ def _lines(text: Sequence[Paragraph], cx: int) -> list[tuple[int, int]] | None:
 
 
 def _beside(
-    label: Label, box: Box, unit: float, *, left: bool, leaders: bool
+    label: Label, box: Box, unit: float, extent: Extent, *, left: bool, leaders: bool
 ) -> tuple[float, Label] | None:
     """The label in an upper corner of *box*, as wide as lets a chip of this *unit* stand highest.
 
@@ -118,12 +122,12 @@ def _beside(
         origin = OVER * unit
         for width, y in lines:
             # On the left each line ends at its own x, on the right all of them start at one.
-            inside = (width if left else cx) + AIR - (box.cx / 2 - HALF * unit)
+            inside = (width if left else cx) + AIR - (box.cx / 2 - extent.half * unit)
             if inside > 0:
-                origin = max(origin, y + AIR - board_edge(inside, unit))
+                origin = max(origin, y + AIR - extent.edge(inside, unit))
             if leaders:
                 # The outer leader of the units rises from its foot by half its way.
-                origin = max(origin, y + AIR + width / 2 - BELOW * unit - LEADER_ROOM)
+                origin = max(origin, y + AIR + width / 2 - extent.below * unit - LEADER_ROOM)
         x = box.x if left else box.right - cx
         found.append((origin, label._replace(box=Box(x, box.y, cx, lines[-1][1]))))
     return min(found, key=lambda one: (round(one[0]), one[1].box.cy), default=None)
@@ -145,10 +149,10 @@ def _under(labels: Sequence[Label], box: Box) -> list[Label]:
 
 
 class Plan(NamedTuple):
-    """Where the chip lies, how far its layers stand apart, and the labels in their places."""
+    """Where the chip lies, how much of it is shown, and the labels in their places."""
 
     view: View
-    lift: float
+    extent: Extent
     labels: list[Label]
 
 
@@ -156,23 +160,24 @@ def _plan(cores: Sequence[Label], units: Sequence[Label], box: Box) -> Plan:
     """The largest chip that leaves room for its labels, and the labels in their places."""
     under = _under(units, box)
     high = max((label.box.cy for label in under), default=-LEADER_ROOM) + LEADER_ROOM
-    unit = min(UNIT_MAX, box.cx / 2 / HALF)
+    # In a narrow column a whole chip would leave its cores too small to tell apart.
+    extent = CLOSE_UP if not units and box.cx < box.cy else WHOLE
+    unit = min(UNIT_MAX, box.cx / 2 / extent.half)
     while unit >= UNIT_MIN:
         beside = [
-            _beside(label, box, unit, left=n == 0, leaders=bool(units))
+            _beside(label, box, unit, extent, left=n == 0, leaders=bool(units))
             for n, label in enumerate(cores)
         ]
         placed = [each for each in beside if each]
         origin = max((each[0] for each in placed), default=0)
-        spare = box.cy - (origin + BELOW * unit + high)
+        spare = box.cy - (origin + extent.below * unit + high)
         if len(placed) == len(cores) and spare >= 0:
-            top = round(box.y + origin + BELOW * unit) + LEADER_ROOM
+            top = math.ceil(box.y + origin + extent.below * unit) + LEADER_ROOM
             row = [label._replace(box=label.box._replace(y=top)) for label in under]
-            view = View(box.x + box.cx / 2, box.y + origin, unit)
-            # In a narrow, high box the layers take the room that the chip cannot.
-            lift = min(spare / unit / 3, LIFT)
-            lift = 0 if units or lift < LIFT_MIN else lift
-            return Plan(view, lift, [*(label for _, label in placed), *row])
+            # A close-up is lower than its column, so it stands in the middle of what is left.
+            drop = spare / 2 if extent is CLOSE_UP else 0
+            view = View(box.x + box.cx / 2, box.y + origin + drop, unit)
+            return Plan(view, extent, [*(label for _, label in placed), *row])
         unit -= UNIT_STEP
     raise ComponentError("has no room for the chip; shorten its texts or give it more height=")
 
@@ -181,24 +186,43 @@ def _plan(cores: Sequence[Label], units: Sequence[Label], box: Box) -> Plan:
 
 
 def _leader(name: str, corners: Sequence[Point], tone: Tone) -> list[str]:
-    """A line from a text to the part it names; its halo keeps it readable on the dark chip."""
+    """A line from a text to the part it names, with a ring at its end."""
     x, y = map(round, corners[-1])
-    ink, halo = stroke(tone.outline, LEADER), stroke(tone.background, 3 * LEADER)
+    ink = stroke(tone.outline, LEADER)
     return [
-        polygons(f"Halo {name}", [corners], ink=halo, closed=False),
         polygons(f"Leader {name}", [corners], ink=ink, closed=False),
         circle(f"End {name}", x, y, VIA, fill(tone.background), ink),
     ]
 
 
+def _halo(name: str, corners: Sequence[Point], plan: Plan, tone: Tone) -> str:
+    """What keeps a leader readable where the chip has the leader's own colours."""
+    lost = lost_part(plan.view, plan.extent, tone, corners[::-1])
+    ink = stroke(tone.background, 3 * LEADER)
+    return polygons(f"Halo {name}", [lost], ink=ink, closed=False)
+
+
 def _from_corner(label: Label, end: Point, *, left: bool) -> list[Point]:
-    """From a head in an upper corner to a core: level, then at 45 degrees, else straight up."""
-    style, box = label.text[0].style, label.box
+    """From a head in an upper corner level towards a core, then down to it past the text.
+
+    Where the text leaves no room for that, straight from its lower edge.
+    """
+    style, box, side = label.text[0].style, label.box, 1 if left else -1
     level = box.y + style.ascent - points(0.35 * style.size / 100)
     start = box.x + label.head + AIR if left else box.x - AIR
-    bend = end[0] - (end[1] - level) if left else end[0] + (end[1] - level)
-    if (bend > start) if left else (bend < start):
-        return [(start, level), (bend, level), end]
+    lines = _lines(label.text, box.cx) or []
+    # Where each line of the text ends, on the side of the leader, and where the line starts.
+    ends = [
+        (box.x + width + AIR if left else box.x - AIR, box.y + top)
+        for (_, top), (width, _) in itertools.pairwise(lines)
+    ]
+    for bend in (end[0] - side * abs(end[1] - level), end[0]):
+        slope = (end[0] - bend) / ((end[1] - level) or 1)
+        passed = all(
+            side * (bend + slope * (y - level) - x) >= 0 for x, y in ends if level < y < end[1]
+        )
+        if passed and side * (bend - start) > 0:
+            return [(start, level), (bend, level), end]
     return [(min(max(end[0], box.x), box.right), box.bottom + AIR // 2), end]
 
 
@@ -225,9 +249,13 @@ def _core_labels(items: Sequence[Item], tone: Tone, cx: int) -> list[Label]:
     """A text for each kind of core, under large heads that stand side by side in *cx*."""
     heads = [item.head or item.runs for item in items]
     style = Style(CORE_HEAD, tone.strong, bold=True, pitch=NATURAL_PITCH)
-    # Blanks keep the two apart.
-    together = [*heads[0], Run("\u00a0" * 4), *heads[1]]
-    style = fit(together, style, cx, smallest=CORE_HEAD_MIN)
+    for head in heads:
+        if measure(head, style.at(CORE_HEAD_MIN)) > SIDE_WIDTHS[-1] * cx:
+            raise ComponentError(
+                f"'{plain(head)[:40]}' is too long a head: it may take {SIDE_WIDTHS[-1]:.0%} of "
+                "the chip's width; shorten it or give the chip more width="
+            )
+        style = fit(head, style, int(SIDE_WIDTHS[-1] * cx), smallest=CORE_HEAD_MIN)
     labels = []
     for item, head, color in zip(items, heads, (tone.strong, tone.figure), strict=True):
         text = [Paragraph(head, replace(style, color=color))]
@@ -259,18 +287,23 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         Label(plain(item.head) or item.text, block(item.head, item.body, tone))
         for item in items[2:]
     ]
-    view, lift, labels = _plan(cores, units, box)
-    shapes = draw_chip(view, kinds, len(units), lift)
+    plan = _plan(cores, units, box)
+    view, extent, labels = plan
+    if extent is CLOSE_UP:
+        shapes = draw_close_up(view, kinds, tone)
+    else:
+        shapes = draw_chip(view, kinds, len(units), tone)
     for n, label in enumerate(labels):
         if n < len(kinds):
             corners = _from_corner(label, core_top(view, kinds[n], first=n == 0), left=n == 0)
         else:
             corners = _from_below(label, unit_top(view, n - len(kinds)))
+        # Cores are bright on every tone; plates and the die under waiting cores are dark.
+        if n >= len(kinds) or (kinds[n].waiting and not tone.dark):
+            shapes.append(_halo(label.name, corners, plan, tone))
         shapes += _leader(label.name, corners, tone)
-    bottom = max(
-        [round(view.y + (BELOW + 3 * lift) * view.unit), *(label.box.bottom for label in labels)]
-    )
-    used = bottom - box.y
+    lowest = max(view.y + extent.below * view.unit, *(label.box.bottom for label in labels))
+    used = box.cy if extent is CLOSE_UP else math.ceil(lowest) - box.y
     chip = group("Chip", box._replace(cy=used), shapes, alt=_alt(kinds, units))
     return Drawn([chip, *(text_box(name, place, text) for name, text, place in labels)], used)
 
@@ -278,9 +311,10 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 def draw_section(spec: Spec, box: Box, context: Context) -> Drawn:
     """The chip pulled apart into its layers, for the half beside a section's title."""
     spec.takes()
-    unit = min(box.cx / 2 / HALF, box.cy / (OVER + BELOW + 3 * LIFT))
-    top = box.y + (box.cy - (OVER + BELOW + 3 * LIFT) * unit) / 2
+    high = OVER + WHOLE.below + 3 * LIFT
+    unit = min(box.cx / 2 / WHOLE.half, box.cy / high)
+    top = box.y + (box.cy - high * unit) / 2
     view = View(box.x + box.cx / 2, top + OVER * unit, unit)
-    shapes = draw_chip(view, [Cores("X100"), Cores("A100")], 0, LIFT)
+    shapes = draw_chip(view, [Cores("X100"), Cores("A100")], 0, context.tone, LIFT)
     alt = "A chip in layers: board, package, die, and its two kinds of cores"
     return Drawn([group("Chip", box, shapes, alt=alt)], box.cy)
