@@ -47,6 +47,7 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    CAP_HEIGHT,
     Paragraph,
     Style,
     as_runs,
@@ -66,7 +67,6 @@ NUMBER_X, NUMBER_BASELINE, NUMBER_TOP = 0.041, 0.556, 0.047
 NUMBER_SIZE, NUMBER_MIN = 29000, 4000
 # The number ends before the sentence beside it, or before the picture.
 SENTENCE_X, NUMBER_END, NUMBER_END_HALF = 0.40, 0.38, 0.53
-CAP_HEIGHT = 0.711
 TITLE_MAX, TITLE_MAX_ALONE, TITLE_MIN = 4200, 5400, 3000
 # make_reference.py writes this pitch into the section layout's title.
 SECTION_PITCH = 1.06

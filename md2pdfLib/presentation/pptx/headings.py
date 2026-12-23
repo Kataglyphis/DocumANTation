@@ -19,23 +19,33 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     as_runs,
+    largest,
     text_box,
     text_height,
+    wrap,
 )
 
-SIZE = 1200
+SIZE = 1400
+# A title that needs a second line for its last word is set a little smaller instead.
+SIZE_ONE_LINE = 1200
 ROOM_BELOW = points(8)
 
 
-def _paragraphs(title: str, tone: Tone) -> list[Paragraph]:
-    return [Paragraph(as_runs(title), Style(SIZE, tone.muted, pitch=NATURAL_PITCH))]
+def _paragraphs(title: str, cx: int, tone: Tone) -> list[Paragraph]:
+    style = Style(SIZE, tone.muted, pitch=NATURAL_PITCH)
+
+    def on_one_line(size: int) -> bool:
+        return len(wrap(title, style.at(size), cx) or "too wide") == 1
+
+    size = largest(SIZE, SIZE_ONE_LINE, on_one_line) or SIZE
+    return [Paragraph(as_runs(title), style.at(size))]
 
 
 def heading_height(title: str, cx: int, tone: Tone) -> int:
     """The room that *title* needs over a figure *cx* wide, 0 without a title."""
     if not title:
         return 0
-    cy = text_height(_paragraphs(title, tone), cx)
+    cy = text_height(_paragraphs(title, cx, tone), cx)
     if cy is None:
         raise ComponentError(f"a word of title='{title}' is wider than its figure")
     return cy + ROOM_BELOW
@@ -51,5 +61,5 @@ def draw_heading(title: str, box: Box, context: Context) -> tuple[list[str], Box
         raise ComponentError(f"title='{title}' leaves no room for the figure")
     if not title:
         return [], rest
-    text = _paragraphs(title, context.tone)
+    text = _paragraphs(title, box.cx, context.tone)
     return [text_box("Heading", box._replace(cy=own - ROOM_BELOW), text)], rest

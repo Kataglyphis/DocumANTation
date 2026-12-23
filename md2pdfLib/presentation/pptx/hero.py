@@ -48,6 +48,7 @@ from md2pdfLib.presentation.pptx.points import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    CAP_HEIGHT,
     Paragraph,
     Style,
     block,
@@ -61,7 +62,6 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
 
 MAX_FIGURES, MAX_FACTS = 3, 4
 NUMBER_MAX, NUMBER_MIN = 19000, 4000
-CAP_HEIGHT = 0.711
 CAP_MAX = down(0.31)
 # The unit is a third of its number, and stands this many em of the number behind it.
 UNIT, UNIT_GAP, UNIT_MIN = 1 / 3, 0.08, 1600

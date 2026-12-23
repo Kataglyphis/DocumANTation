@@ -14,7 +14,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.charts import bar_paint, second_paint  # noqa: E402
 from md2pdfLib.presentation.pptx.chip_model import core_count  # noqa: E402
 from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table, plain  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
@@ -27,6 +26,7 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.geometry import Box, points  # noqa: E402
 from md2pdfLib.presentation.pptx.headings import draw_heading  # noqa: E402
+from md2pdfLib.presentation.pptx.paints import bar_paint, second_paint  # noqa: E402
 from md2pdfLib.presentation.pptx.polygons import corners_of, polygons  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import TONES, Tone, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402

@@ -45,6 +45,7 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.tones import MIST, NIGHT, PALE, TONES, WHITE  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    CAP_HEIGHT,
     NATURAL_PITCH,
     Paragraph,
     Style,
@@ -73,7 +74,6 @@ AUTHOR_BASELINE = 0.878
 AUTHOR_SIZE, AUTHOR_MIN = 1425, 1100
 # Beside text on the left the picture starts here, in the night of the slide.
 COVER_X = 0.294
-CAP_HEIGHT = 0.711
 _BREAKS_RE = re.compile(r"(?:<a:br\s*/>\s*){2}")
 _RUN_RE = re.compile(r"<a:r>.*?</a:r>|<a:br\b[^>]*/>", re.S)
 

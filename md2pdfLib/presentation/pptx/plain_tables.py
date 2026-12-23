@@ -74,7 +74,7 @@ def set_table(frame: str, box: Box, tone: Tone) -> tuple[str, int]:
             _cell(
                 cell,
                 cx,
-                cell_style(tone, size, number + first, column),
+                cell_style(tone, size, number + first, column, rows[number][column]),
                 tone,
                 above=number > 0,
                 below=number < len(rows) - 1,

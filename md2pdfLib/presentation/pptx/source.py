@@ -44,12 +44,9 @@ def source_box(clear: Box = SLIDE) -> Box:
     return SLIDE._replace(x=x, cx=min(LEFT + SOURCE_CX, clear.right) - x)
 
 
-def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
-    """The y above which a slide's content must end; the line grows upwards."""
-    spec.holds(Prose)
-    spec.takes()
-    style = _style(tone)
-    lines, most, where = wrap(spec.runs(), style, cx), MAX_LINES, ""
+def source_lines(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> list[int]:
+    """The width of every line of the source."""
+    lines, most, where = wrap(spec.runs(), _style(tone), cx), MAX_LINES, ""
     if cx < SOURCE_CX:
         most, where = MAX_LINES_BESIDE, " in the room that a photo or a band leaves for it"
     if lines is None or len(lines) > most:
@@ -57,6 +54,14 @@ def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
             f"the source '{plain(spec.runs())[:40]}…' needs more than {most} lines{where}; "
             "shorten it"
         )
+    return lines
+
+
+def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
+    """The y above which a slide's content must end; the line grows upwards."""
+    spec.holds(Prose)
+    spec.takes()
+    style, lines = _style(tone), source_lines(spec, tone, cx)
     return FOOT_BASELINE - (len(lines) - 1) * style.line - style.ascent
 
 

@@ -44,9 +44,11 @@ from md2pdfLib.presentation.pptx.geometry import (
     Box,
     across,
     down,
+    points,
 )
 from md2pdfLib.presentation.pptx.points import COLUMN_GAP, LINE_MAX, PANEL_PADDING
 from md2pdfLib.presentation.pptx.tones import TONES, fill
+from md2pdfLib.presentation.pptx.typeset import head_style, measure
 
 BOX = BODY
 CHART = SAMPLES["chart"]
@@ -114,7 +116,7 @@ def test_the_registry_and_the_filter_know_the_same_names():
         (source("word " * 80), "needs more than 2 lines"),
         (listed("cards", item("A", "", span="3"), columns="2"), "spans 3 of 2 columns"),
         (listed("cards", item("Long", "word " * 1800)), "does not fit"),
-        (listed("stats", item("far too many words for one line of numbers"), columns="4"), "long"),
+        (listed("stats", item("far too many words for one line " * 3), columns="4"), "long"),
         (table("cards", ["A"], ["b"]), "holds only a list, not a table"),
         (listed("table", item("A")), "holds only a table, not a list"),
         (listed("points", item("A"), columns="none"), "columns=none is no number"),
@@ -149,6 +151,23 @@ def test_the_lead_is_the_largest_text_and_stands_left(context: MakeContext):
     lead, *rest = drawn.shapes
     assert max(_sizes([lead])) > max(_sizes(rest))
     assert boxes(lead)[0].right < min(box.x for box in boxes("".join(rest)))
+
+
+def test_a_head_stays_on_one_line_when_the_other_columns_have_room(context: MakeContext):
+    def places(*heads: str, text: str = "word " * 16) -> list[Box]:
+        cells = [item(heads[0], "a few words"), *(item(head, text) for head in heads[1:])]
+        drawn = draw(listed("points", *cells, columns="3"), BOX, context()).shapes[0]
+        return [boxes(named(drawn, head))[0] for head in heads]
+
+    long = "No change without a yes"
+    head = measure([Run(long, bold=True)], head_style(TONES["white"]))
+    wide, second, third = places(long, "Two", "Six")
+    assert head <= wide.cx < head + points(3) and wide.right < second.x < second.right < third.x
+    assert second.cx == pytest.approx(third.cx, abs=2), "the others share the rest as before"
+    assert wide.cx > places("One", "Two", "Six")[0].cx, "a short head changes nothing"
+    last = places(f"{long} and so on", f"{long} at any time", "Two short words")[-1]
+    needed = measure([Run("Two short words", bold=True)], head_style(TONES["white"]))
+    assert last.cx > needed, "without room for all heads the columns stay as they were"
 
 
 def test_a_lead_with_many_long_points_moves_above_them(context: MakeContext):
@@ -208,8 +227,10 @@ def test_a_head_with_markup_characters_stays_well_formed(tmp_path: Path):
 
 
 def test_every_number_of_one_component_has_one_size(context: MakeContext):
-    shapes = draw(SAMPLES["stats"], BOX, context()).shapes
-    assert len({size for size in _sizes(shapes) if size > 1600}) == 1
+    numbers = item("9"), item("23 of 26", "right"), item("4 ms", "each")
+    [drawn] = draw(listed("stats", *numbers), BOX, context()).shapes
+    [size] = _sizes([named(drawn, f"Number {name}") for name in ("9", "23 of 26", "4 ms")])
+    assert _sizes([named(drawn, "Unit 4 ms")]) == {size // 2}, "the unit is quieter"
 
 
 def test_small_text_leaves_a_note_for_the_author(tmp_path: Path, capsys: pytest.CaptureFixture):
@@ -234,7 +255,7 @@ def test_components_fill_the_slide_between_the_title_and_the_foot(tmp_path: Path
 
 
 def _chart(**attrs: str) -> Spec:
-    return table("chart", ["", "a"], ["x", "1"], **attrs)
+    return table("chart", ["", "a"], ["x", "1"], ["y", "2"], ["z", "3"], **attrs)
 
 
 def test_height_weights_split_the_slide(context: MakeContext):
