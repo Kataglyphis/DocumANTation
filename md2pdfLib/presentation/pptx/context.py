@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 # Import as a package module even when run by path; see fit_titles.py.
@@ -36,6 +36,8 @@ class Context:
     """Draws a nested component."""
     heading: int = 0
     """The room that ``title=`` takes in this row, whoever has the longest one."""
+    sizes: Mapping[str, int] = field(default_factory=dict)
+    """The largest size of each kind of large type that suits all neighbours in this row."""
 
     @property
     def full(self) -> bool:
@@ -53,6 +55,10 @@ class Context:
     def headed(self, heading: int) -> Context:
         """The context for a neighbour of components whose titles take *heading*."""
         return replace(self, heading=heading)
+
+    def sized(self, sizes: Mapping[str, int]) -> Context:
+        """The context for components of a row whose large type is no larger than *sizes*."""
+        return replace(self, sizes=sizes)
 
     def picture(self, path: str) -> Picture:
         """The picture file *path*, embedded in the deck once."""

@@ -6,6 +6,7 @@ import math
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple
 from xml.sax.saxutils import quoteattr
 
@@ -31,6 +32,17 @@ class ComponentError(Exception):
     """Raised when a component is malformed or its text does not fit its box."""
 
 
+class Framed(NamedTuple):
+    """A frame on a picture, which no words of the slide may touch."""
+
+    name: str
+    box: Box
+    tag: Box | None = None
+
+
+_NO_SIZES: Mapping[str, int] = MappingProxyType({})
+
+
 class Drawn(NamedTuple):
     """What a component drew, and what it wants from the slide around it."""
 
@@ -47,6 +59,14 @@ class Drawn(NamedTuple):
     """The tone under the page number, when it is not the slide's."""
     notes: tuple[str, ...] = ()
     """What the build log tells the author, such as text that had to become small."""
+    clear: Box | None = None
+    """The part of the slide where its title and its source line stay readable, if not all of it."""
+    ground: bool = False
+    """Whether it paints its place up to the edges; the neighbours in a row keep off it."""
+    frames: tuple[Framed, ...] = ()
+    """The frames on its pictures; the slide keeps its title and the source line off them."""
+    sizes: Mapping[str, int] = _NO_SIZES
+    """The size of its large type by kind, which the components of a row share."""
 
     def around(self, others: Iterable[Drawn]) -> Drawn:
         """This drawing with the wishes of *others* that it holds; the last one wins."""
@@ -58,6 +78,14 @@ class Drawn(NamedTuple):
                 foot=other.foot or out.foot,
                 page=other.page or out.page,
                 notes=(*out.notes, *other.notes),
+                clear=out.clear.common(other.clear)
+                if out.clear and other.clear
+                else other.clear or out.clear,
+                frames=(*out.frames, *other.frames),
+                sizes={
+                    kind: min(one.sizes[kind] for one in (out, other) if kind in one.sizes)
+                    for kind in (*out.sizes, *other.sizes)
+                },
             )
         return out
 

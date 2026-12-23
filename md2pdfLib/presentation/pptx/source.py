@@ -16,14 +16,21 @@ from md2pdfLib.presentation.pptx.drawing import ComponentError, Drawn  # noqa: E
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     FOOT_BASELINE,
     LEFT,
+    SLIDE,
     Box,
     across,
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
-from md2pdfLib.presentation.pptx.typeset import Style, text_at, wrap  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    Paragraph,
+    Style,
+    text_at,
+    words_on,
+    wrap,
+)
 
 SIZE = 1100
-MAX_LINES = 2
+MAX_LINES, MAX_LINES_BESIDE = 2, 3
 SOURCE_CX = across(0.845)
 
 
@@ -31,22 +38,38 @@ def _style(tone: Tone) -> Style:
     return Style(SIZE, tone.muted, pitch=1.23, code=tone.muted)
 
 
-def source_top(spec: Spec, tone: Tone) -> int:
+def source_box(clear: Box = SLIDE) -> Box:
+    """Where a source line stands in the part *clear* of the slide, off the page number."""
+    x = max(LEFT, clear.x)
+    return SLIDE._replace(x=x, cx=min(LEFT + SOURCE_CX, clear.right) - x)
+
+
+def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
     """The y above which a slide's content must end; the line grows upwards."""
     spec.holds(Prose)
     spec.takes()
     style = _style(tone)
-    lines = wrap(spec.runs(), style, SOURCE_CX)
-    if lines is None or len(lines) > MAX_LINES:
+    lines, most, where = wrap(spec.runs(), style, cx), MAX_LINES, ""
+    if cx < SOURCE_CX:
+        most, where = MAX_LINES_BESIDE, " in the room that a photo or a band leaves for it"
+    if lines is None or len(lines) > most:
         raise ComponentError(
-            f"the source '{plain(spec.runs())[:40]}…' needs more than {MAX_LINES} lines"
+            f"the source '{plain(spec.runs())[:40]}…' needs more than {most} lines{where}; "
+            "shorten it"
         )
     return FOOT_BASELINE - (len(lines) - 1) * style.line - style.ascent
 
 
+def source_words(spec: Spec, tone: Tone, clear: Box = SLIDE) -> Box:
+    """What the source line covers of the slide."""
+    foot = source_box(clear)
+    top = foot._replace(y=source_top(spec, tone, foot.cx))
+    return words_on(top, [Paragraph(spec.runs(), _style(tone))])
+
+
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
-    """The line at the slide's foot, whatever *box* a component would have."""
-    style = _style(context.tone)
-    baseline = source_top(spec, context.tone) + style.ascent
-    text = text_at("Source", LEFT, baseline, spec.runs(), style, cx=SOURCE_CX)
+    """The line at the slide's foot, in the columns of *box* that source_box() names."""
+    style, foot = _style(context.tone), source_box(box)
+    baseline = source_top(spec, context.tone, foot.cx) + style.ascent
+    text = text_at("Source", foot.x, baseline, spec.runs(), style, cx=foot.cx)
     return Drawn([text], 0)

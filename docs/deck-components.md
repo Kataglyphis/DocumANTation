@@ -119,6 +119,62 @@ and brackets around the whole item make it the lead:
 
 An item takes one mark.
 
+### Pictures
+
+| Div | Content | Attributes |
+| --- | --- | --- |
+| `photo` | One picture, and a list of the frames on it | `fit`, `focus`, `scrim`, `crop` |
+| `hero` | A sentence or up to 3 numbers as headings, a text under each number, and a list of up to 4 facts | `size`, `title` |
+| `band` | Components on another tone, painted up to the edges | `tone` |
+| `wall` | A list of 2 to 5 groups: a bold name, then names between commas. `.light` makes one thin | |
+| `corrections` | A pipe table of up to 4 rows: what was asked (optional), what was said, what is right. `.kept` is not struck out, `.small` is a note at the end of an answer | |
+| `dialog` | A list of 2 to 6 turns: `.me` right, `.tool` between, no mark left | `title` |
+
+```markdown
+## My board {tone=night}
+
+::: row
+::: hero
+# 43\ ms
+
+for one picture
+
+- **Same accuracy** as before
+:::
+
+::: {.photo width=2 focus="0.5,0.3" scrim=left}
+![The line under the picture](board.jpg){alt="What it shows"}
+
+- [Webcam]{box="0.02,0.01,0.46,0.38"}
+- [the button]{.bare box="0.5,0.6,0.1,0.1"}
+:::
+:::
+```
+
+A `hero` heading with a normal space is a sentence: `# At most 27\ W for all of it`. Without one it is a number, and
+what follows its first non-breaking space is the small unit: `43\ ms`, `23\ of\ 26`. Groups of three digits stay
+together: `3\ 136\ MIPS`. A number takes no link and no mark. A sentence takes `.accent` for the words that count.
+
+The heroes of a `row` share one size and one line, also inside bands. `size=` is only an upper limit, in points:
+40 to 190 for a number, 28 to 54 for a sentence.
+
+A `photo` in a `row` fills its column up to the edges of the slide, and the title and the source line move beside it.
+So does a `band`. The photo shades what lies under text by itself. Two of them leave no room for the title, so give the
+slide a dark tone, and each photo `scrim=top`.
+
+A frame's box is in shares of the original picture, and `.bare` keeps its name in the alt text only. A frame or a name
+on the title, the caption, the source line or the page number stops the build. The build log names frames that cross.
+
+| `photo` | Effect |
+| --- | --- |
+| `fit=full` | The default: cropped around `focus` |
+| `fit=wide` | The whole picture as large as it goes, alone on its slide, for the still of a film. Its caption and a short source line stand in a narrow column beside it |
+| `fit=inset` | The whole picture inside the margins |
+| `crop="x,y,width,height"` | Only this part of it, with `wide` and `inset` |
+| `scrim=left` | On a dark slide the picture runs out into the slide. Also `right`; `top` lets the title run over a half; `bottom` shades the foot. Join two with a comma |
+
+`data/deck/03-pictures.md` shows each of them.
+
 ### Data
 
 | Div | Content | Attributes |
@@ -262,8 +318,10 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 - `box` is the room for text and figures. `context.bleed` is what the component may paint up to the slide's edges.
 - `context` holds the slide's `tone`, `picture(path)` to embed a picture, and `draw()` for nested components.
 - `Drawn` returns the shapes and the height used. It may also ask for shapes `behind` the title, for another colour of
-  the `title`, and for the tone under the `foot` line and the `page` number. Its `notes` go to the build log;
-  `small_text(size)` writes one for text below 14 pt.
+  the `title`, and for the tone under the `foot` line and the `page` number. `clear` is the part of the slide it leaves
+  for the title and the source line. Its `notes` go to the build log; `small_text(size)` writes one for text below
+  14 pt. `ground=True` says that it paints up to its edges, so that neighbours in a row keep a margin. `frames` are kept
+  off the slide's texts, and neighbours share the smallest of their `sizes`, which arrives in `context.sizes`.
 - A component with a `title` draws it with `draw_heading()` from `headings.py`, so that neighbours start at one height.
 - Raise `ComponentError` for what cannot be drawn well.
 - A drawing for `figure=` on a section slide has the same signature and one line in `SECTION_FIGURES` in `registry.py`.
@@ -277,6 +335,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 | Any other shape, from SVG path data | `paths.py` |
 | The detector's frame with its name tag | `frames.py` |
 | Pictures with a crop around a focus point | `pictures.py` |
+| A ground of its own up to the edges | `reach()`, `wishes()` in `grounds.py` |
 | Several texts on a grid | `draw_grid()` in `points.py` |
 | Texts side by side, long ones in wider columns | `text_columns()` in `columns.py` |
 | Many polygons or lines as one shape | `polygons()` in `polygons.py` |
