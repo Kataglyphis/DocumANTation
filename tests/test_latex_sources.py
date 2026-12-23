@@ -13,7 +13,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 UPDATE_SCRIPT = Path("md2pdfLib/presentation/scripts/update_own_sty.sh")
-EXAMPLE_HEADER = REPO_ROOT / "data" / "example" / "latex" / "main.tex"
+TABLE_CAPTIONS = "md2pdfLib/common/latex/table-captions.tex"
 
 
 @pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None, reason="needs a POSIX bash")
@@ -50,7 +50,10 @@ def test_update_own_sty_copies_from_the_submodules(tmp_path: Path):
     assert (copies / "smile.sty").is_file()
 
 
-def test_the_example_clears_pandocs_table_caption_setup():
-    """A document without a table caption leaves it unused, which fails the strict build."""
-    header = re.sub(r"(?<!\\)%.*", "", EXAMPLE_HEADER.read_text("utf-8"))
-    assert header.index("\\usepackage{caption}") < header.index("\\clearcaptionsetup{table}")
+@pytest.mark.parametrize("document", ["book", "example"])
+def test_a_document_clears_pandocs_table_caption_setup(document: str):
+    """Without a table caption nothing uses it, which fails the strict build."""
+    header = (REPO_ROOT / "data" / document / "latex" / "main.tex").read_text("utf-8")
+    assert f"\n\\input{{{TABLE_CAPTIONS}}}\n" in header
+    captions = re.sub(r"(?<!\\)%.*", "", (REPO_ROOT / TABLE_CAPTIONS).read_text("utf-8"))
+    assert captions.index("\\usepackage{caption}") < captions.index("\\clearcaptionsetup*{table}")
