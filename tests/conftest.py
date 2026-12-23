@@ -9,9 +9,11 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from film_fakes import FakeArtCraft
 from pptx_deck import MakeContext, content, write_deck
 from sphinx.cmd.build import build_main
 
+from md2pdfLib.film import artcraft
 from md2pdfLib.presentation.pptx.components import draw
 from md2pdfLib.presentation.pptx.context import Context
 from md2pdfLib.presentation.pptx.geometry import SLIDE
@@ -72,3 +74,11 @@ def context(tmp_path: Path) -> Iterator[MakeContext]:
             return Context(parts, "ppt/slides/slide1.xml", TONES[tone], SLIDE, tmp_path, draw)
 
         yield make
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeArtCraft:
+    """ArtCraft's programs replaced by one that answers like them and keeps every command."""
+    stand_in = FakeArtCraft()
+    monkeypatch.setattr(artcraft, "_run", stand_in)
+    return stand_in

@@ -44,6 +44,12 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
 
       Charts, counted dots, chips and other figures of a deck, and what each one is for.
 
+   .. grid-item-card:: Slides, pictures and films
+      :link: films
+      :link-type: doc
+
+      One way through it all: from the text to a deck with a cut-out, a film and its sound.
+
    .. grid-item-card:: The docs theme
       :link: docs-theme
       :link-type: doc
@@ -71,6 +77,7 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
    build-pipeline
    deck-components
    deck-figures
+   films
    docs-theme
    ci
    project-info

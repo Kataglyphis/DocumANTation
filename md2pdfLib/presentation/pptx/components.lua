@@ -227,5 +227,9 @@ return {
       local spec = to_spec(div)
       if spec then return marker(spec), false end
     end,
+    -- Pandoc would drop the film and keep its still.
+    Image = function(image)
+      if image.attributes.film then fail(image.src, "film= needs a ::: photo around the picture") end
+    end,
   },
 }

@@ -33,11 +33,15 @@ _PRESENTATION = "ppt/presentation.xml"
 
 
 def relate(parts: DeckParts, slide: str, kind: str, target: str, *, external: bool = False) -> str:
-    """The id of *slide*'s relationship to *target*, added when it is not there yet."""
+    """The id of *slide*'s relationship to *target*, added when it is not there yet.
+
+    *kind* is one of Office's own kinds, or the whole address of another one.
+    """
     part = rels_part(slide)
     rels = parts.read(part)
     mode = ' TargetMode="External"' if external else ""
-    link = f'Type="{REL_NS}/{kind}" Target={quoteattr(target)}{mode}/>'
+    kind = kind if "://" in kind else f"{REL_NS}/{kind}"
+    link = f'Type="{kind}" Target={quoteattr(target)}{mode}/>'
     if found := re.search(rf'Id="(rIdBrand\d+)" {re.escape(link)}', rels):
         return found.group(1)
     rel_id = f"rIdBrand{1 + max(map(int, _REL_ID_RE.findall(rels)), default=0)}"

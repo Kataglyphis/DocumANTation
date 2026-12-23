@@ -33,6 +33,7 @@ _SHARED_KEYS = ("author", "title", "subtitle")
 _DECK_KEYS = (
     *_SHARED_KEYS, "date", "toc-title",
     "cover", "cover-alt", "cover-box", "cover-focus", "cover-tag", "cover-text",
+    "opening", "opening-alt", "opening-still",
 )  # fmt: skip
 
 _SLIDE_MARKER_RE = re.compile(r"<!--Brand Slide (\{.*?\})-->", re.S)

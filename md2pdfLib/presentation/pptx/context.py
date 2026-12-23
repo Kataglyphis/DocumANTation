@@ -14,8 +14,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.content import Spec  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import Drawn  # noqa: E402
+from md2pdfLib.presentation.pptx.films import film_shape  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import SLIDE, Box  # noqa: E402
-from md2pdfLib.presentation.pptx.pictures import Picture, embed  # noqa: E402
+from md2pdfLib.presentation.pptx.pictures import Picture, Placement, embed  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import DeckParts  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 
@@ -63,6 +64,10 @@ class Context:
     def picture(self, path: str) -> Picture:
         """The picture file *path*, embedded in the deck once."""
         return embed(self.parts, self.slide, self.folder, path)
+
+    def film(self, path: str, still: Placement, alt: str) -> str:
+        """The film *path* on the place of its *still*, which it shows until somebody clicks it."""
+        return film_shape(self.parts, self.slide, self.folder, path, still, alt)
 
 
 Draw = Callable[[Spec, Box, Context], Drawn]

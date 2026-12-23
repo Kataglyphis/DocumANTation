@@ -36,6 +36,7 @@ Write each key on one line. `author` may hold a list, which becomes one line on 
 | `cover-focus` | The point that a crop must keep, as `"x,y"` in shares of the picture |
 | `cover-box`, `cover-tag` | A frame around what matters, as `"x,y,width,height"` in shares of the picture, and its name. It must stay in the visible part and off the title |
 | `cover-text` | `left` (the default) or `right`: the side of the text |
+| `opening`, `opening-still`, `opening-alt` | A [film over the title slide](films.md#6-the-film-on-its-slide), its last frame, and what it shows |
 | `toc-title` | The title of the contents slide, `Contents` by default |
 
 ## Slides
@@ -175,6 +176,8 @@ on the title, the caption, the source line or the page number stops the build. T
 | `fit=inset` | The whole picture inside the margins |
 | `crop="x,y,width,height"` | Only this part of it, with `wide` and `inset` |
 | `scrim=left` | On a dark slide the picture runs out into the slide. Also `right`; `top` lets the title run over a half; `bottom` shades the foot. Join two with a comma |
+
+`film=` beside `alt=` on the picture puts a [film](films.md#6-the-film-on-its-slide) in its place, with `wide` and `inset`.
 
 `data/deck/03-pictures.md` shows each of them.
 

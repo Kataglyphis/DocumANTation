@@ -249,6 +249,7 @@ def test_other_divs_pass_through():
             "::: table\n| A |\n| - |\n| 1 |\n\n: A caption\n:::\n",
             "::: table: a table has no caption here; use title= on a chart, or ::: source",
         ),
+        ("## A\n\n![x](a.png){film=a.mp4}\n", "film= needs a ::: photo around the picture"),
     ],
 )
 def test_a_malformed_component_stops_the_build(markdown: str, message: str):
