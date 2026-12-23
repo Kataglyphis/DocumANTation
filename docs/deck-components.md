@@ -124,11 +124,109 @@ An item takes one mark.
 
 | Div | Content | Attributes |
 | --- | --- | --- |
-| `table` | A pipe table; the first column is bold | `widths="2,3,3"` |
-| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight` |
+| `table` | A pipe table; the first column is bold | `widths="2,3,3"`, `emphasis` |
+| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight`, `base`, `target` |
+| `chart .stack` | Parts and their total, drawn as one bar | `title`, `unit`, `highlight` |
+| `scatter` | Points in a plane: name, state, x, y and perhaps a note | `title`, `x`, `y`, `unit`, `goal`, `corner`, `xmin`, `xmax`, `ymin`, `ymax` |
+| `dots` | Counted things as dots, in one of four styles | `title`, `style`, `highlight`, `all` |
+| `lanes` | A table of names and times; every lane repeats until the slowest is done | `title`, `unit`, `highlight`, `film`, `focus` |
+| `area` | Two amounts; the slide is the large one and one field is the small one | `ratio` |
 
-A chart shows every number as you wrote it, with your decimals. With two series the first bars carry their names, so
-there is no legend. `highlight` names the rows in the strong colour, separated by commas.
+A cell holds a plain number, and `unit` holds what stands behind it. A figure shows every number as you wrote it, with
+your decimals. `highlight` names the rows in the strong colour, separated by commas.
+
+#### Numbers
+
+In `stats`, a single `.accent` item is set larger than the others. A unit behind the number is set smaller, as in
+`**8.6 tokens/s**` or `**23 of 26**`. One item on a flat, wide place stands beside its text.
+
+#### Tables
+
+`emphasis=4` sets the numbers of the fourth column large and its words quiet. Bold words in a value cell get the
+accent colour, for example the best value of a row. Rows that open with the same bold word form a group, with lines
+only around it.
+
+#### Bars
+
+```markdown
+::: {.chart unit="%" target="100, Official" title="Speed (higher is better)"}
+| Model | Share |
+| --- | --- |
+| **Small** 11 instead of 10 ms | 91 |
+| **Large** 80 instead of 88 ms | 110 |
+:::
+```
+
+- A name with a bold head has the rest of its cell as a small note under it.
+- With two series the first bars carry their names, so there is no legend.
+- `base="13, At rest"` draws the start of every bar in grey. `target="100, Official"` draws a line to reach. Both need
+  one series, and a chart takes only one of them.
+- `{.chart .stack unit="$,€"}` takes one or two value columns, with a unit for each. The last row is the total, and
+  the build checks the sum.
+
+#### Points in a plane
+
+```markdown
+::: {.scatter x="Seconds for one answer" y="Right answers of 26" unit=s ymin=10 ymax=26 goal="Fast and right" corner=top-left}
+| Model | State | x | y | Note |
+| --- | --- | --- | --- | --- |
+| Large | old software | 44 | 20 | 25 W |
+| | new software | 33 | 22 | 24 W |
+| | [with more memory]{.key} | 23 | 23 | 25 W |
+:::
+```
+
+- It holds up to 5 items with up to 3 states each. An empty first cell continues the item above.
+- An arrow leads from each state to the next. The `.key` state is gold and has a dotted line, for a point that was
+  measured in another test.
+- The words find a free place beside their point. When there is none, change the bounds or shorten them.
+- `goal` tints the `corner` where a point should be: `top-left`, `top-right`, `bottom-left` or `bottom-right`.
+
+#### Counted dots
+
+| `style` | Content | Example row or item |
+| --- | --- | --- |
+| `rows` (default) | A table: name, count, all, and perhaps a note | `\| Large \| 22 \| 26 \| 85 % \|` |
+| `line` | A list of groups; `all` must be their sum | `- [7]{.key} no answer` |
+| `square` | A table of shares, one square of 100 dots per cell | `\| Idle \| 1 % \| 3 to 4.5 % \|` |
+| `field` | A list of two counts: how many down, how many across | `- **4** instructions per cycle` |
+
+In a `line` a group is `.key`, `.key-open`, `.open`, `.idle` or, without a mark, solid. A row holds at most 120 dots.
+
+#### Lanes
+
+```markdown
+::: {.lanes unit=ms highlight="With both" film=photo.jpg focus="0.5,0.3" title="One block is one picture"}
+| Setting | Time |
+| --- | --- |
+| Old software | 240 |
+| New software | 100 |
+| With both | 40 |
+:::
+```
+
+A lane is as long as the slowest time. Solid blocks are finished, the dashed one is not. `film` puts the picture at
+the start of every finished block, so that they can be counted. The slowest of 2 to 6 lanes must take at least twice
+the fastest time.
+
+#### An area to scale
+
+```markdown
+## The fast memory is small {tone=deep}
+
+::: {.area ratio=800}
+- **2.4\ GB** my language model
+- [**3\ MB**]{.key} the fast memory
+
+::: {.points columns=3}
+- **To scale** One field of the slide is the memory.
+:::
+:::
+```
+
+`ratio` says how many times the small amount fits into the large one, from 200 to 4000. The grid covers the whole
+slide and leaves out the fields behind words. The figure needs the slide for itself; one `points` block may stand
+inside it.
 
 ## What stops the build
 

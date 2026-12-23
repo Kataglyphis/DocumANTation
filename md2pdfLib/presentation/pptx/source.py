@@ -31,16 +31,21 @@ def _style(tone: Tone) -> Style:
     return Style(SIZE, tone.muted, pitch=1.23, code=tone.muted)
 
 
-def source_top(spec: Spec, tone: Tone) -> int:
-    """The y above which a slide's content must end; the line grows upwards."""
-    spec.holds(Prose)
-    spec.takes()
-    style = _style(tone)
-    lines = wrap(spec.runs(), style, SOURCE_CX)
+def source_lines(spec: Spec, tone: Tone) -> list[int]:
+    """The width of every line of the source."""
+    lines = wrap(spec.runs(), _style(tone), SOURCE_CX)
     if lines is None or len(lines) > MAX_LINES:
         raise ComponentError(
             f"the source '{plain(spec.runs())[:40]}…' needs more than {MAX_LINES} lines"
         )
+    return lines
+
+
+def source_top(spec: Spec, tone: Tone) -> int:
+    """The y above which a slide's content must end; the line grows upwards."""
+    spec.holds(Prose)
+    spec.takes()
+    style, lines = _style(tone), source_lines(spec, tone)
     return FOOT_BASELINE - (len(lines) - 1) * style.line - style.ascent
 
 

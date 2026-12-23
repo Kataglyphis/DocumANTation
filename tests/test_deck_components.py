@@ -114,7 +114,7 @@ def test_the_registry_and_the_filter_know_the_same_names():
         (source("word " * 80), "needs more than 2 lines"),
         (listed("cards", item("A", "", span="3"), columns="2"), "spans 3 of 2 columns"),
         (listed("cards", item("Long", "word " * 1800)), "does not fit"),
-        (listed("stats", item("far too many words for one line of numbers"), columns="4"), "long"),
+        (listed("stats", item("far too many words for one line " * 3), columns="4"), "long"),
         (table("cards", ["A"], ["b"]), "holds only a list, not a table"),
         (listed("table", item("A")), "holds only a table, not a list"),
         (listed("points", item("A"), columns="none"), "columns=none is no number"),
@@ -208,8 +208,10 @@ def test_a_head_with_markup_characters_stays_well_formed(tmp_path: Path):
 
 
 def test_every_number_of_one_component_has_one_size(context: MakeContext):
-    shapes = draw(SAMPLES["stats"], BOX, context()).shapes
-    assert len({size for size in _sizes(shapes) if size > 1600}) == 1
+    numbers = item("9"), item("23 of 26", "right"), item("4 ms", "each")
+    [drawn] = draw(listed("stats", *numbers), BOX, context()).shapes
+    [size] = _sizes([named(drawn, f"Number {name}") for name in ("9", "23 of 26", "4 ms")])
+    assert _sizes([named(drawn, "Unit 4 ms")]) == {size // 2}, "the unit is quieter"
 
 
 def test_a_flow_has_one_station_per_step_on_its_line(context: MakeContext):
@@ -251,7 +253,7 @@ def test_components_fill_the_slide_between_the_title_and_the_foot(tmp_path: Path
 
 
 def _chart(**attrs: str) -> Spec:
-    return table("chart", ["", "a"], ["x", "1"], **attrs)
+    return table("chart", ["", "a"], ["x", "1"], ["y", "2"], ["z", "3"], **attrs)
 
 
 def test_height_weights_split_the_slide(context: MakeContext):
