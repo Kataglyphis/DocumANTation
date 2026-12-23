@@ -54,15 +54,11 @@ def beamer() -> BuildConfig:
             "-t",
             "beamer",
             "--template",
-            "md2pdfLib/presentation/pandoc/awesome-beamer-template.tex",
+            "md2pdfLib/presentation/pandoc/beamer-template.tex",
+            "--lua-filter",
+            "md2pdfLib/presentation/latex/slides.lua",
             "--lua-filter",
             BRAND_DIVS_FILTER,
-            "-V",
-            "themeoptions:english",
-            "-V",
-            "titlegraphic:data/presentation/images/title-background.jpg",
-            "-V",
-            "themeoptions:coloraccent=myGreenAccent",
         ],
     )
 

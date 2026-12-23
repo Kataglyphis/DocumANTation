@@ -18,8 +18,15 @@
   a contents slide with one frame per slide, section slides with a number, a sentence and a picture, and a closing
   slide for links. `cards` lost their boxes, tables their filled head and content slides their rule and grey bar. A
   deck written before gets the look without a change.
+- The Beamer slides have the look of the PowerPoint decks: five tones, a cover, a contents slide with one frame per
+  slide, numbered sections, quiet panels and a contact slide. They come from our own theme, `beamerthemebrand`,
+  which replaces `awesome-beamer`. Headings take `tone`, `picture`, `focus`, `line` and `layout=closing`, and
+  `::: source` sets the source line. The metadata key `background` is now `cover`.
+- Fix the `beamer` and `demo` targets: the old theme's closing slide loaded a deleted picture, so no PDF came out.
 - Fix the step that copies the old Beamer theme into the TeX tree: it looked in a folder that no longer exists.
 - Fix the strict build of `example`: Pandoc's setup for table captions counted as a warning in a document without one.
+- Slides render `warning`, `tip`, `note` and `important` as blocks; before, beamer did not know them or took them for
+  speaker notes. `::: {.column width="58%"}` now works on slides.
 - A deck's headings take attributes such as `{tone=night}`, and `points` sets text with one large lead. An unknown
   attribute or mark now stops the build. Slide titles are no longer numbered.
 - Fix the PowerPoint decks' content types. A title image had none, so strict readers such as python-pptx refused the

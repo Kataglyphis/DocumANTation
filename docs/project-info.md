@@ -29,7 +29,8 @@ nerdctl run --rm --entrypoint "" -v "$(pwd):/repo" -w /repo pandoc_all \
 
 The `pandoc_all` container image carries everything the builds need: chiefly `pandoc` for the
 Markdown conversion and TeX Live/LuaLaTeX for the PDFs, plus the `awesome-beamer` and `smile`
-presentation-theme submodules.
+presentation-theme submodules. No target loads these two any more; `update_own_sty.sh` copies them
+into a local TeX tree.
 
 | Component | Version | Source |
 | --- | --- | --- |

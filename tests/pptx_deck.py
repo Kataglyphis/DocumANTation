@@ -191,14 +191,19 @@ def _luminance(color: str) -> float:
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
+def ratio(one: str, other: str) -> float:
+    """The WCAG contrast of two bare hex colours."""
+    pair = _luminance(one), _luminance(other)
+    return (max(pair) + 0.05) / (min(pair) + 0.05)
+
+
 def contrast(color: str, background: str) -> float:
     """The WCAG contrast of an OOXML colour, theme slot or literal, on a brand colour."""
     slots = {slot: value.lstrip("#") for slot, value in theme_colors(brand_tokens()).items()}
     found = re.search(r'<a:(schemeClr|srgbClr) val="(\w+)"', color)
     assert found, color
     tag, value = found.groups()
-    pair = _luminance(slots[value] if tag == "schemeClr" else value), _luminance(background)
-    return (max(pair) + 0.05) / (min(pair) + 0.05)
+    return ratio(slots[value] if tag == "schemeClr" else value, background)
 
 
 # Components

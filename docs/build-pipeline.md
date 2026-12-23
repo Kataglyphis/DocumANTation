@@ -15,11 +15,8 @@ Every auxiliary tool runs inside `data/out/`, so nothing is written next to the 
 
 ## Presentation
 
-`beamer` uses Pandoc's own PDF flow:
-
-1. Update the local Beamer theme copy.
-2. Run Pandoc with the custom Beamer template.
-3. Pandoc repeats the LuaLaTeX passes until the PDF is stable.
+`beamer` uses Pandoc's own PDF flow: Pandoc runs two Lua filters and our Beamer template, and calls
+LuaLaTeX until the PDF is stable ([Beamer slides](#beamer-slides)).
 
 `pptx` renders the same markdown as a PowerPoint deck:
 
@@ -52,6 +49,44 @@ The deck must look right in viewers that never re-lay it out:
   PowerPoint demands a repair.
 - Pandoc's repeated `cNvPr` ids within a slide are renumbered, because ECMA-376 requires them
   unique.
+
+### Beamer slides
+
+`beamer` and `demo` have the look of the PowerPoint slides: the same five tones, cover, contents,
+sections, closing slide and code box. `data/presentation/demo/` shows every tone and block.
+
+A heading takes the attributes of [a deck's heading](deck-components.md#slides), and the cover the
+same keys as `deck.yml`, here in `md2pdfLib/presentation/pandoc/metadata.yml`. A mistake stops the
+build with the name of the slide. These points differ from PowerPoint:
+
+- `source` is the only component. `points`, `cards`, `chart` and the others are PowerPoint only, and
+  so is `figure` on a section.
+- Name a picture from its Markdown file or from the root of the repository.
+- `note`, `warning`, `tip` and `important` become a quiet panel with a coloured head, as do a
+  `###` heading, `block`, `alertblock`, `examples` and the theorem classes.
+- `::: {.column width="58%"}` sets a column's width. Without it the columns are equally wide.
+- ` ```python {.listing title="greet.py" linenos=true} ` names a code box and counts its lines.
+  Code shrinks from 14 pt to 8 pt until it fits.
+- The last slide, "Keep in contact", lists the `\contact{label}{text}{address}` lines of the
+  preset's header, `data/presentation/latex/main.tex`. Without such a line the slide is left out.
+
+The theme `brand` is in `md2pdfLib/presentation/latex/`, which the build script puts on `TEXINPUTS`:
+
+| File | Holds |
+| --- | --- |
+| `slides.lua` | The attributes, the cover, `source`, tables and the size of code |
+| `beamerthemebrand.sty` | The slides without a text block: cover, contents, sections, contact |
+| `beamercolorthemebrand.sty` | `\slidetone{night}`, which turns every colour of a slide |
+| `beamerfontthemebrand.sty` | The font sizes, and text that shrinks to its room |
+| `beamerouterthemebrand.sty` | The title, the source line and the page number |
+| `beamerinnerthemebrand.sty` | Lists, panels, tables, figures and the code box |
+
+- Give every measure in `\slidept`, a 720th of the slide's width. That is one point of a PowerPoint
+  slide, so both formats take the same number.
+- The tones come from `md2pdfLib/presentation/tone_table.py`. `style/generate_style.py --write` puts
+  them into `brand-tones.tex`, and `--check` finds a drift.
+- Pandoc runs LuaLaTeX up to four times while a `.toc` exists. The contents slide does not read it,
+  so the theme deletes it and two runs are enough.
 
 ### The pptx package
 

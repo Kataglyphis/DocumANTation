@@ -1,0 +1,119 @@
+\ProvidesPackage{beamerinnerthemebrand}[Lists, blocks, tables and code of the brand slides]
+\RequirePackage{tcolorbox}
+\tcbuselibrary{breakable,skins}
+
+% Lists and paragraphs -----------------------------------------------------------------------------
+
+% The label starts at the text's edge; one too wide for its place hangs into the margin.
+\newcommand{\slide@label}[1]{%
+  \setbox0=\hbox{#1\hskip4\slidept}%
+  \ifdim\wd0>18\slidept \box0 \else \hbox to 18\slidept{\unhbox0\hfil}\fi}
+\setbeamertemplate{itemize items}{\slide@label{\textbullet}}
+\setbeamertemplate{enumerate item}{\slide@label{\insertenumlabel.}}
+\setbeamertemplate{enumerate subitem}{\slide@label{\insertsubenumlabel.}}
+\setbeamertemplate{enumerate subsubitem}{\slide@label{\insertsubsubenumlabel.}}
+\setbeamerfont{item}{size=}
+\newcommand{\slide@indent}{18\slidept}
+\newcommand{\slide@list}{%
+  \setlength{\leftmargin}{\slide@indent}\setlength{\labelwidth}{18\slidept}\setlength{\labelsep}{0pt}%
+  \setlength{\topsep}{0pt}\setlength{\itemsep}{0pt}\setlength{\parsep}{\parskip}}
+% The template loads parskip after the theme, and that package sets the lists its own way.
+\AtBeginDocument{%
+  \setlength{\parskip}{6\slidept}%
+  \let\@listi\slide@list \let\@listI\slide@list \let\@listii\slide@list \let\@listiii\slide@list
+  \def\tightlist{}% pandoc's own takes the space between the points away
+  \frenchspacing
+}
+
+% Blocks, theorems and admonitions are quiet panels ------------------------------------------------
+
+% A box keeps its distance to what stands above it; beamer starts a column with a negative skip.
+\newcommand{\slide@beforebox}{%
+  \par
+  \ifdim\lastskip<0pt\else\addvspace{\dimexpr14\slidept-\parskip\relax}\fi
+  \nointerlineskip \lineskip=0pt \noindent}
+
+\newtcolorbox{slidepanel}[2]{%
+  enhanced, frame hidden, sharp corners, boxrule=0pt, boxsep=0pt,
+  left=12\slidept, right=12\slidept, top=9\slidept, bottom=9\slidept,
+  before=\slide@beforebox, after skip=8\slidept,
+  colback=slidePanel, coltext=slideStrong, coltitle=#1,
+  before upper={\setlength{\parskip}{4\slidept}\slide@panelhead{#1}{#2}\usebeamerfont{block body}},
+}
+\newcommand{\slide@panelhead}[2]{%
+  \ifblank{#2}{}{{\usebeamerfont{block title}\color{#1}#2\par}}}
+
+\setbeamertemplate{block begin}{\begin{slidepanel}{slideTitle}{\insertblocktitle}}
+\setbeamertemplate{block end}{\end{slidepanel}}
+\setbeamertemplate{block alerted begin}{\begin{slidepanel}{slideAlert}{\insertblocktitle}}
+\setbeamertemplate{block alerted end}{\end{slidepanel}}
+\setbeamertemplate{block example begin}{\begin{slidepanel}{slideFigure}{\insertblocktitle}}
+\setbeamertemplate{block example end}{\end{slidepanel}}
+\setbeamertemplate{theorems}[normal font]
+\setbeamertemplate{proof begin}{\begin{block}{\let\@addpunct\@gobble\insertproofname}}
+\setbeamertemplate{proof end}{\end{block}}
+\setbeamertemplate{qed symbol}{\color{slideFigure}\rule{5\slidept}{5\slidept}}
+
+\setbeamertemplate{bibliography item}[text]
+
+% Quotes, captions and footnotes -------------------------------------------------------------------
+
+\renewenvironment<>{quote}{%
+  \begin{actionenv}#1\par\usebeamerfont{quote}\usebeamercolor[fg]{quote}%
+  \leftskip=18\slidept \rightskip=18\slidept plus 1fil\relax
+  % A list in the quote starts from the margin, not from \leftskip.
+  \advance\@totalleftmargin18\slidept \advance\linewidth-36\slidept}{\par\end{actionenv}}
+\AtBeginDocument{\ifcsname captionsetup\endcsname\captionsetup{labelformat=empty,labelsep=none}\fi}
+\setbeamertemplate{caption}{\insertcaption\par}
+% A picture leaves room for the title above it and its caption below.
+\newcommand{\slidepicturemax}{0.58\paperheight}
+\setbeamertemplate{footnote}{%
+  \parindent=0pt \parskip=0pt \raggedright \leavevmode\insertfootnotemark\,\insertfootnotetext\par}
+\renewcommand{\footnoterule}{%
+  \kern-4\slidept{\color{slideMuted}\hrule width 60\slidept height 0.4pt}\kern4\slidept}
+
+% Tables: quiet heads and hairlines ----------------------------------------------------------------
+
+\newcommand{\slidehairline}{\noalign{\color{slideLine}\hrule height 0.4pt}}
+\AtBeginDocument{%
+  \ifcsname longtable\endcsname
+    \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt plus 1fill}%
+    \setlength{\LTpre}{0pt}\setlength{\LTpost}{0pt}%
+    \renewcommand{\arraystretch}{1.6}%
+    \renewcommand{\toprule}{}\renewcommand{\bottomrule}{}%
+    \renewcommand{\midrule}{\slidehairline}%
+    \AtBeginEnvironment{longtable}{\footnotesize}%
+  \fi
+}
+\newcommand{\slidetablehead}[1]{{\scriptsize\color{slideMuted}#1}}
+
+% Code: the brand's box, with the listing's name as its first line -----------------------------------
+
+\newcommand{\slide@codetitle}{}
+\newcommand{\slidelisting}[1]{\gdef\slide@codetitle{#1}}
+\newcommand{\slide@codehead}{%
+  \ifx\slide@codetitle\@empty\else
+    {\scriptsize\bfseries\color{nightMuted}\slide@codetitle\par}\kern4\slidept
+    \gdef\slide@codetitle{}%
+  \fi}
+
+\input{brand-code-block.tex}
+% The box of presentation/pptx/style_code.py, whose millimetres are points on this smaller paper.
+\brandCodeBox{boxrule=1.3\slidept, arc=5.67\slidept,
+  left=8.5\slidept, right=8.5\slidept, top=8.5\slidept, bottom=8.5\slidept,
+  before=\slide@beforebox, after skip=8\slidept, before upper=\slide@codehead}
+% The frame option "code" is the size of its code, which slides.lua picks to fill the slide.
+\newcommand{\slide@codesize}{12}
+\define@key{beamerframe}{code}{\def\slide@codesize{#1}}
+\apptocmd{\beamer@reseteecodes}{\def\slide@codesize{12}}{}{}
+\newcommand{\brandCodeFontSize}{\slidefont{\slide@codesize}{1.2}}
+% Pandoc's highlighting macros come after the theme and would win over an earlier definition.
+\RequirePackage{fvextra}
+\AtBeginDocument{%
+  \input{brand-code-inner.tex}%
+  \renewcommand{\theFancyVerbLine}{\slidefont{9}{1}\color{nightMuted}\arabic{FancyVerbLine}}%
+}
+% Numbered lines move in, or their numbers stand outside the box.
+\let\slide@fvnumbers\KV@FV@numbers
+\renewcommand{\KV@FV@numbers}[1]{\slide@fvnumbers{#1}%
+  \ifstrequal{#1}{left}{\def\FV@XLeftMargin{18\slidept}\def\FV@NumberSep{8\slidept}}{}}

@@ -51,6 +51,7 @@ the sheets below. Edit one, then run `--write`.
 | --- | --- |
 | `md2pdfLib/style/brand-colors.tex` | LaTeX: `brandAccent`, `brandLink`, plus `greenAccent`/`myGreenAccent`/`basecolor`/`linkcolor` aliases |
 | `md2pdfLib/style/brand-fonts.tex` | LaTeX: `\brandSetMainFont`, `\brandSetMonoFont` |
+| `md2pdfLib/style/brand-tones.tex` | The Beamer theme: each part of a slide on each of the five tones, `nightTitle` for example, from the table that the PowerPoint slides read (`md2pdfLib/presentation/tone_table.py`) |
 | `md2pdfLib/style/brand-identity.tex` | LaTeX: `\brandName`, `\brandEmail`, `\brandGithub`, `\brandUrl`, `\brandInstitute`, plus the `\myname` / `\myurl` / `\githubBase` aliases the book class and beamer header already used |
 | `md2pdfLib/pandoc/base.yml`, `md2pdfLib/presentation/pandoc/metadata.yml`, `md2pdfLib/example/pandoc/metadata.yml` | Pandoc: `author`, `mainfont`, `monofont`, `monofontoptions`, `linkcolor`, `urlcolor`, `citecolor` — plus `institute` on the presentation only (between `# generated:brand:` markers) |
 | `sphinx-kataglyphis-theme/.../_static/css/custom.css` | Web: the palette as `--brand-*`, the roles as `--kg-*` (between `/* generated:brand-tokens: */` markers) |
@@ -197,12 +198,8 @@ These values live with their document, not in `brand.json`:
 - Neutral greys and blacks for CV body text and headings.
 - `fonts.mono` names a TeX font (Latin Modern Mono) and is **not** emitted to CSS, because no
   browser has it; the web keeps the generic monospace stack.
-- `md2pdfLib/third_party/smile/` is a vendored upstream theme (its own submodule), left alone. Its
-  semantic palette (red/blue/…) is not brand; the beamer template remaps only its generic `green`
-  to `brandAccentDeep`, because the `examples` blocks use it in a brand-identity role. smile's
-  `listings` option (88 lines of `lstdefinestyle` code) is **never activated**:
-  `beamerthemeawesome.sty` does not pass `[listings]` to `\RequirePackage{smile}`, so that module
-  is dead code in the vendored submodule.
+- `md2pdfLib/third_party/awesome-beamer` and `smile` are vendored upstream themes (submodules), left
+  alone. No target loads them.
 
 `shadecolor` is no longer per-document: `brand-colors.tex` defines it as `brandSyntaxBg` (the dark
 syntax palette bg, `#0d1117`), so every document shares one code-block background.

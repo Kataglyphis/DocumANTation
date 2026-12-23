@@ -1,0 +1,32 @@
+\ProvidesPackage{beamercolorthemebrand}[The five tones of the brand slides]
+\input{brand-tones.tex}
+
+% \slidetone{night} colours a slide; everything on it uses only the names slideTitle, slidePanel, ...
+\newcommand{\slidetone}[1]{%
+  \ifcsname slidetone@#1\endcsname\else
+    \PackageError{brand}{Unknown tone "#1"; use \slidetones}{}%
+  \fi
+  \@for\slide@part:=\slidetoneparts\do{\colorlet{slide\slide@part}{#1\slide@part}}%
+}
+\slidetone{white}
+
+\setbeamercolor{normal text}{fg=slideStrong, bg=slideBackground}
+\setbeamercolor{structure}{fg=slideFigure}
+\setbeamercolor{alerted text}{fg=slideFigure}
+\setbeamercolor{frametitle}{fg=slideTitle}
+\setbeamercolor{item}{fg=slideFigure}
+\setbeamercolor{caption name}{fg=slideMuted}
+\setbeamercolor{caption}{fg=slideMuted}
+\setbeamercolor{footnote}{fg=slideMuted}
+\setbeamercolor{footnote mark}{fg=slideFigure}
+\setbeamercolor{quote}{fg=slideMuted}
+\setbeamercolor{bibliography entry author}{fg=slideStrong}
+\setbeamercolor{bibliography entry title}{fg=slideStrong}
+\setbeamercolor{bibliography entry location}{fg=slideStrong}
+\setbeamercolor{bibliography entry note}{fg=slideStrong}
+\setbeamercolor{block title}{fg=slideTitle}
+\setbeamercolor{block title alerted}{fg=slideAlert}
+\setbeamercolor{block title example}{fg=slideFigure}
+
+% Without this the text of a dark slide keeps the colour of the slide before it.
+\AtBeginEnvironment{beamer@framepauses}{\usebeamercolor[fg]{normal text}}

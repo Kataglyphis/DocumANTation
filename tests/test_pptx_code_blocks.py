@@ -248,12 +248,13 @@ def test_the_box_uses_only_brand_colours():
 # The box against the one it copies
 
 CODE_BOX_TEX = REPO_ROOT / "md2pdfLib" / "common" / "latex" / "brand-code-block.tex"
-SLIDES_TEX = REPO_ROOT / "data" / "presentation" / "latex" / "main.tex"
+SLIDES_STY = REPO_ROOT / "md2pdfLib/presentation/latex/beamerinnerthemebrand.sty"
 
 
 def _tex_length(path: Path, key: str, unit: str) -> float:
     # Strip comments first: one documents the book's `top=2.5mm`, which would match first.
     body = re.sub(r"(?<!\\)%.*", "", path.read_text("utf-8"))
+    body = body[body.index("\\brandCodeBox{") :] if "\\brandCodeBox{" in body else body
     match = re.search(rf"\b{key}=([\d.]+){unit}\b", body)
     assert match is not None, f"no {key}=<n>{unit} in {path.name}"
     return float(match.group(1))
@@ -264,8 +265,17 @@ def test_the_box_geometry_matches_the_beamer_tcolorbox():
     assert _tex_length(CODE_BOX_TEX, "arc", "mm") * EMU_PER_MM == BOX_ARC_EMU
     for side in ("left", "right", "top", "bottom"):
         assert _tex_length(CODE_BOX_TEX, side, "mm") * EMU_PER_MM == BOX_PAD_EMU, side
-    # The rule is the slides' override, not the shared default.
-    assert round(_tex_length(SLIDES_TEX, "boxrule", "pt") * EMU_PER_POINT) == BOX_LINE_EMU
+
+
+def test_the_slides_of_both_formats_have_the_same_code_box():
+    """The beamer theme counts in points of a PowerPoint slide, so the values are the same."""
+    unit = r"\\slidept"
+    assert round(_tex_length(SLIDES_STY, "boxrule", unit) * EMU_PER_POINT) == BOX_LINE_EMU
+    near = EMU_PER_POINT * 0.01
+    assert abs(_tex_length(SLIDES_STY, "arc", unit) * EMU_PER_POINT - BOX_ARC_EMU) < near
+    for side in ("left", "right", "top", "bottom"):
+        padding = _tex_length(SLIDES_STY, side, unit) * EMU_PER_POINT
+        assert abs(padding - BOX_PAD_EMU) < near, side
 
 
 # The deck

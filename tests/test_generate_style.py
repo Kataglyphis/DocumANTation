@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from md2pdfLib.presentation.pptx.tones import SLOT_COLORS
+from style import generate_style
 from style.generate_style import (
     BRAND_CSS,
     BRAND_JSON,
@@ -30,6 +31,7 @@ from style.generate_style import (
     render_css_block,
     render_latex,
     render_latex_fonts,
+    render_latex_tones,
     render_pygments_module,
     render_syntax_theme,
     render_tokens_json,
@@ -170,10 +172,38 @@ def test_latex_defines_the_shared_link_colour():
     assert "\\colorlet{linkcolor}{brandLink}" in out
 
 
-def test_latex_defines_accent_deep_for_the_beamer_examples_remap():
-    # The slide template remaps smile's `green` to brandAccentDeep for `examples` blocks.
+def test_latex_defines_the_deep_accent():
+    # The admonitions of the book and the portfolio's theme read it.
     out = render_latex(BRAND)
     assert "\\definecolor{brandAccentDeep}{HTML}{145A3C}" in out
+
+
+def test_latex_names_every_part_of_every_slide_tone():
+    """The beamer theme builds these names, so a missing one is an undefined colour there."""
+    out = render_latex_tones(load_brand())
+    tones = re.search(r"\\slidetones\}\{(.+)\}", out)
+    parts = re.search(r"\\slidetoneparts\}\{(.+)\}", out)
+    assert tones and parts
+    assert "#" not in out
+    for tone in tones[1].split(", "):
+        assert f"\\csname slidetone@{tone}\\endcsname" in out
+        for part in parts[1].split(","):
+            assert f"\\definecolor{{{tone}{part}}}{{HTML}}" in out
+
+
+def test_check_finds_a_slide_tone_changed_by_hand(tmp_path, monkeypatch, capsys):
+    """PowerPoint and LaTeX share one table; a hand edit on the LaTeX side splits them."""
+    copy = tmp_path / "brand-tones.tex"
+    monkeypatch.setattr(generate_style, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(
+        generate_style, "desired_outputs", lambda: {copy: render_latex_tones(load_brand())}
+    )
+    monkeypatch.setattr("sys.argv", ["generate_style.py", "--check"])
+    copy.write_text(render_latex_tones(load_brand()), encoding="utf-8")
+    assert generate_style.main() == 0
+    copy.write_text(copy.read_text("utf-8").replace("0D1410", "000000", 1), encoding="utf-8")
+    assert generate_style.main() == 1
+    assert "brand-tones.tex" in "".join(capsys.readouterr())
 
 
 def test_latex_fonts_are_safe_to_input_twice():
@@ -310,6 +340,7 @@ def test_repo_brand_json_renders_every_target():
     assert {
         "brand-colors.tex",
         "brand-fonts.tex",
+        "brand-tones.tex",
         "brand.tokens.json",
         "base.yml",
         "metadata.yml",

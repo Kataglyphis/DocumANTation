@@ -30,57 +30,13 @@ $endfor$
 ]{$documentclass$}
 
 $if(beamer)$
-$if(background-image)$
-\usebackgroundtemplate{%
-  \includegraphics[width=\paperwidth]{$background-image$}%
-}
-% In beamer background-image does not work well when other images are used, so this is the workaround
-\pgfdeclareimage[width=\paperwidth,height=\paperheight]{background}{$background-image$}
-\usebackgroundtemplate{\pgfuseimage{background}}
-$endif$
 \usepackage{pgfpages}
-\setbeamertemplate{caption}[numbered]
-\setbeamertemplate{caption label separator}{: }
-\setbeamercolor{caption name}{fg=normal text.fg}
-\beamertemplatenavigationsymbols$if(navigation)$$navigation$$else$empty$endif$
 $for(beameroption)$
 \setbeameroption{$beameroption$}
 $endfor$
 % Prevent slide breaks in the middle of a paragraph
 \widowpenalties 1 10000
 \raggedbottom
-$if(section-titles)$
-\setbeamertemplate{part page}{
-  \centering
-  \begin{beamercolorbox}[sep=16pt,center]{part title}
-    \usebeamerfont{part title}\insertpart\par
-  \end{beamercolorbox}
-}
-\setbeamertemplate{section page}{
-  \centering
-  \begin{beamercolorbox}[sep=12pt,center]{part title}
-    \usebeamerfont{section title}\insertsection\par
-  \end{beamercolorbox}
-}
-\setbeamertemplate{subsection page}{
-  \centering
-  \begin{beamercolorbox}[sep=8pt,center]{part title}
-    \usebeamerfont{subsection title}\insertsubsection\par
-  \end{beamercolorbox}
-}
-\AtBeginPart{
-  \frame{\partpage}
-}
-\AtBeginSection{
-  \ifbibliography
-  \else
-    \frame{\sectionpage}
-  \fi
-}
-\AtBeginSubsection{
-  \frame{\subsectionpage}
-}
-$endif$
 $endif$
 $if(beamerarticle)$
 \usepackage{beamerarticle} % needs to be loaded first
@@ -115,19 +71,9 @@ $endif$
 $-- Set Beamer theme before user font settings so they can override theme
 $if(beamer)$
 $if(theme)$
-$-- Brand colors — single source of truth: style/brand.json. Must be defined
-$-- before \usetheme so the theme can reference them.
+$-- The theme reads the brand's colours, so they come first.
 \input{brand-colors.tex}
 \usetheme[$for(themeoptions)$$themeoptions$$sep$,$endfor$]{$theme$}
-$-- The awesome theme loads `smile`, whose palette defines a generic `green`
-$-- (#26a269) used for `examples` blocks. Point it at the brand's deep green:
-$-- dark enough to stay readable in that role, where the accent (#6af0ad) is a
-$-- light mint and would not be. (This used to be brandLink, back when the link
-$-- colour was itself a dark green -- the link is ocean now, and example blocks
-$-- should stay green.) Must come after \usetheme, since smile defines `green`
-$-- when the theme loads it. The rest of smile's palette (red/blue/…) is
-$-- semantic, not brand, and is left alone.
-\colorlet{green}{brandAccentDeep}
 $endif$
 $if(colortheme)$
 \usecolortheme{$colortheme$}
@@ -296,6 +242,7 @@ $if(beamer)$
 \usepackage{caption}
 % Make caption package work with longtable
 \makeatletter
+\@ifundefined{c@none}{\newcounter{none}}{}% pandoc's tables without a caption count here
 \def\fnum@table{\tablename~\thetable}
 \makeatother
 $else$
@@ -313,12 +260,13 @@ $if(graphics)$
 \usepackage{graphicx}
 \makeatletter
 \def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
-\def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+\def\maxheight{\ifdim\Gin@nat@height>\slidepicturemax\slidepicturemax\else\Gin@nat@height\fi}
 \makeatother
 % Scale images if necessary, so that they will not overflow the page
 % margins by default, and it is still possible to overwrite the defaults
 % using explicit options in \includegraphics[width, height, ...]{}
 \setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+\providecommand{\pandocbounded}[1]{#1}
 % Set default figure placement to htbp
 \makeatletter
 \def\fps@figure{htbp}
@@ -457,6 +405,8 @@ $endif$
 $for(header-includes)$
 $header-includes$
 $endfor$
+$-- slides.lua: the cover and the look of the section slides
+$slide-setup$
 \ifLuaTeX
   \usepackage{selnolig}  % disable illegal ligatures
 \fi
@@ -512,18 +462,8 @@ $endif$
 $if(keywords)$
   pdfkeywords={$for(keywords)$$keywords$$sep$, $endfor$},
 $endif$
-$if(colorlinks)$
-  colorlinks=true,
-  linkcolor={$if(linkcolor)$$linkcolor$$else$Maroon$endif$},
-  filecolor={$if(filecolor)$$filecolor$$else$Maroon$endif$},
-  citecolor={$if(citecolor)$$citecolor$$else$Blue$endif$},
-  urlcolor={$if(urlcolor)$$urlcolor$$else$Blue$endif$},
-$else$
-$if(boxlinks)$
-$else$
-  hidelinks,
-$endif$
-$endif$
+$-- The tone of a slide decides the colour of its links, so the metadata's linkcolor has no say.
+  colorlinks=true, linkcolor=slideLink, filecolor=slideLink, citecolor=slideLink, urlcolor=slideLink,
   pdfcreator={LaTeX via pandoc}}
 
 $if(title)$
@@ -547,12 +487,6 @@ $if(beamer)$
 $if(institute)$
 \institute{$for(institute)$$institute$$sep$ \and $endfor$}
 $endif$
-$if(titlegraphic)$
-\titlegraphic{\includegraphics$if(titlegraphicoptions)$[$for(titlegraphicoptions)$$titlegraphicoptions$$sep$, $endfor$]$endif${$titlegraphic$}}
-$endif$
-$if(logo)$
-\logo{\includegraphics{$logo$}}
-$endif$
 $endif$
 
 \begin{document}
@@ -561,7 +495,7 @@ $if(has-frontmatter)$
 $endif$
 $if(title)$
 $if(beamer)$
-\frame{\titlepage}
+\titleslide
 $else$
 \maketitle
 $endif$
@@ -581,12 +515,7 @@ $if(toc-title)$
 \renewcommand*\contentsname{$toc-title$}
 $endif$
 $if(beamer)$
-\begin{frame}[allowframebreaks]
-$if(toc-title)$
-  \frametitle{$toc-title$}
-$endif$
-  \tableofcontents[hideallsubsections]
-\end{frame}
+\contentsslide{$toc-title$}
 $else$
 {
 $if(colorlinks)$
@@ -649,4 +578,5 @@ $for(include-after)$
 $include-after$
 
 $endfor$
+\lastslides
 \end{document}

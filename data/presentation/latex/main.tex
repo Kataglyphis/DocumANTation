@@ -1,36 +1,5 @@
-\usepackage{tcolorbox}
-\tcbuselibrary{breakable,skins}
-
-% Brand colors — single source of truth: style/brand.json
-% (defines myGreenAccent as an alias of brandAccent).
-\input{brand-colors.tex}
-
-\makeatletter
-\@ifundefined{c@none}{\newcounter{none}}{}
-\makeatother
-
-\providecommand{\pandocbounded}[1]{#1}
-
-% Shared brand code frame; the slides keep a heavier rule than the book.
-\input{md2pdfLib/common/latex/brand-code-block.tex}
-\brandCodeBox{boxrule=1.3pt}
-
-% Shared inner code formatting (fvextra + Highlighting environment).
-% Beamer overrides the font size to \scriptsize for slide density.
-% Override must come AFTER \input (which \providecommand's the default).
-\input{md2pdfLib/common/latex/brand-code-inner.tex}
-\renewcommand{\brandCodeFontSize}{\scriptsize}
-
-\logo{md2pdfLib/presentation/images/logo.png}
-
-\background{data/presentation/images/title-background.jpg}
-% Identity from style/brand.json (brand-identity.tex is on TEXINPUTS).
+% The last slide lists these; the identity comes from style/brand.json.
 \input{brand-identity.tex}
-\email{\brandContactEmail}
-\social{%
-	\socialitem{GH}{\brandGithub}{\brandGithubUrl}\hspace{1em}%
-	\socialitem{www}{\brandUrlDisplay}{\brandUrl}%
-}
-\uni{\brandInstitute}
-
-\addtobeamertemplate{title page}{}{}
+\contact{E-mail}{\brandContactEmail}{mailto:\brandContactEmail}
+\contact{GitHub}{\brandGithub}{\brandGithubUrl}
+\contact{Web}{\brandUrlDisplay}{\brandUrl}

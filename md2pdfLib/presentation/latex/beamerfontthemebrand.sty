@@ -1,0 +1,88 @@
+\ProvidesPackage{beamerfontthemebrand}[Text sizes of the brand slides]
+% The PowerPoint slide is 720 pt wide, so one \slidept is one PowerPoint point on this paper.
+\newlength{\slidept}
+\setlength{\slidept}{\dimexpr\paperwidth/720\relax}
+
+% \slidefont{18}{1.28}: a size in PowerPoint points and the line pitch as a multiple of it.
+\newcommand{\slidefont}[2]{\fontsize{#1\slidept}{#2\dimexpr#1\slidept\relax}\selectfont}
+
+% microtype reads the sizes out of these commands, so they hold plain numbers.
+\newcommand{\slide@definesize}[3]{%
+  \edef\slide@next{\noexpand\renewcommand{\noexpand#1}{\noexpand\@setfontsize\noexpand#1%
+    {\strip@pt\dimexpr#2\slidept\relax}{\strip@pt\dimexpr#3\dimexpr#2\slidept\relax\relax}}}%
+  \slide@next}
+\slide@definesize{\tiny}{11}{1.23}
+\slide@definesize{\scriptsize}{12}{1.23}
+\slide@definesize{\footnotesize}{14}{1.25}
+\slide@definesize{\small}{16}{1.25}
+\slide@definesize{\normalsize}{18}{1.28}
+\slide@definesize{\large}{20}{1.2}
+\slide@definesize{\Large}{24}{1.2}
+\slide@definesize{\LARGE}{30}{1.1}
+\slide@definesize{\huge}{36}{1.1}
+\slide@definesize{\Huge}{44}{1.1}
+
+% One step smaller than the text around it, so a list in a block keeps the block's scale.
+\newcommand{\slide@smaller}{%
+  \fontsize{0.89\dimexpr\f@size pt\relax}{1.11\dimexpr\f@size pt\relax}\selectfont}
+
+\setbeamerfont{alerted text}{series=\bfseries}
+\setbeamerfont{itemize/enumerate body}{size=}
+\setbeamerfont{itemize/enumerate subbody}{size=\slide@smaller}
+\setbeamerfont{itemize/enumerate subsubbody}{size=\slide@smaller}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamerfont{footnote}{size=\tiny}
+\setbeamerfont{quote}{size=\small, shape=\upshape}
+\setbeamerfont{block title}{size=\small, series=\bfseries}
+\setbeamerfont{block body}{size=\footnotesize}
+
+% Fitting a text to a place --------------------------------------------------------------------
+
+\newsavebox{\slide@box}
+\newcounter{slide@lines}
+\newlength{\slide@widest}
+
+% \slide@set{size}{pitch}{width}{text} fills \slide@box and tells its line count and widest line.
+\newcommand{\slide@set}[4]{%
+  \setbox\slide@box=\vtop{%
+    \hsize=#3\relax \parindent=0pt \parskip=0pt \raggedright
+    \hyphenpenalty=10000 \exhyphenpenalty=10000 \hfuzz=\maxdimen
+    \slidefont{#1}{#2}\bfseries \leavevmode #4\par
+    \setcounter{slide@lines}{\prevgraf}}%
+  \global\slide@widest=0pt
+  \setbox0=\vbox{\unvcopy\slide@box \slide@measurelines}%
+}
+\newcommand{\slide@measurelines}{%
+  \setbox2=\lastbox
+  \ifhbox2
+    \setbox2=\hbox{\unhbox2}%
+    \ifdim\wd2>\slide@widest \global\slide@widest=\wd2 \fi
+    \unskip\unpenalty
+    \expandafter\slide@measurelines
+  \fi
+}
+
+% \slide@iffits{width}{lines}{height}{yes}{no} judges the text in \slide@box.
+\newcommand{\slide@iffits}[5]{%
+  \ifnum\value{slide@lines}>#2\relax #5%
+  \else\ifdim\slide@widest>#1\relax #5%
+  \else\ifdim\dimexpr\ht\slide@box+\dp\slide@box\relax>\dimexpr#3\relax #5%
+  \else #4\fi\fi\fi
+}
+
+% \slide@fit[pitch]{largest}{smallest}{width}{lines}{height}{text} leaves the largest text that fits.
+\newcounter{slide@size}
+\newcommand{\slide@fit}[7][1.1]{%
+  \setcounter{slide@size}{#2}%
+  \slide@fitstep{#1}{#3}{#4}{#5}{#6}{#7}%
+}
+\newcommand{\slide@fitstep}[6]{%
+  \slide@set{\theslide@size}{#1}{#3}{#6}%
+  \slide@iffits{#3}{#4}{#5}{}{%
+    \addtocounter{slide@size}{-1}%
+    \ifnum\value{slide@size}<#2\relax
+      \PackageError{brand}{"#6" does not fit its place at #2 pt; make it shorter}{}%
+    \else
+      \slide@fitstep{#1}{#2}{#3}{#4}{#5}{#6}%
+    \fi}%
+}

@@ -18,11 +18,11 @@ makeindex).
 
 ## Beamer Slides
 
-A 16:9 deck with the same dark code blocks, tcolorbox environments for definitions and examples,
-and sidebar navigation.
+A 16:9 PDF in the look of the PowerPoint decks: five colour tones, a cover, numbered sections, and
+panels for notes and theorems ([how](build-pipeline.md#beamer-slides)).
 
 ```{image} ../images/beamer-slide.png
-:alt: Beamer title slide with brand styling
+:alt: Four Beamer slides: the cover, a section, notes on white, and a listing on black
 :width: 600px
 :align: center
 ```

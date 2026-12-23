@@ -173,4 +173,5 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 
 Widths come from Roboto's own advance widths in `roboto-widths.json`. `make_font_widths.py` writes that file from the
 font. On a machine without Roboto, PowerPoint takes another font, and a line may break elsewhere. The other formats
-ignore the markers, so use the components only in a PowerPoint deck.
+ignore the markers, so use the components only in a PowerPoint deck. The Beamer slides know the headings' attributes
+and `source` ([Beamer slides](build-pipeline.md#beamer-slides)).
