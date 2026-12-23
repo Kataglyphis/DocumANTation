@@ -205,6 +205,21 @@ def text_height(paragraphs: Iterable[Paragraph], cx: int) -> int | None:
     return total
 
 
+def height_of(paragraphs: Sequence[Paragraph], cx: int) -> int:
+    """text_height(), refusing a text with a word that is wider than *cx*."""
+    cy = text_height(paragraphs, cx)
+    if cy is None:
+        text = next(plain(runs) for runs, style, _ in paragraphs if wrap(runs, style, cx) is None)
+        raise ComponentError(f"a word of '{text[:40]}' is too wide for its column")
+    return cy
+
+
+def words_on(box: Box, paragraphs: Sequence[Paragraph]) -> Box:
+    """The part of *box* that *paragraphs* cover, from its top left."""
+    lines = [width for runs, style, _ in paragraphs for width in wrap(runs, style, box.cx) or ()]
+    return box._replace(cx=max(lines, default=0), cy=height_of(paragraphs, box.cx))
+
+
 def largest(biggest: int, smallest: int, fits: Callable[[int], bool]) -> int | None:
     """The largest size from *biggest* down to *smallest* that *fits*, else None."""
     return next(filter(fits, range(biggest, smallest - 1, -SIZE_STEP)), None)

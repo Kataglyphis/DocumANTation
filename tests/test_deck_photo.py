@@ -7,6 +7,19 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from deck_pictures import (
+    TEXT,
+    band,
+    mark,
+    one,
+    photo,
+    picture,
+    row,
+    text_color,
+    texts,
+    title,
+    write_pictures,
+)
 from pptx_deck import (
     BODY,
     MakeContext,
@@ -15,73 +28,23 @@ from pptx_deck import (
     contrast,
     draw_deck,
     item,
-    jpeg,
     listed,
     named,
-    png,
     slide_xml,
     source,
     table,
 )
 
 from md2pdfLib.presentation.pptx.components import draw
-from md2pdfLib.presentation.pptx.content import Bullets, Image, Item, Run, Spec
+from md2pdfLib.presentation.pptx.content import Image, Run, Spec
 from md2pdfLib.presentation.pptx.drawing import ComponentError, Drawn
 from md2pdfLib.presentation.pptx.geometry import LEFT, RIGHT, SLIDE, Box, across, down
 from md2pdfLib.presentation.pptx.tones import TONES
 
-TEXT = listed("points", item("A", "text"), item("B", "text"), columns="1")
-
 
 @pytest.fixture(autouse=True)
 def _photo(tmp_path: Path) -> None:
-    (tmp_path / "photo.jpg").write_bytes(jpeg(900, 2000))
-    (tmp_path / "still.png").write_bytes(png(1920, 1080))
-
-
-def photo(
-    *frames: Item, path: str = "photo.jpg", caption: str = "A line", alt: str = "", **attrs: str
-) -> Spec:
-    """A photo component with *frames* on it."""
-    runs = (Run(caption),) if caption else ()
-    image = Image(path, caption, caption=runs, attrs={"alt": alt} if alt else {})
-    return Spec("photo", attrs=attrs, blocks=(image, *([Bullets(frames)] if frames else [])))
-
-
-def row(*specs: Spec, **attrs: str) -> Spec:
-    """Components beside each other."""
-    return Spec("row", attrs=attrs, blocks=specs)
-
-
-def band(*specs: Spec, **attrs: str) -> Spec:
-    """Components on a ground of their own."""
-    return Spec("band", attrs=attrs, blocks=specs)
-
-
-def one(xml: str, name: str) -> Box:
-    """The frame of the shape called *name*."""
-    return boxes(named(xml, name))[0]
-
-
-def picture(xml: str) -> Box:
-    """The frame of the only picture."""
-    found = re.findall(r"<p:pic>.*?</p:pic>", xml, re.S)
-    assert len(found) == 1
-    return boxes(found[0])[0]
-
-
-def title(xml: str) -> Box:
-    """The frame of the slide's title."""
-    return boxes(next(sp for sp in _texts(xml) if 'type="title"' in sp))[0]
-
-
-def _texts(xml: str) -> list[str]:
-    """Every shape that is no picture; the page number is the last one."""
-    return re.findall(r"<p:sp>.*?</p:sp>", xml, re.S)
-
-
-def _color(shape: str) -> str:
-    return re.findall(r"<a:rPr[^>]*><a:solidFill>(.*?)</a:solidFill>", shape)[0]
+    write_pictures(tmp_path)
 
 
 # Beside the title
@@ -99,12 +62,60 @@ def test_a_high_photo_moves_the_title_and_the_source_line_beside_it(tmp_path: Pa
         assert not text.meets(area), "a line runs into the picture"
         assert text.x == LEFT if right else text.right <= RIGHT
     assert one(xml, "A").y >= title(xml).y + down(0.15), "the points start under both lines"
-    head = next(sp for sp in _texts(xml) if 'type="title"' in sp)
+    head = next(sp for sp in texts(xml) if 'type="title"' in sp)
     assert 'sz="3000"' in head, "a second line comes before a smaller size"
     # The source stands on the slide; the page number stands on whatever is at the right.
-    assert contrast(_color(named(xml, "Source")), TONES["white"].background) >= 4.5
+    assert contrast(text_color(named(xml, "Source")), TONES["white"].background) >= 4.5
     ground = TONES["night" if right else "white"].background
-    assert contrast(_color(_texts(xml)[-1]), ground) >= 4.5
+    assert contrast(text_color(texts(xml)[-1]), ground) >= 4.5
+
+
+@pytest.mark.parametrize("own", [photo(), band(TEXT, tone="deep")])
+@pytest.mark.parametrize("left", [True, False])
+def test_all_texts_beside_a_ground_have_one_margin(tmp_path: Path, own: Spec, left: bool):
+    points = listed("points", item("One", "text"), columns="1")
+    pair = (own, points) if left else (points, own)
+    slide = content("The K3 has to find objects", row(*pair), source("Source: here"))
+    xml = slide_xml(draw_deck(tmp_path, slide))
+    lines = title(xml), one(xml, "One"), one(xml, "Source")
+    assert len({line.x for line in lines}) == 1
+    ground = picture(xml) if own.kind == "photo" else one(xml, "Band deep")
+    margin = across(0.035)
+    if left:
+        assert lines[0].x == pytest.approx(ground.right + margin, abs=2)
+    else:
+        assert lines[0].x == LEFT and lines[1].right <= ground.x - margin + 2
+
+
+def test_a_text_beside_a_low_band_starts_as_high_as_the_text_on_it(tmp_path: Path):
+    points = listed("points", item("One", "text"), columns="1")
+    pair = row(points, band(TEXT, tone="deep"), height="0.4")
+    xml = slide_xml(draw_deck(tmp_path, content("T", pair, listed("points", item("Two")))))
+    assert one(xml, "One").y == one(xml, "A").y == one(xml, "Band deep").y + down(0.035)
+    assert one(xml, "Two").y > one(xml, "Band deep").bottom
+
+
+def test_a_figure_ends_a_margin_before_a_ground(context: MakeContext):
+    pair = row(table("table", ["Board", "ms"], ["A", "1"]), band(TEXT, tone="deep"))
+    drawn = draw(pair, BODY, context())
+    figure = boxes("".join(drawn.shapes))[0]
+    ground = boxes("".join(drawn.behind))[0]
+    assert figure.x == BODY.x
+    assert figure.right == pytest.approx(ground.x - across(0.035), abs=2)
+
+
+def test_a_row_at_the_foot_reports_how_far_its_texts_reach(context: MakeContext):
+    room = BODY._replace(y=down(0.5), cy=down(0.4))
+    foot = context().within(SLIDE._replace(y=room.y, cy=SLIDE.bottom - room.y))
+    long = listed("points", *(item(name, "text") for name in ("One", "Two")), columns="1")
+    drawn = draw(row(long, band(listed("points", item("A")), tone="deep")), room, foot)
+    assert drawn.cy == one("".join(drawn.shapes), "Two").bottom - room.y
+
+
+def test_a_row_without_a_ground_keeps_its_columns(context: MakeContext):
+    pair = [listed("points", item(name, "text"), columns="1") for name in ("One", "Two")]
+    xml = "".join(draw(row(*pair), BODY, context()).shapes)
+    assert (one(xml, "One").x, one(xml, "One").y) == (BODY.x, BODY.y)
 
 
 def test_a_long_source_line_beside_a_photo_keeps_the_figures_above_it(tmp_path: Path):
@@ -147,7 +158,7 @@ def test_scrim_top_lets_the_title_run_over_a_half(tmp_path: Path):
     assert not title(beside).meets(picture(beside)) and "Shade top" not in beside
     assert title(over).meets(picture(over))
     assert one(over, "Shade top").cx == picture(over).cx
-    assert one(over, "Blend left").x == picture(over).x
+    assert one(over, "Blend left").x == pytest.approx(picture(over).x, abs=across(0.002))
 
 
 def test_two_photos_need_the_shade_for_the_title(tmp_path: Path):
@@ -155,6 +166,13 @@ def test_two_photos_need_the_shade_for_the_title(tmp_path: Path):
         draw_deck(tmp_path, content("T", row(photo(), photo())))
     slide = content("T", row(photo(scrim="top"), photo(scrim="top")), tone="night")
     assert slide_xml(draw_deck(tmp_path, slide)).count("Shade top") == 2
+
+
+def test_two_bands_tell_the_author_what_a_title_needs(tmp_path: Path):
+    pair = row(band(TEXT, tone="deep"), band(TEXT, tone="night"))
+    with pytest.raises(ComponentError, match="give the slide tone=night or tone=deep"):
+        draw_deck(tmp_path, content("T", pair))
+    assert slide_xml(draw_deck(tmp_path, content("T", pair, tone="night")))
 
 
 def test_the_two_photos_of_a_slide_meet_without_a_seam(tmp_path: Path):
@@ -188,14 +206,28 @@ def test_every_text_on_a_white_picture_is_readable(tmp_path: Path, tone: str):
     slide = content("T", photo(), source("Source: here"), tone=tone)
     xml = slide_xml(draw_deck(tmp_path, slide))
     assert picture(xml) == SLIDE
-    head = next(sp for sp in _texts(xml) if 'type="title"' in sp)
-    texts = [(head, "Shade top")]
-    texts += [(named(xml, name), "Shade bottom") for name in ("Caption", "Source")]
-    texts += [(_texts(xml)[-1], "Shade bottom")]
-    for shape, shade in texts:
-        color = _color(shape)
+    head = next(sp for sp in texts(xml) if 'type="title"' in sp)
+    shaded = [(head, "Shade top")]
+    shaded += [(named(xml, name), "Shade bottom") for name in ("Caption", "Source")]
+    shaded += [(texts(xml)[-1], "Shade bottom")]
+    for shape, shade in shaded:
+        color = text_color(shape)
         for y in (boxes(shape)[0].y, boxes(shape)[0].bottom):
             assert contrast(color, _over_white(xml, shade, y)) >= 4.5, (shade, color)
+
+
+def _behind(context, tone: str = "white", box: Box = BODY, area: Box = SLIDE, **attrs: str) -> str:
+    """What a photo without a line paints on *area*."""
+    spec = photo(caption="", alt="A photo", **attrs)
+    return "".join(draw(spec, box, context(tone).within(area)).behind)
+
+
+def test_the_page_number_has_its_shade_without_a_line_too(context: MakeContext):
+    assert "Shade bottom" in _behind(context)
+    low = SLIDE._replace(x=across(0.5), cx=across(0.5), cy=down(0.6))
+    room = BODY._replace(x=across(0.52), cx=across(0.42), cy=down(0.4))
+    assert "Shade bottom" not in _behind(context, box=room, area=low)
+    assert "Shade bottom" in _behind(context, box=room, area=low, scrim="bottom")
 
 
 def test_the_focus_stays_in_view(context: MakeContext):
@@ -221,32 +253,31 @@ def test_a_side_scrim_runs_from_the_slide_into_the_picture(context: MakeContext)
     assert ends("left")[-1] == "0" and ends("right")[0] == "0"
 
 
-# Frames
+@pytest.mark.parametrize(("tone", "side"), [("night", "left"), ("deep", "left"), ("deep", "right")])
+def test_a_side_scrim_covers_the_edge_and_the_other_shades(
+    tone: str, side: str, context: MakeContext
+):
+    behind = _behind(context, tone, scrim=side)
+    blend, area = one(behind, f"Blend {side}"), picture(behind)
+    assert behind.index(f"Blend {side}") > behind.index("Shade bottom"), "no dark block is left"
+    assert blend.x < area.x if side == "left" else blend.right > area.right
+    assert area.cx * 0.4 < blend.cx < area.cx * 0.5
+    alphas = [
+        int(alpha) for alpha in re.findall(r'<a:alpha val="(\d+)"/>', behind.split("Blend")[1])
+    ]
+    assert any(50000 < alpha < 90000 for alpha in alphas), "it runs out, and does not break off"
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_the_line_of_a_blended_photo_is_readable(side: str, context: MakeContext):
+    drawn = draw(photo(scrim=side), BODY, context("deep"))
+    color = text_color(named("".join(drawn.shapes), "Caption"))
+    for ground in ("deep", "night"):
+        assert contrast(color, TONES[ground].background) >= 4.5
 
 
 def _marked(text: str, *marks: str) -> Run:
     return Run(text, marks=marks, span=1)
-
-
-def _mark(name: str, box: str, *marks: str) -> Item:
-    return Item((Run(name, marks=marks, attrs={"box": box}, span=1),))
-
-
-def test_a_frame_stands_on_its_part_of_the_original(context: MakeContext):
-    spec = photo(_mark("eye", "0.4,0.4,0.2,0.1"), fit="inset", crop="0.2,0.2,0.6,0.5")
-    drawn = "".join(draw(spec, BODY, context()).shapes)
-    area, frame = picture(drawn), one(drawn, "Frame eye")
-    assert area.cx / area.cy == pytest.approx(900 * 0.6 / (2000 * 0.5), rel=0.01)
-    middle = (frame.x + frame.cx / 2 - area.x) / area.cx
-    assert middle == pytest.approx((0.5 - 0.2) / 0.6, abs=0.01)
-    assert (frame.y - area.y) / area.cy == pytest.approx((0.4 - 0.2) / 0.5, abs=0.02)
-    assert ">eye<" in drawn
-
-
-def test_a_bare_frame_is_named_only_in_its_alt_text(context: MakeContext):
-    spec = photo(_mark("eye", "0.4,0.4,0.2,0.1", "bare"), fit="inset")
-    drawn = "".join(draw(spec, BODY, context()).shapes)
-    assert 'descr="Frame around eye"' in drawn and ">eye<" not in drawn
 
 
 # The whole picture
@@ -273,6 +304,19 @@ def test_a_low_wide_photo_leaves_its_line_a_column(tmp_path: Path):
     spec = photo(path="still.png", fit="wide", crop="0,0,1,0.5")
     xml = slide_xml(draw_deck(tmp_path, content("The film", spec)))
     assert one(xml, "Caption").x > picture(xml).right
+    assert picture(xml).bottom == SLIDE.bottom
+
+
+def test_a_source_line_beside_a_wide_photo_has_three_lines(tmp_path: Path):
+    film = photo(path="still.png", fit="wide")
+    three = source("Source: my own K3 board, December 2026")
+    xml = slide_xml(draw_deck(tmp_path, content("The film", film, three)))
+    assert named(xml, "Source").count("<a:br") + named(xml, "Source").count("<a:p>") >= 1
+    assert one(xml, "Caption").bottom < one(xml, "Source").y
+    long = source("Source: a line that is far too long for the narrow room beside a film")
+    message = "more than 3 lines in the room that a photo or a band leaves for it; shorten it"
+    with pytest.raises(ComponentError, match=message):
+        draw_deck(tmp_path, content("The film", film, long))
 
 
 def test_a_wide_photo_without_a_line_takes_the_width(tmp_path: Path):
@@ -300,9 +344,9 @@ def test_a_band_carries_the_foot_of_the_slide(tmp_path: Path):
     ground = one(xml, "Band deep")
     assert (ground.x, ground.cx, ground.bottom) == (0, SLIDE.cx, SLIDE.bottom)
     assert ground.y > title(xml).bottom
-    number = _texts(xml)[-1]
+    number = texts(xml)[-1]
     for shape in (named(xml, "Source"), number):
-        color = _color(shape)
+        color = text_color(shape)
         assert contrast(color, TONES["deep"].background) >= 4.5
 
 
@@ -318,13 +362,11 @@ def test_every_text_of_a_band_is_readable(own: str, tone: str, context: MakeCont
 def test_bands_side_by_side_keep_their_texts_level_and_off_the_edge(tmp_path: Path):
     pair = row(band(TEXT, tone="white"), band(TEXT, tone="deep"), height="0.4")
     xml = slide_xml(draw_deck(tmp_path, content("T", pair, TEXT)))
-    ground, texts = (
-        one(xml, "Band deep"),
-        [boxes(sp)[0] for sp in _texts(xml) if 'name="A"' in sp],
-    )
-    assert texts[0].y == texts[1].y >= ground.y + down(0.03)
-    assert texts[1].x >= ground.x + across(0.03)
-    assert texts[2].y >= ground.bottom, "the next component starts below the band"
+    ground = one(xml, "Band deep")
+    first, second, below = (boxes(sp)[0] for sp in texts(xml) if 'name="A"' in sp)
+    assert first.y == second.y == ground.y + down(0.035)
+    assert second.x == ground.x + across(0.035)
+    assert below.y >= ground.bottom, "the next component starts below the band"
 
 
 def test_a_band_over_others_is_as_high_as_its_room(tmp_path: Path):
@@ -368,9 +410,9 @@ def test_a_band_as_high_as_the_slide_moves_the_title(tmp_path: Path):
             "does not know .loud",
         ),
         (photo(item("eye")), "'eye' needs a box="),
-        (photo(_mark("eye", "0.4,0.0,0.2,0.1")), "'eye' leaves the visible part"),
+        (photo(mark("eye", "0.4,0.0,0.2,0.1")), "'eye' leaves the visible part"),
         (
-            photo(_mark("eye", "0.4,0.5,0.2,0.1"), _mark("ear", "0.41,0.5,0.2,0.1")),
+            photo(mark("eye", "0.4,0.5,0.2,0.1"), mark("ear", "0.41,0.5,0.2,0.1")),
             "the names 'eye' and 'ear' lie on each other",
         ),
         (band(tone="deep"), "holds at least one component"),

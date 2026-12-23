@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable, Sequence
 from functools import partial
@@ -50,6 +51,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     block,
+    height_of,
     largest,
     measure,
     text_at,
@@ -66,7 +68,7 @@ UNIT, UNIT_GAP, UNIT_MIN = 1 / 3, 0.08, 1600
 # Digits carry this much white, in em, at their left side.
 OPTICAL_SHIFT = 0.04
 # Beside facts the number takes the left half of the slide.
-NUMBER_CX, FACTS_X = across(0.42), across(0.4375)
+NUMBER_CX, FACTS_X = across(0.405), across(0.4375)
 WIDE = across(0.6)
 # Large numbers beside each other need this much more room than texts.
 FIGURE_GAP = across(0.025)
@@ -75,6 +77,10 @@ SENTENCE_CX = across(0.75)
 TEXT_GAP = down(0.035)
 # A hero alone on its slide stands a little above the middle of its room.
 OPTICAL_MIDDLE = 0.42
+# The number and, behind a non-breaking space, its unit. Groups of three digits are one number.
+_NUMBER_RE = re.compile(
+    r"([^\xa0\d]*\d{1,3}(?:\xa0\d{3})+(?:[.,]\d+)?(?=\xa0|$)|[^\xa0]*)\xa0?(.*)", re.S
+)
 
 
 class Figure(NamedTuple):
@@ -84,14 +90,19 @@ class Figure(NamedTuple):
     text: Item | None = None
 
     @property
+    def sentence(self) -> bool:
+        """Whether it is words with plain spaces, and no number with or without a unit."""
+        return " " in plain(self.runs).strip()
+
+    @property
     def number(self) -> str:
-        """What stands before the first non-breaking space."""
-        return plain(self.runs).partition("\xa0")[0]
+        """What is set large: digits, or whatever stands before a non-breaking space."""
+        return _NUMBER_RE.sub(r"\1", plain(self.runs))
 
     @property
     def unit(self) -> str:
-        """What stands behind the first non-breaking space."""
-        return plain(self.runs).partition("\xa0")[2]
+        """What is set small behind the number."""
+        return _NUMBER_RE.sub(r"\2", plain(self.runs))
 
     def width(self, size: int) -> int:
         """How wide number and unit are at *size*."""
@@ -114,13 +125,25 @@ def unit_size(size: int) -> int:
     return max(UNIT_MIN, round(size * UNIT / 100) * 100)
 
 
+def _figure(runs: tuple[Run, ...]) -> Figure:
+    """A heading as a sentence or a number, refused when a part of it would be lost."""
+    figure, text = Figure(runs), plain(runs)
+    Item(runs).check(".accent", inner=(".accent",))
+    if not figure.number.strip():
+        raise ComponentError("a heading is empty, or a unit without its number")
+    if not figure.sentence and any(run != Run(run.text, run.bold, span=run.span) for run in runs):
+        raise ComponentError(
+            f"the number '{text}' takes no link and no mark; put them into the text under it"
+        )
+    return figure
+
+
 def _figures(spec: Spec) -> list[Figure]:
     """Every heading with the paragraph under it."""
     figures: list[Figure] = []
     for one in spec.blocks:
         if isinstance(one, Heading):
-            Item(one.runs).check(".accent", inner=(".accent",))
-            figures.append(Figure(one.runs))
+            figures.append(_figure(one.runs))
         elif isinstance(one, Prose):
             if not figures or figures[-1].text:
                 raise ComponentError("a text stands under a heading, and one is enough")
@@ -137,16 +160,16 @@ def _facts(spec: Spec, tone: Tone) -> list[Cell]:
     return facts
 
 
-def _is_sentence(figure: Figure) -> bool:
-    """Whether a heading is words, and no number with or without a unit."""
-    return " " in plain(figure.runs) and not figure.unit
-
-
-def _height(paragraphs: Sequence[Paragraph], cx: int) -> int:
-    cy = text_height(paragraphs, cx)
-    if cy is None:
-        raise ComponentError(f"a word of '{plain(paragraphs[-1].runs)[:40]}' is too wide")
-    return cy
+def _biggest(spec: Spec, context: Context, kind: str, sizes: tuple[int, int]) -> int:
+    """The largest size that the author and the other heroes of the row leave to this one."""
+    smallest, biggest = sizes
+    asked = spec.count("size", biggest // 100) * 100
+    if not smallest <= asked <= biggest:
+        raise ComponentError(
+            f"size={asked // 100} is out of range: a {kind} takes "
+            f"{smallest // 100} to {biggest // 100}"
+        )
+    return min(asked, context.sizes.get(kind, biggest))
 
 
 def _number(figure: Figure, x: int, baseline: int, size: int, tone: Tone) -> str:
@@ -169,7 +192,7 @@ def _numbers(
     """One number per column, all at the largest size that fits, the text of each under it."""
     texts = [figure.paragraphs(tone) for figure in figures]
     widths = [min(column.cx, LINE_MAX) for column in columns]
-    under = [_height(text, cx) for text, cx in zip(texts, widths, strict=True)]
+    under = [height_of(text, cx) for text, cx in zip(texts, widths, strict=True)]
     room = min(CAP_MAX, cy - (max(under) + TEXT_GAP if any(under) else 0))
 
     gap = FIGURE_GAP if len(figures) > 1 else 0
@@ -190,7 +213,8 @@ def _numbers(
         if text:
             place = Box(column.x, column.y + cap + TEXT_GAP, cx, high)
             shapes.append(text_box(f"Text {plain(figure.runs)}", place, text))
-    return Drawn(shapes, cap + (TEXT_GAP + max(under) if any(under) else 0))
+    used = cap + (TEXT_GAP + max(under) if any(under) else 0)
+    return Drawn(shapes, used, sizes={"number": size})
 
 
 def _sentence(figure: Figure, box: Box, tone: Tone, biggest: int) -> Drawn:
@@ -207,18 +231,19 @@ def _sentence(figure: Figure, box: Box, tone: Tone, biggest: int) -> Drawn:
         cy, line = text_height([paragraph(size)], cx), paragraph(size).style.line
         return cy is not None and cy <= min(box.cy, SENTENCE_LINES * line)
 
-    size = largest(min(SENTENCE_MAX, biggest), SENTENCE_MIN, fits)
+    size = largest(biggest, SENTENCE_MIN, fits)
     if size is None:
         raise ComponentError(
             f"the sentence does not fit at {SENTENCE_MIN / 100:g} pt; shorten it, "
             "or give the hero more height"
         )
-    cy = _height([paragraph(size)], cx)
-    return Drawn([text_box("Sentence", Box(box.x, box.y, cx, cy), [paragraph(size)])], cy)
+    cy = height_of([paragraph(size)], cx)
+    text = text_box("Sentence", Box(box.x, box.y, cx, cy), [paragraph(size)])
+    return Drawn([text], cy, sizes={"sentence": size})
 
 
 def _facts_height(facts: Sequence[Cell], cx: int) -> int:
-    texts = [_height(fact.paragraphs(1400), min(cx, LINE_MAX)) for fact in facts]
+    texts = [height_of(fact.paragraphs(1400), min(cx, LINE_MAX)) for fact in facts]
     return sum(texts) + ROW_GAP * (len(facts) - 1)
 
 
@@ -232,13 +257,13 @@ def _beside(figure: Figure, facts: Sequence[Cell], box: Box, tone: Tone, biggest
 
     high = min(box.cy, max(number(left).cy, _facts_height(facts, right.cx)))
 
-    def centred(part: Callable[[Box], Drawn], room: Box) -> list[str]:
+    def centred(part: Callable[[Box], Drawn], room: Box) -> Drawn:
         spare = high - part(room).cy
-        return part(room._replace(y=room.y + spare // 2)).shapes
+        return part(room._replace(y=room.y + spare // 2))
 
     grid = partial(draw_grid, "Facts", facts, 1)
-    texts = centred(grid, right._replace(cy=high))
-    return Drawn([*centred(number, left), *texts], high)
+    head, texts = centred(number, left), centred(grid, right._replace(cy=high))
+    return head._replace(shapes=[*head.shapes, *texts.shapes], cy=high)
 
 
 def _above(
@@ -254,7 +279,7 @@ def _above(
         # Facts under each other keep the distance that the first one has from the text above.
         needed = grid(box).cy if columns > 1 else _facts_height(facts, box.cx)
     room = box._replace(cy=box.cy - (needed + ROW_GAP if facts else 0))
-    if _is_sentence(figures[0]):
+    if figures[0].sentence:
         head = _sentence(figures[0], room, tone, biggest)
     else:
         places = room.columns([1] * len(figures), COLUMN_GAP)
@@ -263,7 +288,7 @@ def _above(
         return head
     top = head.cy + ROW_GAP
     under = grid(box._replace(y=box.y + top, cy=needed))
-    return Drawn([*head.shapes, *under.shapes], top + under.cy)
+    return head._replace(shapes=[*head.shapes, *under.shapes], cy=top + under.cy)
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
@@ -271,13 +296,15 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     spec.holds(Heading, Prose, Bullets)
     spec.takes("size", "title")
     figures, facts = _figures(spec), _facts(spec, context.tone)
-    if len(figures) > 1 and any(map(_is_sentence, figures)):
+    sentence = figures[0].sentence
+    if len(figures) > 1 and any(figure.sentence for figure in figures):
         raise ComponentError("two headings are two numbers; a sentence stands alone")
-    biggest = min(NUMBER_MAX, spec.count("size", NUMBER_MAX // 100) * 100)
+    limits = (SENTENCE_MIN, SENTENCE_MAX) if sentence else (NUMBER_MIN, NUMBER_MAX)
+    biggest = _biggest(spec, context, "sentence" if sentence else "number", limits)
     heading, rest = draw_heading(spec.attrs.get("title", ""), box, context)
 
     def drawn(room: Box) -> Drawn:
-        single = len(figures) == 1 and not _is_sentence(figures[0])
+        single = len(figures) == 1 and not sentence
         if single and facts and room.cx > WIDE:
             return _beside(figures[0], facts, room, context.tone, biggest)
         return _above(figures, facts, room, context.tone, biggest)

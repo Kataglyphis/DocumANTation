@@ -26,7 +26,12 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     ComponentError,
     Drawn,
 )
-from md2pdfLib.presentation.pptx.fit_titles import content_top, fit_title  # noqa: E402
+from md2pdfLib.presentation.pptx.fit_titles import (  # noqa: E402
+    content_top,
+    fit_title,
+    title_words,
+)
+from md2pdfLib.presentation.pptx.frames import crossings, keep_off  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     CONTENT_BOTTOM,
     FOOT_BASELINE,
@@ -63,26 +68,28 @@ LAYOUTS = ("closing",)
 LEAD_GAP = down(0.035)
 # A title in less than this breaks after every word.
 CLEAR_MIN = across(0.2)
+PAGE_STYLE = Style(1100, "", bold=True, pitch=1.2)
+PAGE_BOX = Box(
+    RIGHT - across(0.035), FOOT_BASELINE - PAGE_STYLE.ascent, across(0.035), PAGE_STYLE.line
+)
 # A fixed field GUID: any stable value is valid; viewers re-evaluate the field.
 _SLDNUM_FLD_ID = "{93BE9E90-0A5C-4E0B-BA7A-1EDB98A1C7DE}"
 
 
 def page_number(tone: Tone) -> str:
     """The slide's number as a live field at the right of the foot line."""
-    style = Style(1100, tone.strong, bold=True, pitch=1.2)
-    cx = across(0.035)
     paragraph = (
         f'<a:p><a:pPr algn="r"/><a:fld id="{_SLDNUM_FLD_ID}" type="slidenum">'
-        f'<a:rPr lang="en-US" sz="{style.size}" b="1">{fill(style.color)}</a:rPr>'
+        f'<a:rPr lang="en-US" sz="{PAGE_STYLE.size}" b="1">{fill(tone.strong)}</a:rPr>'
         "<a:t>0</a:t></a:fld></a:p>"
     )
     return shape(
         shape_id=SHAPE_ID,
         name="Brand Slide Number",
-        x=RIGHT - cx,
-        y=FOOT_BASELINE - style.ascent,
-        cx=cx,
-        cy=style.line,
+        x=PAGE_BOX.x,
+        y=PAGE_BOX.y,
+        cx=PAGE_BOX.cx,
+        cy=PAGE_BOX.cy,
         body_pr=body_properties(wrapped=False),
         body=paragraph,
     )
@@ -134,12 +141,13 @@ def _rooms(clear: Box | None) -> tuple[Box, Box]:
     whole = SLIDE._replace(x=LEFT, cx=WIDTH)
     if clear is None:
         return whole, whole
-    above, below = clear.y <= 0, clear.bottom >= SLIDE.bottom
+    above = clear.y <= 0
     if above and clear.cx < CLEAR_MIN:
         raise ComponentError(
-            "nothing is left for the title beside the pictures; give each of them scrim=top"
+            "nothing is left for the title beside the photos and bands; let it run over them: "
+            "give the slide tone=night or tone=deep, and each photo scrim=top"
         )
-    return clear if above else whole, clear if below else whole
+    return clear if above else whole, clear
 
 
 def _draw_body(xml: str, context: Context, region: Box, foot: Box = SLIDE) -> tuple[str, Drawn]:
@@ -154,6 +162,8 @@ def _draw_body(xml: str, context: Context, region: Box, foot: Box = SLIDE) -> tu
     else:
         xml = set_plain_slide(xml, context, region)
         drawn = Drawn([], 0)
+    if sourced:
+        keep_off(drawn.frames, "source line", source.source_words(sourced, context.tone, foot))
     lines = _source_line(sourced, context.on(drawn.foot or context.tone), foot)
     return xml, drawn._replace(shapes=[*drawn.shapes, *lines])
 
@@ -204,9 +214,11 @@ def draw_content(
         xml, drawn = _close(xml, context, deck, _region(title))
     else:
         xml, drawn = _draw_around(xml, context, title)
-    for note in drawn.notes:
+    for note in (*drawn.notes, *crossings(drawn.frames)):
         print(f"Note: slide '{slide_title(xml)}': {note}", file=sys.stderr)
     head, _ = _rooms(drawn.clear)
+    keep_off(drawn.frames, "title", title_words(title, head.x, head.cx))
+    keep_off(drawn.frames, "page number", PAGE_BOX)
     xml = fit_title(xml, title, drawn.title, head.x, head.cx)
     xml = lay_behind(xml, drawn.behind)
     xml = lay_on_top(xml, [*drawn.shapes, page_number(drawn.page or drawn.foot or tone)])

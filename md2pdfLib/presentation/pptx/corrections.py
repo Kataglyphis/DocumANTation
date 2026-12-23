@@ -28,11 +28,11 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     body_style,
     fit,
+    height_of,
     largest,
     measure,
     text_at,
     text_box,
-    text_height,
 )
 
 MAX_ROWS = 4
@@ -44,8 +44,10 @@ WEIGHTS = {2: (1.0, 1.25), 3: (0.30, 0.2925, 0.2175)}
 COLUMN_GAP = across(0.035)
 HEAD_CY = down(0.05)
 ROW_GAP, ROW_GAP_MAX = down(0.028), down(0.06)
-# The line through an answer: its height over the baseline in em, and how far it sticks out.
-STRIKE_AT, STRIKE_OUT, STRIKE_WIDTH = 0.29, across(0.005), 2.2
+# The line through an answer: its height over the baseline and its width in em, its overhang.
+STRIKE_AT, STRIKE_WIDTH, STRIKE_OUT = 0.29, 0.065, across(0.005)
+# A gap in the slide's colour, in em, parts the line from letters that are as bright as it.
+STRIKE_GAP = 0.025
 SMALL_GAP = points(9)
 
 
@@ -75,10 +77,18 @@ def _strip(runs: Sequence[Run]) -> tuple[Run, ...]:
     return tuple(run for run in text if run.text)
 
 
+def _parts(cell: Item) -> tuple[tuple[Run, ...], tuple[Run, ...]]:
+    """The large words of a cell and the small ones, which are always the last."""
+    runs = cell.runs
+    first = next((at for at, run in enumerate(runs) if "small" in run.marks), len(runs))
+    if any(run.text.strip() and "small" not in run.marks for run in runs[first:]):
+        raise ComponentError(f"'{cell.text[:40]}' has words after .small, which ends an answer")
+    return _strip(runs[:first]), _strip(runs[first:])
+
+
 def _answer(cell: Item, name: str, color: str, cx: int, size: int) -> Answer:
     """A cell of one of the two large columns at *size*, or as large as its column allows."""
-    large = _strip([run for run in cell.runs if "small" not in run.marks])
-    small = _strip([run for run in cell.runs if "small" in run.marks])
+    large, small = _parts(cell)
     if not large:
         raise ComponentError(f"every row needs an answer under '{name}'")
     style = fit(large, Style(size, color, bold=True, pitch=1.2), cx, smallest=ANSWER_MIN)
@@ -93,14 +103,17 @@ class Row(NamedTuple):
     right: Answer
     struck: bool
 
+    def asked(self) -> int:
+        """From the top of the question to the line that its answers stand on."""
+        if not self.question:
+            return 0
+        # With a head it is the line under it.
+        before = self.question[0].style.line if len(self.question) > 1 else 0
+        return before + self.question[-1].style.ascent
+
     def lead(self) -> int:
         """From the top of the row to the baseline of its answers."""
-        first = [self.said.style.ascent, self.right.style.ascent]
-        if self.question:
-            # With a head the answers stand on the line of the question under it.
-            before = self.question[0].style.line if len(self.question) > 1 else 0
-            first.append(before + self.question[-1].style.ascent)
-        return max(first)
+        return max(self.said.style.ascent, self.right.style.ascent, self.asked())
 
 
 def _small_style(tone: Tone) -> Style:
@@ -139,14 +152,11 @@ def _depth(row: Row, columns: Sequence[Box], tone: Tone) -> int:
     """How far the texts of *row* reach below the baseline of its answers."""
     small, deepest = _small_style(tone), [0]
     if row.question:
-        cy = text_height(row.question, columns[0].cx)
-        if cy is None:
-            raise ComponentError(f"a word of '{plain(row.question[-1].runs)[:40]}' is too wide")
-        deepest.append(cy - row.lead())
+        deepest.append(height_of(row.question, columns[0].cx) - row.asked())
     for answer, column in zip((row.said, row.right), columns[-2:], strict=True):
         deepest.append(points(answer.style.size / 100 * 0.22))
         if answer.small and not answer.small_beside(column.cx, small):
-            cy = text_height([Paragraph(answer.small, small)], column.cx) or 0
+            cy = height_of([Paragraph(answer.small, small)], column.cx)
             deepest.append(points(answer.style.size / 100 * 0.12) + cy)
     return max(deepest)
 
@@ -158,28 +168,33 @@ def _answer_shapes(
     name, small = plain(answer.large), _small_style(tone)
     shapes = [text_at(name, column.x, baseline, answer.large, answer.style)]
     if struck:
-        y = baseline - points(answer.style.size / 100 * STRIKE_AT)
+        em = answer.style.size / 100
+        y = baseline - points(em * STRIKE_AT)
         ends = (column.x - STRIKE_OUT, y), (column.x + answer.width + STRIKE_OUT, y)
-        ink = stroke(tone.key if tone.dark else tone.strong, STRIKE_WIDTH)
-        shapes.append(line(f"Strike {name}", *ends, ink))
+        gap = stroke(tone.background, em * (STRIKE_WIDTH + 2 * STRIKE_GAP))
+        ink = stroke(tone.key if tone.dark else tone.strong, em * STRIKE_WIDTH)
+        shapes += [line(f"Strike gap {name}", *ends, gap), line(f"Strike {name}", *ends, ink)]
     if answer.small_beside(column.cx, small):
         x = column.x + answer.width + SMALL_GAP
         shapes.append(text_at(f"Note {name}", x, baseline, answer.small, small))
     elif answer.small:
         y = baseline + points(answer.style.size / 100 * 0.12)
         text = [Paragraph(answer.small, small)]
-        place = Box(column.x, y, column.cx, text_height(text, column.cx) or 0)
+        place = Box(column.x, y, column.cx, height_of(text, column.cx))
         shapes.append(text_box(f"Note {name}", place, text))
     return shapes
 
 
 def _heads(table: Table, columns: Sequence[Box], tone: Tone) -> list[str]:
-    style = Style(1200, tone.muted, pitch=1.2)
-    return [
-        text_at(f"Head {cell.text}", column.x, column.y + style.ascent, cell.runs, style)
-        for cell, column in zip(table.header, columns, strict=True)
-        if cell.text
-    ]
+    """The names of the columns, one line each."""
+    style, heads = Style(1200, tone.muted, pitch=1.2), []
+    for cell, column in zip(table.header, columns, strict=True):
+        if measure(cell.runs, style) > column.cx:
+            raise ComponentError(f"the head '{cell.text}' is wider than its column; shorten it")
+        if cell.text:
+            at = column.x, column.y + style.ascent
+            heads.append(text_at(f"Head {cell.text}", *at, cell.runs, style))
+    return heads
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
@@ -217,7 +232,8 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     for number, (row, cy) in enumerate(zip(rows, heights(size), strict=True), 1):
         baseline = y + row.lead()
         if row.question:
-            place = columns[0]._replace(y=y, cy=cy)
+            top = baseline - row.asked()
+            place = columns[0]._replace(y=top, cy=y + cy - top)
             shapes.append(text_box(f"Question {number}", place, row.question))
         shapes += _answer_shapes(row.said, columns[-2], baseline, tone, row.struck)
         shapes += _answer_shapes(row.right, columns[-1], baseline, tone, False)

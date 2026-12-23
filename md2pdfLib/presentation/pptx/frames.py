@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
 import sys
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 # Import as a package module even when run by path; see fit_titles.py.
@@ -10,7 +12,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.drawing import group, rectangle, stroke  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
+    ComponentError,
+    Framed,
+    group,
+    rectangle,
+    stroke,
+)
 from md2pdfLib.presentation.pptx.geometry import SLIDE, Box, around, points  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import ACCENT, INK, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
@@ -52,3 +60,22 @@ def detector_frame(frame: Box, tag: str = "", *, size: int = TAG_SIZE, bounds: B
         text_box(f"Name {tag}", box, [label], align="ctr", anchor="ctr", wrapped=False),
     ]
     return group(name, around(frame, box), shapes, alt=f"Frame around {tag}")
+
+
+def keep_off(frames: Iterable[Framed], words: str, place: Box) -> None:
+    """Refuse a frame or a name tag that touches *place*, where the slide has its *words*."""
+    for name, box, tag in frames:
+        if box.meets(place) or (tag and tag.meets(place)):
+            raise ComponentError(
+                f"::: photo: the frame '{name}' lies on the {words}; move focus=, use .bare, "
+                "or give the photo a place beside it in a ::: row"
+            )
+
+
+def crossings(frames: Sequence[Framed]) -> tuple[str, ...]:
+    """What the build log says about frames that cut through each other."""
+    return tuple(
+        f"the frames '{one.name}' and '{other.name}' cross; keep them apart or draw one"
+        for one, other in itertools.combinations(frames, 2)
+        if one.box.meets(other.box) and one.box.common(other.box) not in (one.box, other.box)
+    )

@@ -59,7 +59,7 @@ def wishes(area: Box, tone: Tone, context: Context, *, titled: bool = True) -> D
     """
     left, right = area.x <= 0, area.right >= SLIDE.right
     over, under = area.y <= 0, area.bottom >= SLIDE.bottom
-    drawn = Drawn([], 0)
+    drawn = Drawn([], 0, ground=True)
     if left and right:
         drawn = drawn._replace(title=tone.title if over else "")
     elif (over or under) and not (titled and tone.title == context.tone.title):

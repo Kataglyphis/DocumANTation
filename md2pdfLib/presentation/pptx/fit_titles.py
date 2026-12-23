@@ -28,6 +28,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     as_runs,
     settled,
+    words_on,
     wrap,
 )
 
@@ -102,6 +103,16 @@ def fit_title(xml: str, sp: str | None, color: str = "", x: int = LEFT, cx: int 
     if sp is None or not slide_text(sp).strip():
         return xml
     return xml.replace(sp, set_title(sp, title_size(slide_text(sp), cx), color, x, cx), 1)
+
+
+def title_words(sp: str | None, x: int = LEFT, cx: int = WIDTH) -> Box:
+    """What the words of title placeholder *sp* cover of the slide."""
+    text = slide_text(sp).strip() if sp else ""
+    if not text:
+        return Box(0, 0, 0, 0)
+    setting = title_size(text, cx)
+    words = Paragraph(as_runs(text), title_style(setting.size))
+    return words_on(title_box(setting, x, cx), [words])
 
 
 def content_top(sp: str | None, cx: int = WIDTH) -> int:

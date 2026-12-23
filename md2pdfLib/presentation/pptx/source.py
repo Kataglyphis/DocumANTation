@@ -21,10 +21,16 @@ from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     across,
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
-from md2pdfLib.presentation.pptx.typeset import Style, text_at, wrap  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    Paragraph,
+    Style,
+    text_at,
+    words_on,
+    wrap,
+)
 
 SIZE = 1100
-MAX_LINES = 2
+MAX_LINES, MAX_LINES_BESIDE = 2, 3
 SOURCE_CX = across(0.845)
 
 
@@ -43,12 +49,22 @@ def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
     spec.holds(Prose)
     spec.takes()
     style = _style(tone)
-    lines = wrap(spec.runs(), style, cx)
-    if lines is None or len(lines) > MAX_LINES:
+    lines, most, where = wrap(spec.runs(), style, cx), MAX_LINES, ""
+    if cx < SOURCE_CX:
+        most, where = MAX_LINES_BESIDE, " in the room that a photo or a band leaves for it"
+    if lines is None or len(lines) > most:
         raise ComponentError(
-            f"the source '{plain(spec.runs())[:40]}…' needs more than {MAX_LINES} lines"
+            f"the source '{plain(spec.runs())[:40]}…' needs more than {most} lines{where}; "
+            "shorten it"
         )
     return FOOT_BASELINE - (len(lines) - 1) * style.line - style.ascent
+
+
+def source_words(spec: Spec, tone: Tone, clear: Box = SLIDE) -> Box:
+    """What the source line covers of the slide."""
+    foot = source_box(clear)
+    top = foot._replace(y=source_top(spec, tone, foot.cx))
+    return words_on(top, [Paragraph(spec.runs(), _style(tone))])
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:

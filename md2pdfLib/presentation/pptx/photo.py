@@ -7,7 +7,6 @@ import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
 
 # Import as a package module even when run by path; see fit_titles.py.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -26,11 +25,16 @@ from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     ComponentError,
     Drawn,
+    Framed,
     gradient,
     group,
     rectangle,
 )
-from md2pdfLib.presentation.pptx.frames import detector_frame, tag_box  # noqa: E402
+from md2pdfLib.presentation.pptx.frames import (  # noqa: E402
+    detector_frame,
+    keep_off,
+    tag_box,
+)
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     RIGHT,
     SLIDE,
@@ -51,8 +55,9 @@ from md2pdfLib.presentation.pptx.tones import NIGHT, TONES, Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
+    height_of,
     text_box,
-    text_height,
+    words_on,
 )
 
 WHOLE: Region = (0.0, 0.0, 1.0, 1.0)
@@ -60,57 +65,50 @@ SIDES = ("top", "bottom", "left", "right")
 CAPTION_SIZE = 1400
 CAPTION_GAP = points(7)
 # Beside a wide picture the caption has a column of its own, down to the page number.
-CAPTION_CX, BESIDE = across(0.115), across(0.025)
+CAPTION_CX, BESIDE = across(0.16), across(0.025)
 # Night over a white picture that gives a white title, and a muted caption, 4.5:1.
 SHADE_TITLE, SHADE_CAPTION, SHADE_EDGE = 0.62, 0.73, 0.82
 FADE = down(0.16)
 SIDE_FADE = 0.45
 
 
-class Mark(NamedTuple):
-    """A part of the picture that gets a frame, and whether its name is seen on it."""
-
-    name: str
-    region: Region
-    tagged: bool
-
-    def xml(self, frame: Box, bounds: Box) -> str:
-        """The frame as one object that says what it is around."""
-        if self.tagged:
-            return detector_frame(frame, self.name, bounds=bounds)
-        only = [detector_frame(frame, bounds=bounds)]
-        return group(f"Frame {self.name}", frame, only, alt=f"Frame around {self.name}")
-
-
-def _marks(spec: Spec) -> list[Mark]:
-    """The items of the list, each a name on its ``box=``."""
-    if not spec.all(Bullets):
-        return []
-    marks = []
-    for item in spec.items("box", ".bare"):
-        if "box" not in item.attrs:
-            raise ComponentError(f"'{item.text}' needs a box=\"x,y,width,height\"")
-        marks.append(Mark(item.text, region(item.attrs["box"]), item.mark != "bare"))
-    return marks
+def _frame(item: Item, placed: Placement) -> Framed:
+    """An item of the list as a frame on its ``box=``, refused where it would not be seen."""
+    if "box" not in item.attrs:
+        raise ComponentError(f"'{item.text}' needs a box=\"x,y,width,height\"")
+    part = region(item.attrs["box"])
+    if not placed.shows(part):
+        shown = ",".join(f"{share:.2f}" for share in placed.window)
+        raise ComponentError(
+            f"the box of '{item.text}' leaves the visible part of the picture, which is {shown}; "
+            "move focus="
+        )
+    box = placed.to_slide(part).common(placed.box)
+    bare = item.mark == "bare"
+    return Framed(item.text, box, None if bare else tag_box(box, item.text, bounds=placed.box))
 
 
-def _frames(marks: Sequence[Mark], placed: Placement) -> list[str]:
-    """The detector's frame around every mark, refused where it would not be seen."""
-    for mark in marks:
-        if not placed.shows(mark.region):
-            raise ComponentError(
-                f"the box of '{mark.name}' leaves the visible part of the picture; move focus="
-            )
-    frames = [placed.to_slide(mark.region).common(placed.box) for mark in marks]
-    tags = [
-        (tag_box(frame, mark.name, bounds=placed.box), mark.name)
-        for frame, mark in zip(frames, marks, strict=True)
-        if mark.tagged
-    ]
-    for (box, name), (other, second) in itertools.combinations(tags, 2):
-        if box.meets(other):
-            raise ComponentError(f"the names '{name}' and '{second}' lie on each other")
-    return [mark.xml(frame, placed.box) for frame, mark in zip(frames, marks, strict=True)]
+def _frames(spec: Spec, placed: Placement) -> tuple[Framed, ...]:
+    """The frame around every part that the list names, no name on another one."""
+    items = spec.items("box", ".bare") if spec.all(Bullets) else ()
+    frames = tuple(_frame(item, placed) for item in items)
+    for one, other in itertools.combinations(frames, 2):
+        if one.tag and other.tag and one.tag.meets(other.tag):
+            raise ComponentError(f"the names '{one.name}' and '{other.name}' lie on each other")
+    return frames
+
+
+def _frame_xml(frame: Framed, bounds: Box) -> str:
+    """The frame as one object that says what it is around."""
+    if frame.tag:
+        return detector_frame(frame.box, frame.name, bounds=bounds)
+    only = [detector_frame(frame.box, bounds=bounds)]
+    return group(f"Frame {frame.name}", frame.box, only, alt=f"Frame around {frame.name}")
+
+
+def _picture(placed: Placement, image: Image, frames: Sequence[Framed]) -> list[str]:
+    """The picture with its frames on it."""
+    return [placed.xml(_alt(image)), *(_frame_xml(frame, placed.box) for frame in frames)]
 
 
 def _caption_style(tone: Tone) -> Style:
@@ -122,10 +120,7 @@ def _caption(runs: tuple[Run, ...], cx: int, tone: Tone) -> tuple[list[Paragraph
     if not plain(runs).strip():
         return [], 0
     text = [Paragraph(runs, _caption_style(tone))]
-    cy = text_height(text, cx)
-    if cy is None:
-        raise ComponentError(f"a word of the caption '{plain(runs)}' is too wide for its column")
-    return text, cy
+    return text, height_of(text, cx)
 
 
 def _alt(image: Image) -> str:
@@ -150,8 +145,9 @@ def _shade(area: Box, side: str, stops: Sequence[tuple[float, float]], extent: i
 
 def _blend(area: Box, side: str, tone: Tone) -> str:
     """The colour of the slide, running out over the picture from its *side*."""
-    cx = round(area.cx * SIDE_FADE)
-    strip = area._replace(x=area.x if side == "left" else area.right - cx, cx=cx)
+    # A hair more than the picture, or its edge shows as a thin line.
+    cx, over = round(area.cx * SIDE_FADE), points(1)
+    strip = area._replace(x=area.x - over if side == "left" else area.right - cx, cx=cx + over)
     stops = [(0, 1.0), (0.3, 0.72), (1, 0.0)]
     if side == "right":
         stops = [(1 - at, alpha) for at, alpha in reversed(stops)]
@@ -190,18 +186,22 @@ def _full(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
     placed = context.picture(image.path).placed(area, focus_point(spec.attrs.get("focus")))
     wish = wishes(area, night, context, titled=area.cx == SLIDE.cx or "top" in sides)
     behind = [placed.xml(_alt(image))]
-    behind += [_blend(area, side, context.tone) for side in ("left", "right") if side in sides]
     if area.y <= 0 and wish.clear is None:
         behind.append(_title_shade(area, box.y))
-    room, shapes = text_box_on(area, box), _frames(_marks(spec), placed)
+    room, frames = text_box_on(area, box), _frames(spec, placed)
     text, cy = _caption(image.caption, room.cx, night)
     if cy or area.bottom >= SLIDE.bottom or "bottom" in sides:
         # The page number and a source line stand in the last tenth of the slide.
         foot = area.bottom - down(0.1)
         behind.append(_foot_shade(area, min(room.bottom - cy, foot) if cy else foot))
+    # Over the shades, or a dark block ends at the edge of a green slide.
+    behind += [_blend(area, side, context.tone) for side in ("left", "right") if side in sides]
+    shapes = [_frame_xml(frame, area) for frame in frames]
     if text:
-        shapes.append(text_box("Caption", room._replace(y=room.bottom - cy, cy=cy), text))
-    return wish._replace(shapes=shapes, cy=box.cy, behind=tuple(behind))
+        place = room._replace(y=room.bottom - cy, cy=cy)
+        keep_off(frames, "caption", words_on(place, text))
+        shapes.append(text_box("Caption", place, text))
+    return wish._replace(shapes=shapes, cy=box.cy, behind=tuple(behind), frames=frames)
 
 
 # The whole picture
@@ -228,13 +228,14 @@ def _wide(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
     fitted = picture.fitted(room)
     area = fitted._replace(x=0, y=SLIDE.bottom - fitted.cy)
     placed = Placement(picture, area, window)
-    shapes = [placed.xml(_alt(image)), *_frames(_marks(spec), placed)]
+    frames = _frames(spec, placed)
+    shapes = _picture(placed, image, frames)
     x = area.right + BESIDE
     text, cy = _caption(image.caption, RIGHT - x, context.tone)
     if text:
         shapes.append(text_box("Caption", Box(x, box.bottom - cy, RIGHT - x, cy), text))
     clear = Box(x, area.y, max(0, RIGHT - x), area.cy)
-    return Drawn(shapes, box.cy, clear=clear)
+    return Drawn(shapes, box.cy, clear=clear, frames=frames)
 
 
 def _inset(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
@@ -246,11 +247,12 @@ def _inset(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
         raise ComponentError("the caption leaves no room for the picture")
     area = picture.fitted(box._replace(cy=box.cy - below))._replace(x=box.x, y=box.y)
     placed = Placement(picture, area, window)
-    shapes = [placed.xml(_alt(image)), *_frames(_marks(spec), placed)]
+    frames = _frames(spec, placed)
+    shapes = _picture(placed, image, frames)
     if text:
         place = Box(box.x, area.bottom + CAPTION_GAP, box.cx, cy)
         shapes.append(text_box("Caption", place, text))
-    return Drawn(shapes, area.cy + below)
+    return Drawn(shapes, area.cy + below, frames=frames)
 
 
 # How a picture fills its room, and the attributes that each way reads. The first is the default.

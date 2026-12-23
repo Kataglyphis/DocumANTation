@@ -121,4 +121,5 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
             shapes.append(text_at(plain(name), x, baseline, name, style))
             x += measure(name, style) + GAP
     used = _em(size, ABOVE + BELOW) + (len(rows) - 1) * pitch(size)
-    return Drawn([group("Wall", box._replace(cy=used), shapes)], used)
+    alt = " ".join(f"{plain(row.label)}: {', '.join(map(plain, row.names))}." for row in rows)
+    return Drawn([group("Wall", box._replace(cy=used), shapes, alt=alt)], used)

@@ -30,6 +30,30 @@
 Source: an example value
 :::
 
+## Two halves share one size
+
+::: row
+::: {.band tone=white}
+::: {.hero title="On the left"}
+# 23\ of\ 26
+
+**A band in a row** fills its column up to the edges, and the title moves beside it.
+:::
+:::
+
+::: {.band tone=night}
+::: {.hero title="On the right"}
+# 1\ 234\ ms
+
+**One size** The numbers of a row are as large as the longest one allows.
+:::
+:::
+:::
+
+::: source
+Source: example values
+:::
+
 ## A hero can also be a sentence {tone=accent}
 
 ::: hero
@@ -87,6 +111,6 @@ Source: docs/deck-components.md
 
 ## A photo stays whole {tone=night}
 
-::: {.photo fit=wide crop="0,0.32,1,0.253"}
-![`fit=wide` keeps the picture whole, such as the still of a film](../presentation/images/title-background.jpg)
+::: {.photo fit=wide}
+![`fit=wide` shows all of a picture, such as the still of a film](../book/images/figure1.jpg)
 :::
