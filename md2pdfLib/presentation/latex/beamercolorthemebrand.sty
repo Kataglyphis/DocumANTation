@@ -6,6 +6,7 @@
   \ifcsname slidetone@#1\endcsname\else
     \PackageError{brand}{Unknown tone "#1"; use \slidetones}{}%
   \fi
+  \def\slide@tone{#1}%
   \@for\slide@part:=\slidetoneparts\do{\colorlet{slide\slide@part}{#1\slide@part}}%
 }
 \slidetone{white}

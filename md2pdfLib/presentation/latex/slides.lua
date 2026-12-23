@@ -6,6 +6,11 @@ local TONES = { white = true, soft = true, accent = true, deep = true, night = t
 local SECTION_KEYS = { alt = true, focus = true, line = true, picture = true, tone = true }
 local COVER_KEYS = { "alt", "box", "focus", "tag", "text" }
 
+local here = pandoc.path.directory(PANDOC_SCRIPT_FILE)
+local parts = dofile(pandoc.path.join({ here, "..", "..", "common", "filters", "slide-parts.lua" }))
+local latex = parts.latex
+local look_for = assert(loadfile(pandoc.path.join({ here, "slide-fit.lua" })))(here)
+
 local function fail(where, message)
   error("slides.lua: " .. where .. ": " .. message, 0)
 end
@@ -15,10 +20,6 @@ local function names(set)
   for name in pairs(set) do out:insert(name) end
   out:sort()
   return table.concat(out, ", ")
-end
-
-local function latex(text)
-  return pandoc.write(pandoc.Pandoc({ pandoc.Plain({ pandoc.Str(text) }) }), "latex")
 end
 
 -- COUNT comma-separated shares from 0 to 1.
@@ -35,21 +36,20 @@ local function shares(where, key, text, count)
   return text
 end
 
--- A picture lies beside the slides or is named from the repository's root.
 local function picture(where, name)
-  local beside = pandoc.path.join({ pandoc.path.directory(PANDOC_STATE.input_files[1] or "."), name })
-  for _, path in ipairs({ beside, name }) do
-    local file = io.open(path, "rb")
-    if file then file:close() return path end
+  local path, file = parts.find_picture(name)
+  if not path then
+    fail(where, 'no picture "' .. name .. '" beside the slides or in the repository')
   end
-  fail(where, "no picture " .. name .. " beside the slides or in the repository")
+  file:close()
+  return path
 end
 
 local function options(pairs_)
   return table.concat(pairs_:map(function(p) return p[1] .. "={" .. p[2] .. "}" end), ", ")
 end
 
-local function section_style(header, number)
+local function section_style(header, number, notes)
   local where, keys = "section '" .. pandoc.utils.stringify(header) .. "'", pandoc.List()
   for key, value in pairs(header.attributes) do
     if key == "figure" then fail(where, "figure= is a PowerPoint drawing; use picture=") end
@@ -65,6 +65,9 @@ local function section_style(header, number)
     keys:insert({ key, value })
   end
   header.attributes = {}
+  if #notes > 0 then
+    keys:insert({ "note", table.concat(notes:map(parts.note), "\\par ") })
+  end
   if #keys == 0 then return nil end
   return "\\sectionstyle{" .. number .. "}{" .. options(keys) .. "}"
 end
@@ -80,7 +83,8 @@ local function frame_style(header)
   local where = "slide '" .. pandoc.utils.stringify(header) .. "'"
   for key in pairs(attrs) do
     if key ~= "tone" and key ~= "layout" and key ~= "frameoptions" then
-      fail(where, "unknown attribute " .. key .. "; a slide takes layout, tone")
+      fail(where, "unknown attribute " .. key .. "; a slide takes layout, tone, "
+        .. 'and options of beamer as frameoptions="' .. key .. '=..."')
     end
   end
   local closing = attrs.layout == "closing"
@@ -99,7 +103,7 @@ local function frame_style(header)
 end
 
 local function cover(meta)
-  if not meta.cover then return nil end
+  if pandoc.utils.stringify(meta.cover or "") == "" then return nil end
   local function text(key) return pandoc.utils.stringify(meta[key]) end
   local keys = pandoc.List({ { "file", picture("cover", text("cover")) } })
   for _, key in ipairs(COVER_KEYS) do
@@ -116,65 +120,53 @@ local function cover(meta)
   return "\\cover{" .. options(keys) .. "}"
 end
 
--- The largest code that leaves room for the rest of the slide, as presentation/pptx/style_code.py
--- picks it; heights in points of a slide that is 405 high.
-local CODE_ROOM, CODE_WIDTH, CODE_BOX, TEXT_LINE = 270, 613, 40, 26
+-- The deck ----------------------------------------------------------------------------------------
 
-local function text_lines(el)
-  if el.content and (el.t == "BulletList" or el.t == "OrderedList") then
-    local lines = 0
-    for _, item in ipairs(el.content) do
-      for _, block in ipairs(item) do lines = lines + text_lines(block) end
-    end
-    return lines
-  end
-  return math.ceil((utf8.len(pandoc.utils.stringify(el)) or 0) / 70)
-end
+local function is_div(el, class) return el.t == "Div" and el.classes:includes(class) end
 
-local function code_size(slide)
-  local others, code = 0, pandoc.List()
-  for _, el in ipairs(slide) do
-    if el.t == "CodeBlock" then code:insert(el) else others = others + text_lines(el) * TEXT_LINE end
+-- The notes of a section slide; pandoc would give them a slide of their own.
+local function take_notes(header, body)
+  local notes, rest = body:filter(function(el) return is_div(el, "notes") end), pandoc.List()
+  for _, el in ipairs(body) do
+    if not is_div(el, "notes") then rest:insert(el) end
   end
-  if #code == 0 then return nil end
-  for size = 14, 8, -1 do
-    local columns, height = CODE_WIDTH / (size * 0.525), others
-    for _, block in ipairs(code) do
-      height = height + CODE_BOX + (block.attributes.title and 20 or 0)
-      for line in (block.text .. "\n"):gmatch("([^\n]*)\n") do
-        height = height + size * 1.2 * math.max(1, math.ceil((utf8.len(line) or #line) / columns))
-      end
-    end
-    if height <= CODE_ROOM then return size end
+  if #rest == 0 then return notes, rest end
+  if #rest == #rest:filter(function(el) return is_div(el, "source") end) then
+    fail("section '" .. pandoc.utils.stringify(header) .. "'", "::: source belongs on a slide")
   end
-  return 8
+  return pandoc.List(), body
 end
 
 local function style_slides(doc)
   local blocks, setup, sections = pandoc.List(), pandoc.List(), 0
-  local header, body, closing = nil, pandoc.List(), false
+  local header, body = nil, pandoc.List()
   -- Puts the slide read last into the deck.
   local function finish()
-    if closing then
-      body:insert(1, pandoc.RawBlock("latex", "\\begin{closinglinks}"))
-      body:insert(pandoc.RawBlock("latex", "\\end{closinglinks}"))
+    if header and header.level == 1 then
+      local notes
+      notes, body = take_notes(header, body)
+      sections = sections + 1
+      -- Every section has its slide and its number, as in PowerPoint.
+      header.classes = header.classes:filter(function(name) return name ~= "unnumbered" end)
+      setup:insert(section_style(header, sections, notes))
     end
-    local size = code_size(body)
-    if size and header and header.level == 2 then add_option(header, "code=" .. size) end
+    if header or #body > 0 then
+      local look = (#body > 0 or header.level == 2) and look_for(header, body)
+      local closing = header and header.level == 2 and frame_style(header)
+      if closing then
+        body:insert(1, pandoc.RawBlock("latex", "\\begin{closinglinks}"))
+        body:insert(pandoc.RawBlock("latex", "\\end{closinglinks}"))
+      end
+      if look then body:insert(body[1] and body[1].t == "HorizontalRule" and 2 or 1, look) end
+    end
     if header then blocks:insert(header) end
     blocks:extend(body)
-    header, body, closing = nil, pandoc.List(), false
+    header, body = nil, pandoc.List()
   end
   for _, el in ipairs(doc.blocks) do
     if el.t == "Header" and el.level <= 2 then
       finish()
       header = el
-      if el.level == 1 and not el.classes:includes("unnumbered") then
-        sections = sections + 1
-        setup:insert(section_style(el, sections))
-      elseif el.level == 2 then
-        closing = frame_style(el)
-      end
     else
       if el.t == "HorizontalRule" then finish() end
       body:insert(el)
@@ -185,8 +177,33 @@ local function style_slides(doc)
   if #setup > 0 then
     doc.meta["slide-setup"] = pandoc.MetaBlocks({ pandoc.RawBlock("latex", table.concat(setup, "\n")) })
   end
+  if sections == 0 then doc.meta.toc = false end
   doc.blocks = blocks
   return doc
+end
+
+-- Blocks ------------------------------------------------------------------------------------------
+
+-- A heading on a slide is a bold line, with some space above unless it comes first.
+local function style_headings(blocks)
+  local before
+  return blocks:map(function(el)
+    local first = not before or before.t == "HorizontalRule"
+      or (before.t == "Header" and before.level <= 2)
+    if el.t ~= "RawBlock" then before = el end
+    if el.t ~= "Header" or el.level <= 2 then return el end
+    return pandoc.Plain({
+      pandoc.RawInline("latex", (first and "" or "\\slideheadgap") .. "\\slidehead{"),
+      pandoc.Span(el.content, pandoc.Attr(el.identifier)),
+      pandoc.RawInline("latex", "}"),
+    })
+  end)
+end
+
+-- Pandoc sets code without a language as bare text; any class gives it the code box.
+local function box_code(el)
+  if #el.classes == 0 then el.classes = { "default" } end
+  return el
 end
 
 -- The line at a slide's foot.
@@ -196,6 +213,14 @@ local function source(div)
   line:insert(1, pandoc.RawInline("latex", "\\slidesource{"))
   line:insert(pandoc.RawInline("latex", "}"))
   return pandoc.Plain(line)
+end
+
+-- A link that prints its own address is \url, which takes no command around its text.
+local function link(el)
+  if el.classes:includes("uri") or el.classes:includes("email") then return nil end
+  el.content:insert(1, pandoc.RawInline("latex", "\\slidelink{"))
+  el.content:insert(pandoc.RawInline("latex", "}"))
+  return el
 end
 
 -- Tables ------------------------------------------------------------------------------------------
@@ -257,4 +282,8 @@ local function style_table(el)
   return el
 end
 
-return { { Pandoc = style_slides }, { Div = source, Table = style_table } }
+return {
+  { CodeBlock = box_code, Table = style_table },
+  { Pandoc = style_slides },
+  { Blocks = style_headings, Div = source, Link = link },
+}

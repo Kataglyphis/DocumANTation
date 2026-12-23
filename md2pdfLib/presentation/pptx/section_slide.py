@@ -51,6 +51,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     as_runs,
     fit,
     largest,
+    measure,
     text_at,
     wrap,
 )
@@ -67,6 +68,8 @@ TITLE_MAX, TITLE_MAX_ALONE, TITLE_MIN = 4200, 5400, 3000
 # make_reference.py writes this pitch into the section layout's title.
 SECTION_PITCH = 1.06
 SENTENCE_BASELINE, SENTENCE_GAP = 0.918, 0.078
+# The right edge a number may reach: alone, beside a large sentence, beside a picture.
+NUMBER_END, NUMBER_END_SENTENCE, NUMBER_END_HALF = 0.94, 0.37, 0.52
 
 
 def _title(sp: str, tone: Tone, last: int, cx: int, biggest: int) -> tuple[str, int]:
@@ -91,11 +94,14 @@ def _title(sp: str, tone: Tone, last: int, cx: int, biggest: int) -> tuple[str, 
     return placed, first - round(CAP_HEIGHT * size / 100 * EMU_PER_POINT)
 
 
-def _number(number: int, tone: Tone, title_top: int) -> str:
-    """The chapter's number, smaller when a long title needs the room."""
+def _number(number: int, tone: Tone, title_top: int, end: float) -> str:
+    """The chapter's number, smaller when a long title or two digits need the room."""
     baseline = min(down(NUMBER_BASELINE), title_top - down(0.05))
     size = round((baseline - down(NUMBER_TOP)) / EMU_PER_POINT / CAP_HEIGHT) * 100
     style = Style(min(size, NUMBER_SIZE), tone.figure, bold=True, pitch=1.2)
+    wide = measure(str(number), style)
+    if wide > across(end - NUMBER_X):
+        style = style.at(int(style.size * across(end - NUMBER_X) / wide) // 100 * 100)
     return text_at("Chapter number", across(NUMBER_X), baseline, str(number), style)
 
 
@@ -159,5 +165,6 @@ def draw_section(
             count = max(1, (top - down(0.05) - down(0.22)) // style.line + 1)
             style = fit(as_runs(line), style, cx, smallest=2000, lines=count)
             sentence = [text_at("Sentence", across(0.40), down(0.22), line, style, cx=cx)]
-    shapes += [_number(chapter.number, tone, top), placed, *sentence]
+    end = NUMBER_END_HALF if halved else NUMBER_END_SENTENCE if line else NUMBER_END
+    shapes += [_number(chapter.number, tone, top, end), placed, *sentence]
     return set_background(replace_shapes(xml, shapes), tone)

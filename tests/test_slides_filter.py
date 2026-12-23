@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from md2pdfLib.presentation.pptx.fit_titles import SHORT_TITLE
 from md2pdfLib.presentation.pptx.tones import TONES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +82,10 @@ def test_a_closing_slide_is_dark_and_wraps_its_links():
         ("## T {layout=closing tone=white}\n", "layout=closing needs tone=night or tone=deep"),
         ("# T {tone=white}\n", "a section slide is accent, deep, night, not white"),
         ("# T {figure=ring}\n", "figure= is a PowerPoint drawing; use picture="),
-        ("# T {picture=none.png}\n", "no picture none.png beside the slides"),
+        ("# T {picture=none.png}\n", 'no picture "none.png" beside the slides'),
+        ("# T {picture=}\n", 'no picture ""'),
+        ("# T\n\n::: source\nx\n:::\n", "::: source belongs on a slide"),
+        ("## T {shrink=10}\n", 'options of beamer as frameoptions="shrink=..."'),
         (f"# T {{picture={PHOTO} focus=2,0}}\n", 'focus="2,0" needs 2 shares from 0 to 1'),
     ],
 )
@@ -103,9 +108,24 @@ def test_a_section_carries_its_tone_picture_and_line():
         assert part in style
 
 
-def test_an_unnumbered_section_takes_no_number_away():
-    out = render("# Before {.unnumbered}\n\n# One {tone=night}\n")
-    assert "\\sectionstyle{1}{tone={night}}" in out
+def test_an_unnumbered_section_counts_as_in_powerpoint():
+    """Beamer drops the slide of an unnumbered section, and its attributes with it."""
+    out = render("# Before {.unnumbered tone=deep}\n\n# One {tone=night}\n")
+    assert "\\sectionstyle{1}{tone={deep}}" in out
+    assert "\\sectionstyle{2}{tone={night}}" in out
+    assert "\\section*" not in out
+
+
+def test_the_notes_of_a_section_stay_on_its_slide():
+    out = render("# One\n\n::: notes\nIt costs $5.\n:::\n\n## S\n\nText\n")
+    assert "\\sectionstyle{1}{note={It costs \\$5.}}" in out
+    assert out.count("\\begin{frame}") == 1
+
+
+def test_a_deck_without_sections_has_no_contents_slide():
+    toc = ("--toc",)
+    assert "\\contentsslide" not in render("## S\n\nText\n", *toc)
+    assert "\\contentsslide" in render("# One\n\n## S\n\nText\n", *toc)
 
 
 def test_a_picture_beside_the_slides_wins(tmp_path: Path):
@@ -138,6 +158,10 @@ def test_a_deck_without_a_cover_has_a_title_slide():
     assert "\\titleslide" in out
 
 
+def test_an_empty_cover_is_no_cover():
+    assert "\\cover{" not in render("---\ntitle: T\ncover: ''\n---\n")
+
+
 def test_a_cover_text_on_no_side_is_refused():
     assert "use left or right" in refusal(f"---\ncover: {PHOTO}\ncover-text: top\n---\n")
 
@@ -147,7 +171,23 @@ def test_a_cover_text_on_no_side_is_refused():
 
 def test_a_source_stands_at_the_foot_with_its_link():
     out = render("## T\n\n::: source\nBoard log, [run 7](https://a.example)\n:::\n")
-    assert "\\slidesource{Board log, \\href{https://a.example}{run 7}}" in out
+    assert "\\slidesource{Board log, \\href{https://a.example}{\\slidelink{run 7}}}" in out
+
+
+def test_an_address_as_its_own_link_stays_breakable():
+    assert "\\url{https://a.example}" in render("## T\n\n<https://a.example>\n")
+
+
+def test_a_heading_on_a_slide_is_a_bold_line():
+    out = render("## T\n\n### First\n\nText\n\n### Second\n\nText\n")
+    assert "\\begin{block}" not in out
+    first, second = (line for line in out.splitlines() if "\\slidehead{" in line)
+    assert "\\slideheadgap" not in first
+    assert "\\slideheadgap" in second
+
+
+def test_code_without_a_language_gets_the_code_box():
+    assert "\\begin{Highlighting}" in render("## T\n\n```\nplain\n```\n")
 
 
 def test_a_table_shares_its_width_by_its_longest_cells():
@@ -168,14 +208,71 @@ def test_asked_for_widths_stay():
     assert "\\real{0.25" in out
 
 
-@pytest.mark.parametrize(("lines", "size"), [(4, 14), (16, 11), (40, 8)])
+# Fitting
+
+
+def look(markdown: str) -> dict[str, float]:
+    """What the filter shrinks on the only slide of *markdown*."""
+    found = re.findall(r"\\slidelook\{(.*?)\}", render(markdown))
+    assert len(found) <= 1
+    return {
+        key: float(value) for key, value in re.findall(r"(\w+)=([\d.]+)", found[0] if found else "")
+    }
+
+
+def code(lines: int) -> str:
+    """A listing of *lines* lines."""
+    return "```python\n" + "x = 1\n" * lines + "```\n"
+
+
+def columns(left: str, right: str) -> str:
+    """Two columns side by side."""
+    return f"::::: columns\n::: column\n{left}\n:::\n::: column\n{right}\n:::\n:::::\n"
+
+
+@pytest.mark.parametrize(("lines", "size"), [(4, 14), (16, 12), (40, 8)])
 def test_code_shrinks_until_it_fits(lines: int, size: int):
-    code = "\n".join(["x = 1"] * lines)
-    assert f"code={size}]" in render(f"## T\n\n```python\n{code}\n```\n")
+    assert look(f"## T\n\n{code(lines)}")["code"] == size
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        columns(code(18), "Text"),
+        "- One\n\n" + "".join(f"    {line}\n" for line in code(18).splitlines()),
+        f"::: note\n{code(18)}:::\n",
+        f'::: {{.tab-set}}\n::: {{.tab title="A"}}\n{code(18)}:::\n:::\n',
+        "Text\n\n" * 3 + code(14),
+    ],
+    ids=["column", "list", "panel", "tab", "text"],
+)
+def test_code_inside_or_beside_other_blocks_shrinks_too(markdown: str):
+    assert 8 <= look(f"## T\n\n{markdown}")["code"] < 12
 
 
 def test_two_slides_do_not_share_their_code_size():
-    long, short = ("\n".join(["x = 1"] * n) for n in (40, 2))
-    out = render(f"## A\n\n```\n{long}\n```\n\n## B\n\n```\n{short}\n```\n")
-    assert "code=8]{A}" in out
-    assert "code=14]{B}" in out
+    out = render(f"## A\n\n{code(40)}\n## B\n\n{code(2)}")
+    assert out.index("{A}") < out.index("code=8") < out.index("{B}") < out.index("code=14")
+
+
+def test_a_picture_leaves_room_for_the_text_around_it():
+    figure = f"![A caption]({PHOTO})\n\n"
+    assert "picture" not in look(f"## T\n\n{figure}")
+    assert look(f"## T\n\nText\n\n{figure}- Point\n")["picture"] < 0.5
+
+
+def test_text_shrinks_last_and_not_below_eleven():
+    assert look("## T\n\n" + "- Point\n" * 8) == {}
+    assert look("## T\n\n" + "- Point\n" * 12)["text"] < 18
+    assert look("## T\n\n" + "- Point\n" * 60)["text"] == 11
+
+
+def test_a_slide_that_flows_on_keeps_its_size():
+    points = "- Point\n" * 60
+    assert look(f"## T {{.allowframebreaks}}\n\n{points}") == {}
+    assert look(f"## T {{layout=closing}}\n\n{points}") == {}
+
+
+def test_a_title_starts_smaller_at_the_same_length_as_in_powerpoint():
+    assert look(f"## {'t' * SHORT_TITLE}\n\nText\n") == {}
+    assert look(f"## {'t' * (SHORT_TITLE + 1)}\n\nText\n") == {"title": 30}

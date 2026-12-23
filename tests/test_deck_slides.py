@@ -28,9 +28,11 @@ from md2pdfLib.presentation.pptx import registry
 from md2pdfLib.presentation.pptx.deck_info import read_metadata, slide_text
 from md2pdfLib.presentation.pptx.drawing import ComponentError
 from md2pdfLib.presentation.pptx.geometry import FOOT_BASELINE, RIGHT, SLIDE, across, down
-from md2pdfLib.presentation.pptx.pptx_common import brand_tokens, undeclared_parts
+from md2pdfLib.presentation.pptx.pptx_common import MD2PDF_ROOT, brand_tokens, undeclared_parts
 from md2pdfLib.presentation.pptx.slides import draw_slides
+from md2pdfLib.presentation.pptx.title_slide import title_spacing
 from md2pdfLib.presentation.pptx.tones import ACCENT, DEEP, NIGHT, TONES, fill
+from md2pdfLib.presentation.pptx.typeset import Style, measure
 
 
 def _drawn(folder: Path, *slides: Slide, yml: str = "") -> Path:
@@ -55,7 +57,15 @@ def test_a_decks_own_keys_win_over_the_shared_ones(tmp_path: Path):
     own.write_text('title: "A deck: of its own"\ncover: a.jpg\ndate: ""\n', encoding="utf-8")
     shared = read_metadata()
     assert shared["author"] == brand_tokens()["identity"]["name"]
-    assert read_metadata(own) == {**shared, "title": "A deck: of its own", "cover": "a.jpg"}
+    kept = {key: shared[key] for key in ("author", "subtitle")}
+    assert read_metadata(own) == {**kept, "title": "A deck: of its own", "cover": "a.jpg"}
+
+
+def test_the_shared_deck_has_the_cover_and_the_date_of_the_beamer_slides():
+    """The pptx target names no deck.yml, and pandoc drops LaTeX's \\today."""
+    shared = read_metadata()
+    assert (MD2PDF_ROOT.parent / shared["cover"]).is_file()
+    assert re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, \d{4}", shared["date"])
 
 
 # Title slide
@@ -76,6 +86,22 @@ def test_the_author_leaves_the_subtitle(tmp_path: Path):
     deck = _drawn(tmp_path, title_slide("T", "Vision", "Ann Author"), yml="subtitle: Vision\n")
     texts = re.findall(r"<a:t>([^<]*)</a:t>", slide_xml(deck))
     assert texts == ["T", "Vision", "Ann Author"]
+
+
+@pytest.mark.parametrize(
+    ("title", "lines", "loose"),
+    [
+        ("AI on RISC-V", 1, False),
+        ("Fast models on small boards", 2, False),
+        ("Deploying", 1, True),
+        ("Deck components", 2, True),
+        ("Fast models on small boards at home", 3, True),
+    ],
+)
+def test_a_title_stands_close_only_when_no_letter_can_touch_the_line_below(
+    title: str, lines: int, loose: bool
+):
+    assert title_spacing(title, lines) == ((1.0, 0.600) if loose else (0.907, 0.630))
 
 
 COVER = 'cover: photo.jpg\ncover-tag: eye\ncover-box: "0.45,0.2,0.24,0.1"\ncover-focus: "0.5,0.3"\n'
@@ -107,6 +133,7 @@ def test_the_frame_stays_on_what_it_marks_when_the_cover_is_cropped(tmp_path: Pa
         ("cover: missing.jpg\n", "no picture missing.jpg"),
         ("cover: photo.jpg\ncover-text: middle\n", "cover-text: middle"),
         ('cover: photo.jpg\ncover-box: "1,2"\n', 'cover-box="1,2" needs 4 shares'),
+        ('cover: photo.jpg\ncover-box: "0.1,0.0,0.2,0.05"\n', "the crop cuts cover-box off"),
     ],
 )
 def test_a_cover_that_cannot_be_drawn_is_refused(yml: str, message: str, tmp_path: Path):
@@ -138,7 +165,37 @@ def test_the_contents_come_from_the_deck_and_link_to_it(tmp_path: Path):
         assert target and re.search(f'Id="{target.group(1)}"[^>]*Target="slide{start}.xml"', rels)
 
 
+def test_contents_with_too_many_chapters_are_refused(tmp_path: Path):
+    """The rows would print over each other."""
+    names = [f"Part {n}" for n in range(20)]
+    slides = (title_slide("T"), contents(*((name, 3 + n) for n, name in enumerate(names))))
+    with pytest.raises(ComponentError, match="no room for 20 sections"):
+        _drawn(tmp_path, *slides, *map(section, names))
+
+
 # Section slides
+
+
+@pytest.mark.parametrize("attrs", [{"line": "A sentence."}, {"picture": "photo.jpg"}])
+def test_a_number_of_two_digits_stays_off_what_stands_beside_it(
+    attrs: dict[str, str], tmp_path: Path
+):
+    deck = _drawn(tmp_path, *(section(f"Part {n}", **attrs) for n in range(1, 13)))
+    for n in (9, 10, 12):
+        xml = slide_xml(deck, n)
+        shape = named(xml, "Chapter number")
+        size = re.search(r'sz="(\d+)"', shape)
+        assert size
+        style = Style(int(size.group(1)), "", bold=True)
+        end = boxes(shape)[0].x + measure(str(n), style)
+        beside = named(xml, "Sentence" if "line" in attrs else "Picture photo.jpg")
+        assert end < boxes(beside)[0].x
+
+
+def test_a_section_takes_a_picture_from_the_root_of_the_repository(tmp_path: Path):
+    """The beamer slides name theirs so, and both formats read the same Markdown."""
+    photo = "md2pdfLib/book/template/latex/logos/Engine_logo.png"
+    assert "Picture Engine_logo.png" in slide_xml(_drawn(tmp_path, section("S", picture=photo)))
 
 
 def test_sections_take_turns_between_two_tones(tmp_path: Path):

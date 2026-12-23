@@ -70,25 +70,11 @@ $-- Set default font before Beamer theme so the theme can override it
 $endif$
 $-- Set Beamer theme before user font settings so they can override theme
 $if(beamer)$
-$if(theme)$
-$-- The theme reads the brand's colours, so they come first.
+$-- The slides of this template are commands of the theme "brand", so no other theme fits.
 \input{brand-colors.tex}
-\usetheme[$for(themeoptions)$$themeoptions$$sep$,$endfor$]{$theme$}
-$endif$
-$if(colortheme)$
-\usecolortheme{$colortheme$}
-$endif$
-$if(fonttheme)$
-\usefonttheme{$fonttheme$}
-$endif$
+\usetheme{brand}
 $if(mainfont)$
 \usefonttheme{serif} % use mainfont rather than sansfont for slide text
-$endif$
-$if(innertheme)$
-\useinnertheme{$innertheme$}
-$endif$
-$if(outertheme)$
-\useoutertheme{$outertheme$}
 $endif$
 $endif$
 $-- User font settings (must come after default font and Beamer theme)
@@ -362,14 +348,13 @@ $if(csl-refs)$
  {\begin{list}{}{%
   \setlength{\itemindent}{0pt}
   \setlength{\leftmargin}{0pt}
-  \setlength{\parsep}{0pt}
+  \setlength{\parsep}{0pt}\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}
   % turn on hanging indent if param 1 is 1
   \ifodd #1
    \setlength{\leftmargin}{\cslhangindent}
    \setlength{\itemindent}{-1\cslhangindent}
   \fi
-  % set entry spacing
-  \setlength{\itemsep}{#2\baselineskip}}}
+  \setlength{\itemsep}{6\slidept}}}
  {\end{list}}
 \usepackage{calc}
 \newcommand{\CSLBlock}[1]{\hfill\break\parbox[t]{\linewidth}{\strut\ignorespaces#1\strut}}

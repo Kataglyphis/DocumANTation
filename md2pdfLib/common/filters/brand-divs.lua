@@ -34,9 +34,9 @@ local FORMAT_HTML = false
 
 local function is_latex() return FORMAT_LATEX or FORMAT_BEAMER end
 
-local function escape_latex(s)
-  return s:gsub("([_#&%%{}~^\\])", "\\%1")
-end
+local parts = dofile(pandoc.path.join({
+  pandoc.path.directory(PANDOC_SCRIPT_FILE), "slide-parts.lua",
+}))
 
 local function raw_before(text)
   return pandoc.RawBlock("latex", text)
@@ -56,20 +56,12 @@ local TITLE_CLASSES = {
   note = true, warning = true, tip = true, important = true, example = true,
 }
 
-local ADMONITION_CLASSES = {
-  note = true, warning = true, tip = true, important = true, example = true,
-  definition = true, theorem = true, lemma = true, corollary = true, proof = true,
-}
-
--- Beamer's \note is a speaker note and it knows no warning, so slides use its three blocks.
-local BEAMER_BLOCKS = {
-  note = "block", block = "block", warning = "alertblock", important = "alertblock",
-  alertblock = "alertblock", tip = "exampleblock", example = "exampleblock",
-  examples = "exampleblock", exampleblock = "exampleblock",
-}
+local function is_admonition(cls)
+  return TITLE_CLASSES[cls] or parts.THEOREMS[cls] or (FORMAT_BEAMER and parts.BLOCKS[cls])
+end
 
 local function beamer_block(env, title, content)
-  local blocks = { raw_before("\\begin{" .. env .. "}{" .. escape_latex(title) .. "}") }
+  local blocks = { raw_before("\\begin{" .. env .. "}{" .. parts.latex(title) .. "}") }
   for _, b in ipairs(content) do blocks[#blocks + 1] = b end
   blocks[#blocks + 1] = raw_before("\\end{" .. env .. "}")
   return blocks
@@ -80,17 +72,16 @@ local function handle_admonition(div)
   local title = div.attributes.title
   local env = cls
 
-  if FORMAT_BEAMER and BEAMER_BLOCKS[cls] then
-    local named = TITLE_CLASSES[cls] and cls:sub(1, 1):upper() .. cls:sub(2) or ""
-    return beamer_block(BEAMER_BLOCKS[cls], title or named, div.content)
+  if FORMAT_BEAMER and parts.BLOCKS[cls] then
+    return beamer_block(parts.BLOCKS[cls], parts.panel_title(div), div.content)
   end
 
   if is_latex() then
     local before
     if TITLE_CLASSES[cls] and title and title ~= "" then
-      before = string.format("\\begin{%s}{%s}", env, escape_latex(title))
+      before = string.format("\\begin{%s}{%s}", env, parts.latex(title))
     elseif FORMAT_BEAMER and title and title ~= "" then
-      before = string.format("\\begin{%s}[%s]", env, escape_latex(title))
+      before = string.format("\\begin{%s}[{%s}]", env, parts.latex(title))
     else
       before = string.format("\\begin{%s}", env)
     end
@@ -110,26 +101,16 @@ end
 
 -- ── Two-column layouts ──────────────────────────────────────────────────
 
--- "30%" or "0.3" as a share, else an equal part of the slide with 4% between the columns.
-local function column_width(column, count)
-  local width = column.attributes.width or ""
-  local percent = tonumber(width:match("^([%d.]+)%%$"))
-  return percent and percent / 100 or tonumber(width) or (1 - 0.04 * (count - 1)) / count
-end
-
 local function handle_columns(div)
   if not is_latex() then return nil end
 
   if FORMAT_BEAMER then
-    local count = 0
-    for _, child in ipairs(div.content) do
-      if child.t == "Div" and child.classes:includes("column") then count = count + 1 end
-    end
+    local _, count = parts.columns(div)
     local blocks = { raw_before("\\begin{columns}[T,onlytextwidth]") }
     for _, child in ipairs(div.content) do
       if child.t == "Div" and child.classes:includes("column") then
         blocks[#blocks + 1] = raw_before(
-          string.format("\\column{%.3f\\textwidth}", column_width(child, count)))
+          string.format("\\column{%.3f\\textwidth}", parts.column_share(child, count)))
         for _, b in ipairs(child.content) do
           blocks[#blocks + 1] = b
         end
@@ -173,16 +154,9 @@ end
 local function handle_tabset(div)
   if not is_latex() then return nil end
 
-  -- Collect tabs
-  local tabs = {}
-  for _, child in ipairs(div.content) do
-    if child.t == "Div" and child.classes:includes("tab") then
-      tabs[#tabs + 1] = {
-        title = child.attributes.title or "Tab",
-        content = child.content,
-      }
-    end
-  end
+  local tabs = parts.tabs(div):map(function(tab)
+    return { title = tab.attributes.title or "Tab", content = tab.content }
+  end)
   if #tabs == 0 then return nil end
 
   if FORMAT_BEAMER then
@@ -218,7 +192,7 @@ local function handle_tabset(div)
     end
     blocks[#blocks + 1] = raw_before(
       "\\noindent\\textbf{\\textcolor{brandAccentStrong}{"
-      .. escape_latex(tab.title) .. "}}\\par\\vspace{1mm}")
+      .. parts.latex(tab.title) .. "}}\\par\\vspace{1mm}")
     for _, b in ipairs(tab.content) do
       blocks[#blocks + 1] = b
     end
@@ -232,8 +206,7 @@ end
 
 local function handle_notes(div)
   if FORMAT_BEAMER then
-    local text = pandoc.utils.stringify(pandoc.Blocks(div.content))
-    return { raw_before("\\note{" .. escape_latex(text) .. "}") }
+    return { raw_before("\\note{" .. parts.note(div) .. "}") }
   end
   -- Strip notes from book and HTML output
   return {}
@@ -254,11 +227,11 @@ local function handle_codeblock(cb)
   if FORMAT_BEAMER then
     if linenos then cb.classes:insert("numberLines") end
     if not title then return cb end
-    return { raw_before("\\slidelisting{" .. escape_latex(title) .. "}"), cb }
+    return { raw_before("\\slidelisting{" .. parts.latex(title) .. "}"), cb }
   end
 
   if title then
-    local safe_title = escape_latex(title)
+    local safe_title = parts.latex(title)
     local listing_opts = "style=tcblatex"
     if linenos then
       listing_opts = listing_opts .. ",numbers=left,numberstyle=\\tiny\\color{gray}"
@@ -307,7 +280,7 @@ local function handle_nomen(span)
   local text = pandoc.utils.stringify(span.content)
   local def = span.attributes.def or text
   return pandoc.RawInline("latex",
-    "\\nomenclature{" .. escape_latex(text) .. "}{" .. escape_latex(def) .. "}")
+    "\\nomenclature{" .. parts.latex(text) .. "}{" .. parts.latex(def) .. "}")
 end
 
 -- ── Algorithm / pseudocode blocks ────────────────────────────────────────
@@ -321,7 +294,7 @@ local function handle_algorithm(cb)
   end
   return {
     raw_before("\\begin{algorithm}[H]"),
-    raw_before("\\caption{" .. escape_latex(title) .. "}"),
+    raw_before("\\caption{" .. parts.latex(title) .. "}"),
     raw_before("\\begin{algorithmic}[1]"),
     cb,
     raw_before("\\end{algorithmic}"),
@@ -337,9 +310,7 @@ local function dispatch_div(div)
   local cls = div.classes[1]
   if not cls then return nil end
 
-  if ADMONITION_CLASSES[cls] or (FORMAT_BEAMER and BEAMER_BLOCKS[cls]) then
-    return handle_admonition(div)
-  end
+  if is_admonition(cls) then return handle_admonition(div) end
   if cls == "columns" then return handle_columns(div) end
   if cls == "tab-set" then return handle_tabset(div) end
   if cls == "notes" then return handle_notes(div) end

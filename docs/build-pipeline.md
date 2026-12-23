@@ -56,17 +56,26 @@ The deck must look right in viewers that never re-lay it out:
 sections, closing slide and code box. `data/presentation/demo/` shows every tone and block.
 
 A heading takes the attributes of [a deck's heading](deck-components.md#slides), and the cover the
-same keys as `deck.yml`, here in `md2pdfLib/presentation/pandoc/metadata.yml`. A mistake stops the
-build with the name of the slide. These points differ from PowerPoint:
+same keys as `deck.yml`, here in `md2pdfLib/presentation/pandoc/metadata.yml`. The `pptx` target
+reads them there too. A mistake stops the build with the name of the slide.
+
+- A full slide shrinks: first its code from 14 pt to 8 pt, then its pictures, then its text from
+  18 pt to 11 pt. What still does not fit stops the build with the slide's title and page.
+- A `###` heading is a bold line.
+- Every section has a slide and a number, one with `{.unnumbered}` too.
+- `::: notes` under a section heading belong to the section slide.
+- Name a picture from its Markdown file or from the root of the repository.
+
+These points differ from PowerPoint:
 
 - `source` is the only component. `points`, `cards`, `chart` and the others are PowerPoint only, and
   so is `figure` on a section.
-- Name a picture from its Markdown file or from the root of the repository.
-- `note`, `warning`, `tip` and `important` become a quiet panel with a coloured head, as do a
-  `###` heading, `block`, `alertblock`, `examples` and the theorem classes.
+- `note`, `warning`, `tip` and `important` become a quiet panel with a coloured head, as do
+  `block`, `alertblock`, `examples` and the theorem classes.
 - `::: {.column width="58%"}` sets a column's width. Without it the columns are equally wide.
 - ` ```python {.listing title="greet.py" linenos=true} ` names a code box and counts its lines.
-  Code shrinks from 14 pt to 8 pt until it fits.
+- `## Sources {.allowframebreaks}` continues a long list on more slides at full size. Other options
+  of Beamer go into one attribute: `{frameoptions="shrink=10"}`.
 - The last slide, "Keep in contact", lists the `\contact{label}{text}{address}` lines of the
   preset's header, `data/presentation/latex/main.tex`. Without such a line the slide is left out.
 
@@ -74,7 +83,8 @@ The theme `brand` is in `md2pdfLib/presentation/latex/`, which the build script 
 
 | File | Holds |
 | --- | --- |
-| `slides.lua` | The attributes, the cover, `source`, tables and the size of code |
+| `slides.lua` | The attributes, the cover, the notes of a section, headings, `source` and tables |
+| `slide-fit.lua` | How large the code, pictures and text of a slide may be |
 | `beamerthemebrand.sty` | The slides without a text block: cover, contents, sections, contact |
 | `beamercolorthemebrand.sty` | `\slidetone{night}`, which turns every colour of a slide |
 | `beamerfontthemebrand.sty` | The font sizes, and text that shrinks to its room |
@@ -85,8 +95,13 @@ The theme `brand` is in `md2pdfLib/presentation/latex/`, which the build script 
   slide, so both formats take the same number.
 - The tones come from `md2pdfLib/presentation/tone_table.py`. `style/generate_style.py --write` puts
   them into `brand-tones.tex`, and `--check` finds a drift.
+- `slide-fit.lua` estimates how high each block gets, with the widths of Roboto from the pptx
+  package. Change a size or a gap in the theme and in this file together;
+  `tests/test_beamer_build.py` builds full slides and finds a wrong estimate.
+- The template belongs to this theme: its cover, contents and last slides are the theme's commands.
+  So the metadata key `theme` has no effect.
 - Pandoc runs LuaLaTeX up to four times while a `.toc` exists. The contents slide does not read it,
-  so the theme deletes it and two runs are enough.
+  so the theme deletes it and two runs are enough. A deck with `\tableofcontents` keeps its `.toc`.
 
 ### The pptx package
 

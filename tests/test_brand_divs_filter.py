@@ -229,7 +229,31 @@ def test_a_slide_uses_one_of_beamers_three_blocks(cls: str, env: str, title: str
 
 
 def test_a_theorem_on_a_slide_keeps_its_title():
-    assert "\\begin{theorem}[Euclid]" in slide('::: {.theorem title="Euclid"}\nx\n:::\n')
+    assert "\\begin{theorem}[{Euclid}]" in slide('::: {.theorem title="Euclid"}\nx\n:::\n')
+
+
+SPECIAL = r"$5 \\ ~ ^ ] & % # _ {x}"
+PRINTED = r"\$5 \textbackslash{} \textasciitilde{} \^{} {]} \& \% \# \_ \{x\}"
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        f'::: {{.note title="{SPECIAL}"}}\nx\n:::\n',
+        f'::: {{.theorem title="{SPECIAL}"}}\nx\n:::\n',
+        f'```python {{.listing title="{SPECIAL}"}}\nx\n```\n',
+        "::: notes\n\\$5 \\\\ \\~ \\^ \\] & % \\# \\_ {x}\n:::\n",
+    ],
+    ids=["panel", "theorem", "listing", "notes"],
+)
+def test_a_title_and_a_note_print_every_character(markdown: str):
+    """A lone $ in one of them ended the build."""
+    assert PRINTED in slide(markdown)
+
+
+def test_a_title_may_hold_a_formula():
+    out = slide('::: {.note title="For $n > 1$ it costs $5 or $6"}\nx\n:::\n')
+    assert "\\begin{block}{For \\(n > 1\\) it costs \\$5 or \\$6}" in out
 
 
 def test_the_end_mark_of_a_proof_stands_in_its_last_line():

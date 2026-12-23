@@ -15,7 +15,13 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.deck_info import Chapter, Deck, title_shape  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
-from md2pdfLib.presentation.pptx.geometry import RIGHT, Box, across, down  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
+    EMU_PER_POINT,
+    RIGHT,
+    Box,
+    across,
+    down,
+)
 from md2pdfLib.presentation.pptx.package import relate  # noqa: E402
 from md2pdfLib.presentation.pptx.paths import freeform  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import DeckParts  # noqa: E402
@@ -75,7 +81,7 @@ def draw_contents(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
         raise ComponentError("the contents slide has no title")
     tone, chapters = TONES["deep"], deck.chapters
     pitch = min(PITCH_MAX, (LAST_ROW - FIRST_ROW) / max(1, len(chapters) - 1))
-    room = across(FRAMES_X - NAME_X - 0.01)
+    room = across(FRAMES_X - NAME_X - 0.02)
     style = Style(NAME_MAX, tone.title, bold=True)
     size = largest(
         NAME_MAX,
@@ -85,7 +91,11 @@ def draw_contents(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
     if size is None:
         longest = max(chapters, key=lambda chapter: len(chapter.title)).title
         raise ComponentError(f"the chapter name '{longest}' is too long for the contents slide")
-    style = style.at(size)
+    # Rows closer than a line would print over each other.
+    row = round(down(pitch) / EMU_PER_POINT / 1.12 * 100)
+    if row < NAME_MIN:
+        raise ComponentError(f"the contents slide has no room for {len(chapters)} sections")
+    style = style.at(min(size, row))
     head = Style(TITLE_SIZE, tone.title, bold=True, pitch=1.1)
     name = deck.meta.get("toc-title", "Contents")
     run = f'<a:r><a:rPr lang="en-US" sz="{TITLE_SIZE}"/><a:t>{escape(name)}</a:t></a:r>'

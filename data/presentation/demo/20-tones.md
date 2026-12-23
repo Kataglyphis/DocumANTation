@@ -61,6 +61,14 @@ Links turn bright too: [the brand](https://jonasheinle.de).
 A source line on a dark slide. [Repository](https://github.com/Kataglyphis/DocumANTation)
 :::
 
+## A table on deep green {tone=deep}
+
+| Attribute | On | Effect |
+| --- | --- | --- |
+| `tone` | both | The colours of the slide |
+| `picture` | a section | A picture on its right half |
+| `layout` | a slide | `closing` sets links in two columns |
+
 ## Night is for pictures and code {tone=night}
 
 | Tone | Use | Turns |
@@ -73,6 +81,21 @@ A source line on a dark slide. [Repository](https://github.com/Kataglyphis/Docum
 2. The text stays white, small print a little darker
 
 # Light and dark {tone=night picture="data/presentation/images/title-background.jpg" focus="0.5,0.35" alt="A blurred toy face in blue and red light" line="A picture fills the right half, and the sentence stands under the title."}
+
+## Terms, tasks and headings
+
+### A third heading is a bold line
+
+Tone
+: One of five colour schemes
+
+Cover
+: The picture behind the title
+
+### The same in short
+
+- [x] The text is as large as the slide allows
+- [ ] What does not fit stops the build
 
 ## A listing beside its explanation
 

@@ -60,9 +60,11 @@ def texinputs() -> list[Path]:
 def _loaded(texinputs: list[Path]) -> Iterator[tuple[str, Path | None]]:
     """Every theme file and snippet of the slides by name, with the file LaTeX finds."""
     sources = _sources(beamer())
-    metadata = sources["metadata"].read_text("utf-8")
-    (theme,) = re.findall(r"^theme: *(\w+)\s*$", metadata, re.MULTILINE)
-    waiting = [f"beamertheme{theme}.sty"]
+    waiting = [
+        f"beamer{kind}theme{which}.sty"
+        for kind, which in THEME.findall(_uncommented(sources["template"]))
+        if which != "serif"
+    ]
     waiting += INPUT.findall(_uncommented(sources["template"]))
     waiting += INPUT.findall(_uncommented(sources["header"]))
     seen: set[str] = set()
@@ -118,6 +120,27 @@ def test_powerpoint_and_latex_share_every_tone(name: str):
     tone = TONES[name]
     for part in ("background", "title", "strong", "figure", "panel", "alert"):
         assert defined[f"{name}{part.capitalize()}"] == getattr(tone, part), part
+
+
+# Where the theme names a colour; a name from \\colorlet or a macro is checked where it is made.
+COLOR = re.compile(
+    r"\\(?:color|textcolor)\{([^{}\\#]+)\}|\b(?:fg|bg|fill|text|colback|colframe|coltext)=([^,\]}\s]+)"
+    r"|\\(?:fill|draw)\[(\w[^,\]]*)|\\colorlet\{\w+\}\{([^{}\\#]+)\}"
+)
+
+
+def test_the_theme_takes_every_colour_from_the_tones(texinputs: list[Path]):
+    themes = [found for name, found in _loaded(texinputs) if found and "theme" in name]
+    used = [next(filter(None, m)) for path in themes for m in COLOR.findall(_uncommented(path))]
+    assert len(used) > 20
+    own = re.compile(rf"(?:slide|brand|{'|'.join(TONES)})[A-Z]\w*")
+    # The other text= is the side of the cover's text.
+    assert not [name for name in used if not own.fullmatch(name) and name != "left"]
+
+
+@pytest.mark.parametrize("name", ["soft", "deep", "night"])
+def test_the_lines_of_a_table_show_on_a_coloured_slide(name: str):
+    assert ratio(TONES[name].line, TONES[name].background) >= 1.5
 
 
 @pytest.mark.parametrize("name", TONES)

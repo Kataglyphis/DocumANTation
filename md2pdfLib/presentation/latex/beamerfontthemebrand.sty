@@ -26,6 +26,11 @@
 \newcommand{\slide@smaller}{%
   \fontsize{0.89\dimexpr\f@size pt\relax}{1.11\dimexpr\f@size pt\relax}\selectfont}
 
+% The link colour of the accent tone is too close to its text colour to tell a link by it alone.
+\RequirePackage{luacolor}
+\RequirePackage[soul]{lua-ul}
+\newcommand{\slidelink}[1]{\ifdefstring{\slide@tone}{accent}{\underLine{#1}}{#1}}
+
 \setbeamerfont{alerted text}{series=\bfseries}
 \setbeamerfont{itemize/enumerate body}{size=}
 \setbeamerfont{itemize/enumerate subbody}{size=\slide@smaller}
@@ -34,7 +39,6 @@
 \setbeamerfont{footnote}{size=\tiny}
 \setbeamerfont{quote}{size=\small, shape=\upshape}
 \setbeamerfont{block title}{size=\small, series=\bfseries}
-\setbeamerfont{block body}{size=\footnotesize}
 
 % Fitting a text to a place --------------------------------------------------------------------
 
@@ -81,7 +85,8 @@
   \slide@iffits{#3}{#4}{#5}{}{%
     \addtocounter{slide@size}{-1}%
     \ifnum\value{slide@size}<#2\relax
-      \PackageError{brand}{"#6" does not fit its place at #2 pt; make it shorter}{}%
+      {\let\color\@gobble \let\mdseries\@empty
+        \PackageError{brand}{"#6" does not fit its place at #2 pt; make it shorter}{}}%
     \else
       \slide@fitstep{#1}{#2}{#3}{#4}{#5}{#6}%
     \fi}%

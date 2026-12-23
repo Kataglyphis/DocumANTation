@@ -2,28 +2,67 @@
 \RequirePackage{tcolorbox}
 \tcbuselibrary{breakable,skins}
 
+% What slides.lua shrinks on a full slide ----------------------------------------------------------
+
+\newcommand{\slide@codesize}{12}
+\newcommand{\slide@textsize}{18}
+\newcommand{\slidepicturemax}{0.58\paperheight}
+% \slidelook{code=9, picture=0.3, text=16, title=30} at the start of a frame holds for that frame.
+\newcommand{\slidelook}[1]{\pgfkeys{/brand/look/.cd,#1}}
+\pgfkeys{/brand/look/.cd,
+  code/.store in=\slide@codesize,
+  picture/.code={\renewcommand{\slidepicturemax}{#1\paperheight}},
+  text/.code={\renewcommand{\slide@textsize}{#1}\slidefont{#1}{1.28}},
+  title/.code={\gdef\slide@titlemax{#1}}}
+\setbeamerfont{block body}{size=\slidefont{\fpeval{min(14,\slide@textsize)}}{1.25}}
+
 % Lists and paragraphs -----------------------------------------------------------------------------
 
+\newcommand{\slide@parskip}{6\slidept}
 % The label starts at the text's edge; one too wide for its place hangs into the margin.
 \newcommand{\slide@label}[1]{%
-  \setbox0=\hbox{#1\hskip4\slidept}%
-  \ifdim\wd0>18\slidept \box0 \else \hbox to 18\slidept{\unhbox0\hfil}\fi}
+  \setbox0=\hbox{#1}\ifdim\wd0>\labelwidth \box0 \else \hbox to \labelwidth{\unhbox0\hfil}\fi}
 \setbeamertemplate{itemize items}{\slide@label{\textbullet}}
 \setbeamertemplate{enumerate item}{\slide@label{\insertenumlabel.}}
 \setbeamertemplate{enumerate subitem}{\slide@label{\insertsubenumlabel.}}
 \setbeamertemplate{enumerate subsubitem}{\slide@label{\insertsubsubenumlabel.}}
+\setbeamertemplate{enumerate mini template}{\slide@label{\insertenumlabel}}
+\setbeamertemplate{description item}{\bfseries\insertdescriptionitem\hskip4\slidept}
 \setbeamerfont{item}{size=}
-\newcommand{\slide@indent}{18\slidept}
+\newcommand{\slide@bulletindent}{18\slidept}
+\newcommand{\slide@numberindent}{27\slidept}
+\newcommand{\slide@labelsep}{4\slidept}
+\newcommand{\slide@indent}{\slide@bulletindent}
+\AtBeginEnvironment{itemize}{\let\slide@indent\slide@bulletindent}
+\AtBeginEnvironment{enumerate}{\let\slide@indent\slide@numberindent}
 \newcommand{\slide@list}{%
-  \setlength{\leftmargin}{\slide@indent}\setlength{\labelwidth}{18\slidept}\setlength{\labelsep}{0pt}%
+  \setlength{\leftmargin}{\slide@indent}\setlength{\labelsep}{\slide@labelsep}%
+  \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}%
   \setlength{\topsep}{0pt}\setlength{\itemsep}{0pt}\setlength{\parsep}{\parskip}}
 % The template loads parskip after the theme, and that package sets the lists its own way.
 \AtBeginDocument{%
-  \setlength{\parskip}{6\slidept}%
+  \setlength{\parskip}{\slide@parskip}%
   \let\@listi\slide@list \let\@listI\slide@list \let\@listii\slide@list \let\@listiii\slide@list
   \def\tightlist{}% pandoc's own takes the space between the points away
   \frenchspacing
 }
+% A term runs into its text; beamer keeps two centimetres free for it.
+\patchcmd{\@@description}{\labelwidth\beamer@descdefault\leftmargin\beamer@descdefault}
+  {\let\slide@indent\slide@bulletindent\slide@list\labelwidth=0pt \itemindent=-\leftmargin}
+  {}{\PackageError{brand}{This beamer version sets description lists in another way}{}}
+
+% A heading below the slide's title is a bold line, as in PowerPoint.
+\newcommand{\slidehead}[1]{{\bfseries\color{slideTitle}#1\par}}
+\newcommand{\slideheadgap}{\par\vskip6\slidept}
+
+% Columns ------------------------------------------------------------------------------------------
+
+% A column is a minipage, which takes away the space between paragraphs.
+\define@key{beamer@col}{T}[true]{%
+  \def\beamer@colmode{T}\def\beamer@colalign{t}%
+  \def\beamer@colheadskip{%
+    \setlength{\parskip}{\slide@parskip}\vskip\dimexpr-1ex-\parskip\relax\nointerlineskip}}
+\AfterEndEnvironment{columns}{\par\addvspace{8\slidept}}
 
 % Blocks, theorems and admonitions are quiet panels ------------------------------------------------
 
@@ -63,10 +102,10 @@
   \leftskip=18\slidept \rightskip=18\slidept plus 1fil\relax
   % A list in the quote starts from the margin, not from \leftskip.
   \advance\@totalleftmargin18\slidept \advance\linewidth-36\slidept}{\par\end{actionenv}}
-\AtBeginDocument{\ifcsname captionsetup\endcsname\captionsetup{labelformat=empty,labelsep=none}\fi}
+% Pandoc loads it only beside a table, and it sets the space above every caption.
+\RequirePackage{caption}
+\captionsetup{labelformat=empty, labelsep=none}
 \setbeamertemplate{caption}{\insertcaption\par}
-% A picture leaves room for the title above it and its caption below.
-\newcommand{\slidepicturemax}{0.58\paperheight}
 \setbeamertemplate{footnote}{%
   \parindent=0pt \parskip=0pt \raggedright \leavevmode\insertfootnotemark\,\insertfootnotetext\par}
 \renewcommand{\footnoterule}{%
@@ -74,7 +113,8 @@
 
 % Tables: quiet heads and hairlines ----------------------------------------------------------------
 
-\newcommand{\slidehairline}{\noalign{\color{slideLine}\hrule height 0.4pt}}
+% The inner group ends the colour in here; after the group it would stand before pandoc's \noalign.
+\newcommand{\slidehairline}{\noalign{{\color{slideLine}\hrule height 0.4pt}}}
 \AtBeginDocument{%
   \ifcsname longtable\endcsname
     \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt plus 1fill}%
@@ -82,7 +122,8 @@
     \renewcommand{\arraystretch}{1.6}%
     \renewcommand{\toprule}{}\renewcommand{\bottomrule}{}%
     \renewcommand{\midrule}{\slidehairline}%
-    \AtBeginEnvironment{longtable}{\footnotesize}%
+    \AtBeginEnvironment{longtable}{\footnotesize \setlength{\LTcapwidth}{\linewidth}%
+      \captionsetup{justification=raggedright, singlelinecheck=false, skip=2\slidept}}%
   \fi
 }
 \newcommand{\slidetablehead}[1]{{\scriptsize\color{slideMuted}#1}}
@@ -102,10 +143,6 @@
 \brandCodeBox{boxrule=1.3\slidept, arc=5.67\slidept,
   left=8.5\slidept, right=8.5\slidept, top=8.5\slidept, bottom=8.5\slidept,
   before=\slide@beforebox, after skip=8\slidept, before upper=\slide@codehead}
-% The frame option "code" is the size of its code, which slides.lua picks to fill the slide.
-\newcommand{\slide@codesize}{12}
-\define@key{beamerframe}{code}{\def\slide@codesize{#1}}
-\apptocmd{\beamer@reseteecodes}{\def\slide@codesize{12}}{}{}
 \newcommand{\brandCodeFontSize}{\slidefont{\slide@codesize}{1.2}}
 % Pandoc's highlighting macros come after the theme and would win over an earlier definition.
 \RequirePackage{fvextra}

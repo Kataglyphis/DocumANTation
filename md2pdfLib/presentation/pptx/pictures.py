@@ -22,7 +22,11 @@ if str(PROJECT_ROOT) not in sys.path:
 from md2pdfLib.presentation.pptx.drawing import SHAPE_ID, ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import Box  # noqa: E402
 from md2pdfLib.presentation.pptx.package import declare_default, relate  # noqa: E402
-from md2pdfLib.presentation.pptx.pptx_common import RECT_GEOMETRY, DeckParts  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    MD2PDF_ROOT,
+    RECT_GEOMETRY,
+    DeckParts,
+)
 
 # A photo with more pixels than this only makes the file bigger.
 MAX_SIDE = 2000
@@ -168,10 +172,11 @@ def _shrunk(path: Path) -> bytes:
 
 
 def embed(parts: DeckParts, slide: str, folder: Path, source: str) -> Picture:
-    """Put the file *source* of the deck's *folder* on *slide*; a second use adds no second copy."""
-    path = folder / unquote(source)
-    if not path.is_file():
-        raise ComponentError(f"no picture {source} in the deck's directory")
+    """Put *source*, from the deck's *folder* or the repository's root, on *slide*, stored once."""
+    name = unquote(source)
+    path = next((p for p in (folder / name, MD2PDF_ROOT.parent / name) if p.is_file()), None)
+    if path is None:
+        raise ComponentError(f"no picture {source} in the deck's directory or the repository")
     data = path.read_bytes()
     extension, cx, cy = pixel_size(data)
     stem = re.sub(r"[^A-Za-z0-9]+", "-", path.stem).strip("-") or "picture"

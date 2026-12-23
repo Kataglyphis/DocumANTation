@@ -1,0 +1,67 @@
+-- What brand-divs.lua and presentation/latex/slides.lua both need to know about a slide's Markdown.
+
+local M = {}
+
+-- TEXT as LaTeX that prints every character of it, but a formula such as $x^2$ as a formula.
+function M.latex(text)
+  local before, formula, after = text:match("^(.-)%$(%S[^$]*)%$(.*)$")
+  if formula and not formula:find("%s$") and not after:find("^%d") then
+    return M.latex(before) .. "\\(" .. formula .. "\\)" .. M.latex(after)
+  end
+  local out = pandoc.write(pandoc.Pandoc({ pandoc.Plain({ pandoc.Str(text) }) }), "latex-smart")
+  -- The fonts turn a plain " into a closing quote.
+  return (out:gsub('"', "\\textquotedbl{}"))
+end
+
+-- Speaker notes as one LaTeX paragraph.
+function M.note(div)
+  local inlines = pandoc.utils.blocks_to_inlines(div.content, { pandoc.Space() })
+  return M.latex(pandoc.utils.stringify(inlines))
+end
+
+-- Beamer's \note is a speaker note and it knows no warning, so slides use its three blocks.
+M.BLOCKS = {
+  note = "block", block = "block", warning = "alertblock", important = "alertblock",
+  alertblock = "alertblock", tip = "exampleblock", example = "exampleblock",
+  examples = "exampleblock", exampleblock = "exampleblock",
+}
+M.THEOREMS = { definition = true, theorem = true, lemma = true, corollary = true, proof = true }
+
+local NAMED = { note = true, warning = true, tip = true, important = true, example = true }
+
+-- The head of a panel on a slide, "" without one.
+function M.panel_title(div)
+  local class = div.classes[1]
+  return div.attributes.title or (NAMED[class] and class:sub(1, 1):upper() .. class:sub(2)) or ""
+end
+
+-- The tabs of a tab set.
+function M.tabs(div)
+  return div.content:filter(function(el) return el.t == "Div" and el.classes:includes("tab") end)
+end
+
+-- The columns of a div, and how many there are.
+function M.columns(div)
+  local columns = div.content:filter(function(el)
+    return el.t == "Div" and el.classes:includes("column")
+  end)
+  return columns, #columns
+end
+
+-- "30%" or "0.3" as a share, else an equal part of the slide with 4% between the columns.
+function M.column_share(column, count)
+  local width = column.attributes.width or ""
+  local percent = tonumber(width:match("^([%d.]+)%%$"))
+  return percent and percent / 100 or tonumber(width) or (1 - 0.04 * (count - 1)) / count
+end
+
+-- The path of picture NAME, beside the slides or from the repository's root, and the open file.
+function M.find_picture(name)
+  local beside = pandoc.path.join({ pandoc.path.directory(PANDOC_STATE.input_files[1] or "."), name })
+  for _, path in ipairs({ beside, name }) do
+    local file = name ~= "" and io.open(path, "rb")
+    if file then return path, file end
+  end
+end
+
+return M

@@ -7,6 +7,7 @@ import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 from xml.sax.saxutils import unescape
@@ -41,15 +42,19 @@ TITLE_LAYOUT = "Title Slide"
 
 
 def read_metadata(deck_yml: Path | None = None) -> dict[str, str]:
-    """The template's single-line keys from *deck_yml*, some from the shared file as a default."""
+    """The template's single-line keys from *deck_yml* over the shared file, or from that alone."""
     out: dict[str, str] = {}
-    for source, keys in ((PRESENTATION_METADATA, _SHARED_KEYS), (deck_yml, _DECK_KEYS)):
+    shared = _SHARED_KEYS if deck_yml else _DECK_KEYS
+    for source, keys in ((PRESENTATION_METADATA, shared), (deck_yml, _DECK_KEYS)):
         if source is None or not source.is_file():
             continue
         text = source.read_text("utf-8")
         for key in keys:
             if m := re.search(rf"^{key}:[ \t]*([\"']?)(.*?)\1[ \t]*$", text, re.M):
                 out[key] = m.group(2)
+    if out.get("date") == "\\today":
+        today = date.today()
+        out["date"] = f"{today:%B} {today.day}, {today.year}"
     return {key: value for key, value in out.items() if value}
 
 

@@ -22,6 +22,11 @@
   slide, numbered sections, quiet panels and a contact slide. They come from our own theme, `beamerthemebrand`,
   which replaces `awesome-beamer`. Headings take `tone`, `picture`, `focus`, `line` and `layout=closing`, and
   `::: source` sets the source line. The metadata key `background` is now `cover`.
+- A full Beamer slide shrinks its code, then its pictures, then its text. What still does not fit stops the build with
+  the slide's title and page. A `###` heading is a bold line, no longer a block, and an `{.unnumbered}` section counts
+  like the others. The template works only with our theme, so the metadata keys `theme`, `toc-color` and
+  `sec-num-depth` are gone.
+- The `pptx` target takes the cover and the date from the metadata of the Beamer slides.
 - Fix the `beamer` and `demo` targets: the old theme's closing slide loaded a deleted picture, so no PDF came out.
 - Fix the step that copies the old Beamer theme into the TeX tree: it looked in a folder that no longer exists.
 - Fix the strict build of `example`: Pandoc's setup for table captions counted as a warning in a document without one.

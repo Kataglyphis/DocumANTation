@@ -112,6 +112,7 @@ A slide is drawn right or not at all. The error names the slide and the componen
 - **The text does not fit.** Text shrinks to 13 pt in `points`, 11 pt in a card and 10.5 pt in a table, never
   further. Shorten it or use fewer columns.
 - **The title needs more than two lines.**
+- **A section's name is too long, or there are more than 17 sections.** Each has one line on the contents slide.
 - **An unknown attribute, mark or tone.** It is a typo, and the message lists what is allowed.
 - **A component has no drawing yet.** The syntax knows the name, but no module draws it.
 - **A chart has three series.** The brand has only two colours that a colour-blind reader can tell apart. Use a table

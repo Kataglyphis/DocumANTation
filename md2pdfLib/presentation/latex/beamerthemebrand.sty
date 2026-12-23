@@ -12,6 +12,10 @@
 \newcommand{\slide@canvas}{}
 \define@key{beamerframe}{canvas}{\def\slide@canvas{#1}}
 \apptocmd{\beamer@reseteecodes}{\def\slide@canvas{}}{}{}
+% A renderer mixes the page's last row of pixels with white where the fill ends exactly there.
+\setbeamertemplate{background canvas}{%
+  \vbox to \paperheight{\vskip-2pt \hbox{\hskip-2pt \color{slideBackground}%
+    \rule{\dimexpr\paperwidth+4pt\relax}{\dimexpr\paperheight+4pt\relax}}\vss}}
 \setbeamertemplate{background}{%
   \vbox to \paperheight{\vss\hbox to \paperwidth{\slide@canvas\hss}}}
 % A slide that is only a canvas; #1 are more frame options.
@@ -65,6 +69,9 @@
 \def\slide@@detector#1,#2,#3,#4\relax#5{%
   \coordinate (slide@nw) at (\slide@regionx{#1},\slide@regiony{#2});
   \coordinate (slide@se) at (\slide@regionx{#1+#3},\slide@regiony{#2+#4});
+  \ifnum\fpeval{min(\slide@regionx{#1},\slide@regiony{#2})<-0.005
+      || max(\slide@regionx{#1+#3},\slide@regiony{#2+#4})>1.005}=1
+    \PackageError{brand}{The crop cuts cover-box off; move cover-focus or cover-box}{}\fi
   \draw[brandAccent, line width=2.7\slidept] (slide@nw) rectangle (slide@se);
   \ifblank{#5}{}{%
     \node[anchor=\ifdim\slide@regiony{#2} pt<0.05pt north\else south\fi\space west,
@@ -109,10 +116,19 @@
   \ifx\slide@coverbox\@empty\else\slide@detector{\slide@coverbox}{\slide@covertag}\fi
 }
 
+% A third line, or a descender above the subtitle or another line, needs more room.
+\newcommand{\slide@iftight}[2]{%
+  \setbox0=\hbox{\slidefont{100}{1}\bfseries\inserttitle}%
+  \ifnum\value{slide@lines}>\ifdim\dp0>15\slidept 0\else 2\fi\relax #2\else #1\fi}
 % \slide@titletext{x}{title width}{subtitle width}
 \newcommand{\slide@titletext}[3]{%
   \slide@fit[0.907]{96}{40}{#2\paperwidth}{9}{0.55\paperheight}{\color{slideTitle}\inserttitle}%
-  \slide@putboxup{\fpeval{#1-0.0042}}{0.630}{0.907}%
+  \slide@iftight{%
+    \slide@putboxup{\fpeval{#1-0.0042}}{0.630}{0.907}%
+  }{%
+    \slide@fit[1]{96}{40}{#2\paperwidth}{9}{0.52\paperheight}{\color{slideTitle}\inserttitle}%
+    \slide@putboxup{\fpeval{#1-0.0042}}{0.600}{1}%
+  }%
   \ifx\insertsubtitle\@empty\else
     \slide@fit[1.2]{20}{14}{#3\paperwidth}{3}{\maxdimen}{\mdseries\color{nightPale}\insertsubtitle}%
     \slide@putbox{#1}{0.715}%
@@ -128,8 +144,8 @@
     \slide@titletext{0.06}{0.88}{0.70}%
   \else
     \slide@coverpicture
-    \ifdefstring{\slide@coverside}{right}{\slide@titletext{0.4885}{0.5}{0.39}}{%
-      \slide@titletext{0.06}{0.58}{0.39}}%
+    \ifdefstring{\slide@coverside}{right}{\slide@titletext{0.4885}{0.5}{0.41}}{%
+      \slide@titletext{0.06}{0.58}{0.41}}%
   \fi
 }
 \newcommand{\titleslide}{\slide@canvasframe{tone=night}{\slide@titlecanvas}}
@@ -162,17 +178,21 @@
     \foreach \slide@row in {1,...,\slide@count} {\slide@contentsrow{\slide@row}}%
   \fi
 }
-% All names share the size that the longest one needs.
+% All names share the size that the longest one needs, and that the rows have room for.
 \newcommand{\slide@fitnames}{%
-  \slide@widest=0pt
+  \slide@widest=0pt \let\slide@longest\@empty
   \@whilenum\value{slide@chapter}<\slide@count\do{%
     \stepcounter{slide@chapter}%
     \setbox0=\hbox{\slidefont{19}{1.2}\bfseries\csuse{slide@name@\theslide@chapter}}%
-    \ifdim\wd0>\slide@widest\slide@widest=\wd0\fi}%
+    \ifdim\wd0>\slide@widest \slide@widest=\wd0
+      \letcs\slide@longest{slide@name@\theslide@chapter}\fi}%
   \setcounter{slide@chapter}{0}%
-  \edef\slide@namesize{\fpeval{min(19, 19*0.5515*\paperwidth/max(1,\slide@widest))}}%
+  \edef\slide@namesize{\fpeval{min(19, 19*0.5415*\paperwidth/max(1,\slide@widest))}}%
   \ifdim\slide@namesize pt<14pt
-    \PackageError{brand}{A section name is too long for the contents slide}{}\fi
+    \PackageError{brand}{The section name "\slide@longest" is too long for the contents slide}{}\fi
+  \edef\slide@namesize{\fpeval{min(\slide@namesize, 405*\slide@pitch/1.12)}}%
+  \ifdim\slide@namesize pt<14pt
+    \PackageError{brand}{The contents slide has no room for \slide@count\space sections}{}\fi
 }
 \newcommand{\slide@contentsrow}[1]{%
   \edef\slide@base{\fpeval{0.273+(#1-1)*\slide@pitch}}%
@@ -194,38 +214,50 @@
 \pgfkeys{/brand/section/.cd,
   tone/.store in=\slide@sectiontone, picture/.store in=\slide@sectionpicture,
   focus/.store in=\slide@sectionfocus, line/.store in=\slide@sectionline,
-  alt/.store in=\slide@sectionalt}
-% \sectionstyle{2}{tone=..., picture=..., focus={x,y}, line=..., alt=...} styles the second section.
+  alt/.store in=\slide@sectionalt, note/.store in=\slide@sectionnote}
+% \sectionstyle{2}{tone=, picture=, focus={x,y}, line=, alt=, note=} styles the second section.
 \newcommand{\sectionstyle}[2]{\csgdef{slide@style@#1}{#2}}
 
 \newcommand{\slide@sectionslide}{%
   \stepcounter{slide@chapter}%
   \edef\slide@sectiontone{\ifodd\value{slide@chapter}accent\else deep\fi}%
-  \pgfkeys{/brand/section/.cd, picture=, focus={0.5,0.5}, line=, alt=}%
+  \pgfkeys{/brand/section/.cd, picture=, focus={0.5,0.5}, line=, alt=, note=}%
   \ifcsdef{slide@style@\theslide@chapter}{%
     \edef\slide@next{\noexpand\pgfkeys{/brand/section/.cd,
       \expandafter\expandonce\csname slide@style@\theslide@chapter\endcsname}}\slide@next}{}%
   \protected@write\@auxout{}{%
     \string\slidechapter{\the\numexpr\value{framenumber}+1}{\secname}}%
   \edef\slide@next{\noexpand\slide@canvasframe{tone=\slide@sectiontone}{\noexpand\slide@sectioncanvas}}%
-  \def\slide@frameanchor{\hypertarget{chapter.\theslide@chapter}{}}%
+  \def\slide@frameanchor{\hypertarget{chapter.\theslide@chapter}{}%
+    \ifx\slide@sectionnote\@empty\else\note{\slide@sectionnote}\fi}%
   \slide@next
   \def\slide@frameanchor{}%
 }
 \AtBeginSection[]{\slide@sectionslide}
 
-\newcommand{\slide@number}[1]{%
-  \slide@put{0.041}{#1}{\slidefont{290}{1}\bfseries\color{slideFigure}\theslide@chapter}}
+% \slide@number{top of the title's capitals}{right edge}: the rule of pptx/section_slide.py.
+\newcommand{\slide@number}[2]{%
+  \edef\slide@base{\fpeval{min(0.556,#1-0.05)}}%
+  \setbox0=\hbox{\slidefont{100}{1}\bfseries\theslide@chapter}%
+  \slide@put{0.041}{\slide@base}{%
+    \slidefont{\fpeval{trunc(min(290, (\slide@base-0.047)*405/0.711,
+      100*(#2-0.041)*\paperwidth/\wd0))}}{1}\bfseries\color{slideFigure}\theslide@chapter}}
+% Where the capitals of the text in \slide@box begin when its last line stands on #1.
+\newcommand{\slide@captop}[1]{%
+  \fpeval{#1-((\value{slide@lines}-1)*1.06+0.711)*\value{slide@size}/405}}
 
 \newcommand{\slide@sectioncanvas}{%
-  \slide@number{0.556}%
   \ifx\slide@sectionpicture\@empty \slide@sectionalone \else \slide@sectionhalved \fi
 }
 % A long sentence stands beside the number, the title at the foot.
 \newcommand{\slide@sectionalone}{%
   \slide@fit[1.06]{54}{30}{0.88\paperwidth}{2}{\maxdimen}{\color{slideTitle}\secname}%
+  \edef\slide@captopalone{\slide@captop{0.88}}%
   \slide@putboxup{0.06}{0.88}{1.06}%
-  \ifx\slide@sectionline\@empty\else
+  \ifx\slide@sectionline\@empty
+    \slide@number{\slide@captopalone}{0.94}%
+  \else
+    \slide@number{\slide@captopalone}{0.37}%
     \slide@fit[1.14]{30}{20}{0.54\paperwidth}{4}{0.36\paperheight}{\color{slideTitle}\slide@sectionline}%
     \slide@putbox{0.40}{0.22}%
   \fi
@@ -239,7 +271,9 @@
     \edef\slide@base{\fpeval{0.84-(\value{slide@lines}-1)*1.24*\value{slide@size}/405}}%
   \fi
   \slide@fit[1.06]{42}{30}{0.46\paperwidth}{3}{0.30\paperheight}{\color{slideTitle}\secname}%
+  \edef\slide@next{\noexpand\slide@number{\slide@captop{\slide@base}}{0.52}}%
   \slide@putboxup{0.06}{\slide@base}{1.06}%
+  \slide@next
 }
 
 % The closing slides: links in two columns, or the contacts of the author --------------------------
@@ -250,7 +284,9 @@
   \def\slide@canvas{\slide@credits{0.06}{\insertauthor}{\insertdate}}}
 \newenvironment{closinglinks}{%
   \slidefont{12}{1.28}\setlength{\columnsep}{0.04\paperwidth}\raggedcolumns
-  \setbeamertemplate{itemize items}{}\renewcommand{\slide@indent}{0pt}%
+  \setbeamertemplate{itemize items}{}\renewcommand{\slide@bulletindent}{0pt}%
+  \renewcommand{\slide@labelsep}{0pt}%
+  \hyphenpenalty=10000 \exhyphenpenalty=10000
   \begin{multicols}{2}%
 }{\end{multicols}}
 
@@ -271,6 +307,8 @@
 \newcommand{\lastslides}{%
   \slide@writechapters
   \ifnum\value{slide@contacts}>0 \slide@canvasframe{tone=night}{\slide@contactcanvas}\fi}
-% No slide reads the .toc, and pandoc runs LaTeX four times instead of two while there is one.
-\AddToHook{enddocument/end}{%
-  \directlua{os.remove((status.output_directory or ".") .. "/\jobname.toc")}}
+% Pandoc runs LaTeX four times instead of two while there is a .toc, which our slides do not read.
+\newif\ifslide@toc
+\pretocmd{\tableofcontents}{\global\slide@toctrue}{}{}
+\AddToHook{enddocument/end}{\ifslide@toc\else
+  \directlua{os.remove((status.output_directory or ".") .. "/\jobname.toc")}\fi}
