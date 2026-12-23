@@ -35,6 +35,8 @@ class Context:
     """The deck's directory, where its pictures lie."""
     draw: Callable[[Spec, Box, Context], Drawn]
     """Draws a nested component."""
+    drawn_charts: bool = False
+    """Whether bars are shapes, which look the same in every program, and no Excel chart."""
     heading: int = 0
     """The room that ``title=`` takes in this row, whoever has the longest one."""
     sizes: Mapping[str, int] = field(default_factory=dict)

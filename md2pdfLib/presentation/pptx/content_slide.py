@@ -207,7 +207,7 @@ def draw_content(
     tone = named_tone(attrs, "night" if layout == "closing" else "white")
     xml = set_inline_code(xml, tone.figure)
     title = title_shape(xml)
-    context = Context(parts, slide, tone, SLIDE, deck.folder, draw)
+    context = Context(parts, slide, tone, SLIDE, deck.folder, draw, deck.drawn_charts)
     if layout == "closing":
         if not tone.dark:
             raise ComponentError("layout=closing needs tone=night or tone=deep")

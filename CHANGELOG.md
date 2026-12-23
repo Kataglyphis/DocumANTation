@@ -26,6 +26,7 @@
     a slow one works, and `area` how small one amount is beside another.
   - `path` shows steps and how far you are, `plugs` what plugs into what, `chip` the cores of a chip, and `spec` the
     length of their vectors.
+- `charts: shapes` in `deck.yml` draws bar charts as plain shapes, for programs that show an Excel chart differently.
 - A deck is drawn right or the build stops: an unknown attribute, a lost picture, covered words or text without room is
   an error with the slide's name. The build log names a slide whose text got small.
 - `md2pdfLib/film/` makes pictures, films and their sound in the brand's look with ArtCraft: cut a subject out of a photo,

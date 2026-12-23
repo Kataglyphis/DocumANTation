@@ -6,8 +6,10 @@ import io
 import itertools
 import re
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree
+from xml.sax.saxutils import escape
 
 import pytest
 from deck_samples import SAMPLES
@@ -40,6 +42,7 @@ from md2pdfLib.presentation.pptx.charts import (
 )
 from md2pdfLib.presentation.pptx.components import draw
 from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table
+from md2pdfLib.presentation.pptx.deck_info import Deck
 from md2pdfLib.presentation.pptx.drawing import ComponentError
 from md2pdfLib.presentation.pptx.geometry import LEFT, across, down, points
 from md2pdfLib.presentation.pptx.headings import draw_heading
@@ -426,6 +429,38 @@ def test_a_name_gets_smaller_before_it_takes_a_second_line(context: MakeContext)
         [drawn] = draw(spec, BOX._replace(cx=across(share)), context()).shapes
         sizes.append(_runs(named(drawn, "Name A name of some length"))[0][1])
     assert sizes[0] == 1400 > sizes[1] >= 1200
+
+
+@pytest.mark.parametrize("spec", [CHART, TWO, TARGET, BASED])
+def test_drawn_bars_stand_where_the_excel_chart_has_them(spec: Spec, context: MakeContext):
+    here = replace(context(), drawn_charts=True)
+    [drawn] = draw(spec, BOX, here).shapes
+    assert "<p:graphicFrame>" not in drawn
+    assert not any(name.startswith("ppt/charts/") for name in here.parts.added)
+    [native] = draw(spec, BOX, context()).shapes
+    frame = boxes(native.partition("<p:graphicFrame>")[2])[0]
+    chart = parse_chart(spec)
+    assert escape(chart.alt_text(), {'"': "&quot;"}) in drawn
+    end = plot_bars(chart, frame).end
+    values = [
+        series[row]
+        for row in range(len(chart.categories))
+        for _, series in chart.series
+        if series[row] is not None
+    ]
+    bars = [boxes(each)[0] for each in re.findall(r'name="Bar .*?</p:sp>', drawn, re.S)]
+    assert len(bars) == len(values) == len(re.findall(r'name="Value ', drawn))
+    for bar, value in zip(bars, values, strict=True):
+        assert bar.x == frame.x and bar.y >= frame.y and bar.bottom <= frame.bottom
+        assert bar.cx == pytest.approx(value.number / end * frame.cx, abs=2)
+    assert all(one.bottom <= other.y for one, other in itertools.pairwise(bars))
+
+
+def test_an_unknown_kind_of_chart_is_refused():
+    assert Deck({"charts": "shapes"}, Path(), ()).drawn_charts
+    assert not Deck({}, Path(), ()).drawn_charts
+    with pytest.raises(ComponentError, match="use excel or shapes"):
+        _ = Deck({"charts": "bars"}, Path(), ()).drawn_charts
 
 
 def test_the_chart_moves_with_its_names(context: MakeContext):

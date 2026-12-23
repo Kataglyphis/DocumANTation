@@ -23,6 +23,7 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     graphic_frame,
     group,
     line,
+    rectangle,
     stroke,
 )
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_INCH, Box, points  # noqa: E402
@@ -46,6 +47,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     largest,
     measure,
+    middle_baseline,
     text_at,
     text_box,
     text_height,
@@ -82,6 +84,8 @@ ROW_GAP = points(3)
 NAME_GAP, VALUE_GAP = points(12), points(8)
 # Over the bars, for the name of a base or a target.
 MARK_ROOM, MARK_SIZE = points(20), 1200
+# A hair of space between the two bars of one row, against one bar.
+BAR_SPACE = 0.08
 # Between a series' name and the value on the first bars.
 _SEPARATOR = "  "
 
@@ -407,7 +411,7 @@ def chart_xml(chart: BarChart, plot: Plot) -> str:
         '<c:barChart><c:barDir val="bar"/><c:grouping val="clustered"/><c:varyColors val="0"/>'
         f"{_all_series(chart, plot)}"
         f'<c:gapWidth val="{gap_width(chart, plot.frame.cy)}"/>'
-        f'<c:overlap val="{100 if chart.base else -8}"/>'
+        f'<c:overlap val="{100 if chart.base else -round(BAR_SPACE * 100)}"/>'
         f'<c:axId val="1"/><c:axId val="2"/></c:barChart>{_axes(plot.end)}</c:plotArea>'
         '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>'
         f"{_text_properties(chart.tone.strong, plot.size)}"
@@ -438,6 +442,53 @@ def _add_parts(chart: BarChart, plot: Plot, context: Context) -> str:
     frame = graphic_frame(f"Bars {number}", chart.alt_text(), plot.frame, CHART_NS, content)
     # The lock would keep the chart out of its group.
     return frame.replace('<a:graphicFrameLocks noGrp="1"/>', "")
+
+
+def _bar(chart: BarChart, index: int, row: int, plot: Plot) -> Box:
+    """The place of one bar, where PowerPoint would draw it in the chart."""
+    slot, count = plot.frame.cy / len(chart.categories), len(chart.series)
+    gap = gap_width(chart, plot.frame.cy) / 100
+    thick = slot / (count + BAR_SPACE * (count - 1) + gap)
+    top = plot.frame.y + slot * row + thick * (gap / 2 + index * (1 + BAR_SPACE))
+    value = chart.series[index][1][row]
+    right = plot.at(value.number) if value else plot.frame.x
+    return Box(plot.frame.x, round(top), right - plot.frame.x, round(thick))
+
+
+def _bar_shapes(chart: BarChart, index: int, row: int, plot: Plot) -> list[str]:
+    """One bar, the base over its start, and its value; nothing at a gap."""
+    look = _look(chart, index, row, plot)
+    if look is None:
+        return []
+    bar, category = _bar(chart, index, row, plot), chart.categories[row]
+    paint = second_paint(chart.tone) if index else chart.rows.look(category).paint
+    shapes = [_painted(f"Bar {category}", bar, paint)]
+    if chart.base:
+        base = bar._replace(cx=plot.at(chart.base.value.number) - bar.x)
+        shapes.append(_painted(f"Base {category}", base, base_paint(chart.tone)))
+    text, style = chart.label(index, row), Style(plot.size, look.color, bold=True)
+    inside = look.place == "inEnd"
+    start = bar.right - VALUE_GAP // 2 if inside else bar.right + VALUE_GAP // 2
+    baseline = middle_baseline(bar.y + bar.cy // 2, plot.size)
+    align = "r" if inside else "l"
+    shapes.append(text_at(f"Value {category}", start, baseline, text, style, align=align))
+    return shapes
+
+
+def _painted(name: str, box: Box, paint: str) -> str:
+    """A rectangle in a *paint* that holds its fill and its line."""
+    return rectangle(name, box, paint, "")
+
+
+def drawn_bars(chart: BarChart, plot: Plot) -> str:
+    """The bars as shapes, for programs that show a chart's hidden axes."""
+    shapes = [
+        each
+        for row in range(len(chart.categories))
+        for index in range(len(chart.series))
+        for each in _bar_shapes(chart, index, row, plot)
+    ]
+    return group("Bars", plot.frame, shapes, chart.alt_text())
 
 
 # What stands around the bars
@@ -528,6 +579,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     start = cx + NAME_GAP if cx else 0
     plot = plot_bars(chart, rows._replace(x=rows.x + start, cx=rows.cx - start))
     used = area._replace(cy=top + rows.cy)
-    shapes = [*names, _add_parts(chart, plot, context), *_marks(chart, plot, area)]
+    bars = drawn_bars(chart, plot) if context.drawn_charts else _add_parts(chart, plot, context)
+    shapes = [*names, bars, *_marks(chart, plot, area)]
     figure = group(f"Chart {chart.title}".strip(), used, shapes)
     return Drawn([*heading, figure], used.bottom - box.y)

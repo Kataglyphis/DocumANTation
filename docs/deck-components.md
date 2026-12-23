@@ -37,6 +37,7 @@ Write each key on one line. `author` may hold a list, which becomes one line on 
 | `cover-box`, `cover-tag` | A frame around what matters, as `"x,y,width,height"` in shares of the picture, and its name. It must stay in the visible part and off the title |
 | `cover-text` | `left` (the default) or `right`: the side of the text |
 | `opening`, `opening-still`, `opening-alt` | A [film over the title slide](films.md#6-the-film-on-its-slide), its last frame, and what it shows |
+| `charts` | `excel` (the default) for bar charts with a table you can edit, or `shapes` for bars that look the same in every program. DeckCraft 0.20 shows the hidden axes of an Excel chart over the names of its rows |
 | `toc-title` | The title of the contents slide, `Contents` by default |
 
 ## Slides

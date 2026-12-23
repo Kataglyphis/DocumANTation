@@ -33,7 +33,7 @@ _SHARED_KEYS = ("author", "title", "subtitle")
 _DECK_KEYS = (
     *_SHARED_KEYS, "date", "toc-title",
     "cover", "cover-alt", "cover-box", "cover-focus", "cover-tag", "cover-text",
-    "opening", "opening-alt", "opening-still",
+    "opening", "opening-alt", "opening-still", "charts",
 )  # fmt: skip
 
 _SLIDE_MARKER_RE = re.compile(r"<!--Brand Slide (\{.*?\})-->", re.S)
@@ -126,6 +126,14 @@ class Deck:
     """The slide part that pandoc wrote for ``--toc``, "" when the deck has none."""
     anchors: Mapping[str, str] = field(default_factory=dict)
     """A heading's identifier to the file name of its slide."""
+
+    @property
+    def drawn_charts(self) -> bool:
+        """Whether ``charts: shapes`` asks for bars that look the same in every program."""
+        kind = self.meta.get("charts", "excel")
+        if kind not in ("excel", "shapes"):
+            raise ComponentError(f"charts: {kind} is unknown in deck.yml; use excel or shapes")
+        return kind == "shapes"
 
     def chapter_at(self, slide: str) -> Chapter:
         """The chapter that section slide *slide* opens."""

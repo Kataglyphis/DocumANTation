@@ -155,7 +155,7 @@ def draw_section(
     if title is None:
         raise ComponentError("the section has no title")
     tone, line = section_tone(attrs, chapter.number), attrs.get("line", "").strip()
-    context = Context(parts, slide, tone, SLIDE, deck.folder, draw)
+    context = Context(parts, slide, tone, SLIDE, deck.folder, draw, deck.drawn_charts)
     halved = "picture" in attrs or "figure" in attrs
     shapes = _half(attrs, tone, context) if halved else []
     if halved:
