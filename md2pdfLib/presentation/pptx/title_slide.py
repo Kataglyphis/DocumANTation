@@ -18,6 +18,7 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     gradient,
     rectangle,
 )
+from md2pdfLib.presentation.pptx.films import opening_film  # noqa: E402
 from md2pdfLib.presentation.pptx.frames import detector_frame, tag_box  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     SLIDE,
@@ -253,4 +254,5 @@ def draw_title(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
         texts.append(("subtitle", letters))
     _refuse_covered(frame, texts)
     shapes += credit_line(across(x), down(AUTHOR_BASELINE), cx, author, date)
+    shapes += opening_film(parts, slide, deck.folder, deck.meta)
     return set_background(replace_shapes(xml, shapes), TONES["night"])

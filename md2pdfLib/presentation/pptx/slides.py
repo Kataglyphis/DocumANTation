@@ -22,6 +22,7 @@ from md2pdfLib.presentation.pptx.deck_info import (  # noqa: E402
     take_attributes,
 )
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
+from md2pdfLib.presentation.pptx.films import with_timing  # noqa: E402
 from md2pdfLib.presentation.pptx.package import drop_slide, relate_links  # noqa: E402
 from md2pdfLib.presentation.pptx.plain_text import set_inline_code  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import DeckParts, edit_slides  # noqa: E402
@@ -58,7 +59,7 @@ def draw_slides(path: Path, metadata: Path | None = None) -> int:
             drop_slide(parts, slide)
             return None
         try:
-            drawn = draw_slide(xml, parts, slide, deck)
+            drawn = with_timing(draw_slide(xml, parts, slide, deck))
             return relate_links(parts, slide, drawn, deck.anchors)
         except ComponentError as exc:
             raise ComponentError(f"slide '{slide_title(xml)}': {exc}") from exc

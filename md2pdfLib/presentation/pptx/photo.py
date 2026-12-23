@@ -45,6 +45,7 @@ from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.grounds import reach, text_box_on, wishes  # noqa: E402
 from md2pdfLib.presentation.pptx.pictures import (  # noqa: E402
+    WHOLE,
     Picture,
     Placement,
     Region,
@@ -60,7 +61,6 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     words_on,
 )
 
-WHOLE: Region = (0.0, 0.0, 1.0, 1.0)
 SIDES = ("top", "bottom", "left", "right")
 CAPTION_SIZE = 1400
 CAPTION_GAP = points(7)
@@ -106,8 +106,14 @@ def _frame_xml(frame: Framed, bounds: Box) -> str:
     return group(f"Frame {frame.name}", frame.box, only, alt=f"Frame around {frame.name}")
 
 
-def _picture(placed: Placement, image: Image, frames: Sequence[Framed]) -> list[str]:
-    """The picture with its frames on it."""
+def _picture(
+    placed: Placement, image: Image, frames: Sequence[Framed], context: Context
+) -> list[str]:
+    """The picture with its frames on it, or the film whose still it is."""
+    if film := image.attrs.get("film"):
+        if frames:
+            raise ComponentError("a film would play under the frames; draw them into the film")
+        return [context.film(film, placed, _alt(image))]
     return [placed.xml(_alt(image)), *(_frame_xml(frame, placed.box) for frame in frames)]
 
 
@@ -229,7 +235,7 @@ def _wide(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
     area = fitted._replace(x=0, y=SLIDE.bottom - fitted.cy)
     placed = Placement(picture, area, window)
     frames = _frames(spec, placed)
-    shapes = _picture(placed, image, frames)
+    shapes = _picture(placed, image, frames, context)
     x = area.right + BESIDE
     text, cy = _caption(image.caption, RIGHT - x, context.tone)
     if text:
@@ -248,7 +254,7 @@ def _inset(spec: Spec, image: Image, box: Box, context: Context) -> Drawn:
     area = picture.fitted(box._replace(cy=box.cy - below))._replace(x=box.x, y=box.y)
     placed = Placement(picture, area, window)
     frames = _frames(spec, placed)
-    shapes = _picture(placed, image, frames)
+    shapes = _picture(placed, image, frames, context)
     if text:
         place = Box(box.x, area.bottom + CAPTION_GAP, box.cx, cy)
         shapes.append(text_box("Caption", place, text))
@@ -269,8 +275,10 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     images = spec.all(Image)
     if len(images) != 1:
         raise ComponentError("holds one picture; put two photos in a ::: row")
-    images[0].takes("alt")
+    images[0].takes("alt", "film")
     Item(images[0].caption).check()
     fit, known = FITS[spec.choice("fit", FITS)]
+    if "film" in images[0].attrs and fit is _full:
+        raise ComponentError("a film shows all of its picture; use fit=wide or fit=inset")
     spec.takes("fit", *known)
     return fit(spec, images[0], box, context)
