@@ -51,6 +51,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     as_runs,
+    em,
     fit,
     largest,
     settled,
@@ -95,7 +96,7 @@ def _title(sp: str, tone: Tone, last: int, cx: int, biggest: int) -> tuple[str, 
     box = Box(LEFT, first - style.ascent, wide, round((lines[size] + 0.2) * style.line))
     text = flush(recolor(sized_runs(body.group(2), size), tone.title)) if body else ""
     placed = place(refill(sp, text), box)
-    return placed, first - round(CAP_HEIGHT * size / 100 * EMU_PER_POINT)
+    return placed, first - em(size, CAP_HEIGHT)
 
 
 def _number(number: int, tone: Tone, title_top: int, end: float) -> str:

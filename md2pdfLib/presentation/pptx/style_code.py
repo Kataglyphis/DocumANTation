@@ -19,6 +19,7 @@ from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.fit_titles import below_title  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT, Box  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    ENTITIES,
     MD2PDF_ROOT,
     SP_RE,
     TEXT_RE,
@@ -72,7 +73,6 @@ _RUN_RE = re.compile(r"<a:r>.*?</a:r>", re.S)
 _PPR_RE = re.compile(r"<a:pPr\b((?:[^>\"]|\"[^\"]*\")*?)(?:/>|>.*?</a:pPr>)", re.S)
 _BR_RE = re.compile(r"<a:br\s*/>|<a:br>.*?</a:br>", re.S)
 # saxutils decodes only three entities; an undecoded &quot; would measure six characters.
-_ENTITIES = {"&quot;": '"', "&apos;": "'"}
 _PH_RE = re.compile(r"<p:ph\b([^>]*)/>")
 
 
@@ -113,7 +113,7 @@ def is_code_paragraph(paragraph: str, mono: re.Pattern[str]) -> bool:
 
 def _text(fragment: str) -> str:
     """Every ``<a:t>`` in *fragment*, joined and decoded -- what a reader sees."""
-    return "".join(unescape(t, _ENTITIES) for t in TEXT_RE.findall(fragment))
+    return "".join(unescape(t, ENTITIES) for t in TEXT_RE.findall(fragment))
 
 
 def code_lines(paragraph: str) -> list[str]:

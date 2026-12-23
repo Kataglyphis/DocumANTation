@@ -52,6 +52,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Text,
     as_runs,
     body_style,
+    em,
     head_style,
     largest,
     measure,
@@ -170,7 +171,7 @@ def _lines(grid: Grid, inks: Sequence[Box]) -> tuple[str, float]:
 
 def _ink(text: Text, x: int, baseline: int, cx: int, style: Style) -> list[Box]:
     """What the letters of *text* cover, line by line, when it is set *cx* wide."""
-    size, runs = points(style.size / 100), as_runs(text)
+    size, runs = em(style.size), as_runs(text)
     fall = FALL if _DESCENDER_RE.search(plain(runs)) else 0
     widths = wrap(runs, style, cx) or [cx]
     # Lines of one text end at one line of the grid, or its right side looks torn.
@@ -201,9 +202,9 @@ def _around_texts(context: Context, top: int) -> list[Box]:
 
 def _pitch(grid: Grid, size: int) -> int:
     """The distance of text lines of *size* that keeps the grid's lines between them, or usual."""
-    high, em = SLIDE.cy / grid.rows, points(size / 100)
+    high, one = SLIDE.cy / grid.rows, em(size)
     pitches = [high / n for n in (1, 2, 3)] + [high * n for n in (2, 3)]
-    fitting = [each for each in pitches if PITCH_MIN * em <= each <= PITCH_MAX * em]
+    fitting = [each for each in pitches if PITCH_MIN * one <= each <= PITCH_MAX * one]
     return round(min(fitting, default=body_style(TONES["white"], size).line))
 
 
@@ -227,9 +228,9 @@ class Block(NamedTuple):
         size = self.head.style.size
         # Running text also has letters that hang under the line, a large amount has none.
         large = middle_baseline(y + self.high // 2, size)
-        small = y + self.high // 2 + points(size / 100 * (RISE - FALL) / 2)
+        small = y + self.high // 2 + em(size, (RISE - FALL) / 2)
         body = self.body.style
-        under = y + self.high + body.line // 2 + points(body.size / 100 * (RISE - FALL) / 2)
+        under = y + self.high + body.line // 2 + em(body.size, (RISE - FALL) / 2)
         return large if size >= PART else small, under
 
     def shapes(self, y: int) -> list[str]:
@@ -237,7 +238,7 @@ class Block(NamedTuple):
         name = plain(self.head.runs)
         top, under = self.baselines(y)
         # Without this, a large digit seems to start to the right of the text under it.
-        left = self.x - round(points(self.head.style.size / 100) * BEARING)
+        left = self.x - em(self.head.style.size, BEARING)
         out = [text_at(name, left, top, self.head.runs, self.head.style)]
         if self.body.runs:
             style = self.body.style
@@ -292,8 +293,8 @@ class Page(NamedTuple):
     def block(self, item: Item, head: Style, x: int, cx: int) -> Block:
         """*item* with its head in *head* and lines that lie between those of the grid."""
         style = body_style(self.tone)
-        style = replace(style, pitch=self.pitch / points(style.size / 100))
-        high = points(head.size / 100 * (RISE + FALL if head.size < PART else CAP_HEIGHT))
+        style = replace(style, pitch=self.pitch / em(style.size))
+        high = em(head.size, RISE + FALL if head.size < PART else CAP_HEIGHT)
         block = Block(
             Paragraph(item.head, head),
             Paragraph(item.body, style),

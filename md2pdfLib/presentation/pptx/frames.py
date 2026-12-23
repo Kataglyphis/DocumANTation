@@ -25,6 +25,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     as_runs,
+    em,
     fit,
     measure,
     text_box,
@@ -39,18 +40,20 @@ TAG_HEIGHT = 1.35
 def tag_box(frame: Box, tag: str, size: int = TAG_SIZE, bounds: Box = SLIDE) -> Box:
     """Where the name tag of *frame* sits: on its top edge, inside it when *bounds* end there."""
     cx = measure(tag, Style(size, INK, bold=True)) + 2 * TAG_PADDING
-    cy = points(size / 100 * TAG_HEIGHT)
+    cy = em(size, TAG_HEIGHT)
     y = frame.y - cy if frame.y - cy >= bounds.y else frame.y
     return Box(max(bounds.x, min(frame.x, bounds.right - cx)), y, cx, cy)
 
 
-def detector_frame(frame: Box, tag: str = "", *, size: int = TAG_SIZE, bounds: Box = SLIDE) -> str:
+def detector_frame(frame: Box, tag: str = "", *, bounds: Box = SLIDE) -> str:
     """The frame, whose outer edge is *frame*, and its tag as one group."""
     name = f"Frame {tag}".strip()
     shapes = [rectangle(name, frame.inset(points(LINE_WIDTH / 2)), line=stroke(ACCENT, LINE_WIDTH))]
     if not tag:
         return shapes[0]
-    size = fit(tag, Style(size, INK, bold=True), bounds.cx - 2 * TAG_PADDING, smallest=1000).size
+    size = fit(
+        tag, Style(TAG_SIZE, INK, bold=True), bounds.cx - 2 * TAG_PADDING, smallest=1000
+    ).size
     box = tag_box(frame, tag, size, bounds)
     # The tag reaches into the line, or a hairline shows between the two.
     plate = box._replace(cy=box.cy + points(1))

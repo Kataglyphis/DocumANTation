@@ -8,7 +8,7 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import escape
 
 MD2PDF_ROOT = Path(__file__).resolve().parents[2]
 BRAND_TOKENS = MD2PDF_ROOT / "style" / "brand.tokens.json"
@@ -97,8 +97,8 @@ def sized_runs(fragment: str, size: int) -> str:
 
 # The one skeleton every added shape shares, so a schema fix lands once.
 _SHAPE = (
-    '<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{name}"{description}'
-    "{cnv_sp_pr}{nv_pr}</p:nvSpPr>"
+    '<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{name}"/>'
+    "{cnv_sp_pr}<p:nvPr/></p:nvSpPr>"
     '<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
     "{geometry}{fill}{line}</p:spPr>"
     "<p:txBody>{body_pr}<a:lstStyle/>{body}</p:txBody></p:sp>"
@@ -112,12 +112,10 @@ def attribute(text: str) -> str:
     return escape(text, {'"': "&quot;"})
 
 
+# What slides keep escaped beyond the entities that unescape() knows.
+ENTITIES = {"&quot;": '"', "&apos;": "'"}
 NO_FILL = "<a:noFill/>"
 NO_LINE = "<a:ln><a:noFill/></a:ln>"
-# A layout's own furniture, as opposed to a placeholder PowerPoint may reflow.
-USER_DRAWN = '<p:nvPr userDrawn="1"/>'
-# Edge-to-edge and vertically centred, for a one-line label on a coloured block.
-FLUSH_CENTERED_BODY = '<a:bodyPr anchor="ctr" lIns="0" rIns="0" tIns="0" bIns="0"/>'
 
 
 def shape(
@@ -132,21 +130,13 @@ def shape(
     fill: str = NO_FILL,
     line: str = NO_LINE,
     cnv_sp_pr: str = "<p:cNvSpPr/>",
-    nv_pr: str = "<p:nvPr/>",
     body_pr: str = "<a:bodyPr/>",
     body: str = "<a:p/>",
-    alt: str = "",
-    click: str = "",
 ) -> str:
-    """One positioned ``<p:sp>`` in EMU; keyword-only so two EMU values cannot swap silently.
-
-    *click* is the ``<a:hlinkClick>`` that makes the whole shape a link.
-    """
-    described = f" descr={quoteattr(alt)}" if alt else ""
+    """One positioned ``<p:sp>`` in EMU; keyword-only so two EMU values cannot swap silently."""
     return _SHAPE.format(
         shape_id=shape_id,
         name=attribute(name),
-        description=f"{described}>{click}</p:cNvPr>" if click else f"{described}/>",
         x=x,
         y=y,
         cx=cx,
@@ -155,7 +145,6 @@ def shape(
         fill=fill,
         line=line,
         cnv_sp_pr=cnv_sp_pr,
-        nv_pr=nv_pr,
         body_pr=body_pr,
         body=body,
     )

@@ -222,9 +222,14 @@ def words_on(box: Box, paragraphs: Sequence[Paragraph]) -> Box:
     return box._replace(cx=max(lines, default=0), cy=height_of(paragraphs, box.cx))
 
 
+def em(size: int, share: float = 1) -> int:
+    """A *share* of the type size, in EMU."""
+    return points(size / 100 * share)
+
+
 def middle_baseline(y: int, size: int) -> int:
     """The baseline that puts the middle of digits and capitals of *size* at *y*."""
-    return y + round(size / 100 * CAP_HEIGHT / 2 * EMU_PER_POINT)
+    return y + em(size, CAP_HEIGHT / 2)
 
 
 def largest(biggest: int, smallest: int, fits: Callable[[int], bool]) -> int | None:

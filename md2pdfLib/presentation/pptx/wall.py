@@ -18,10 +18,11 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     Drawn,
     group,
 )
-from md2pdfLib.presentation.pptx.geometry import Box, across, down, points  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import Box, across, down  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
+    em,
     largest,
     measure,
     text_at,
@@ -74,10 +75,6 @@ def _row(item: Item) -> Row:
     return row
 
 
-def _em(size: int, share: float) -> int:
-    return points(size / 100 * share)
-
-
 def _label(row: Row, x: int, baseline: int, tone: Tone) -> str:
     """The group's name, its last line on the baseline of its row."""
     style = Style(1200, tone.muted, pitch=1.23)
@@ -99,12 +96,12 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         raise ComponentError(f"holds {MIN_ROWS} to {MAX_ROWS} groups, not {len(rows)}")
 
     def pitch(size: int) -> int:
-        free = box.cy - _em(size, ABOVE + BELOW)
+        free = box.cy - em(size, ABOVE + BELOW)
         return min(PITCH_ALONE if context.full else PITCH_MAX, free // (len(rows) - 1))
 
     def fits(size: int) -> bool:
         widest = max(row.width(size) for row in rows)
-        return widest <= box.cx - NAMES_X and pitch(size) >= _em(size, TIGHTEST)
+        return widest <= box.cx - NAMES_X and pitch(size) >= em(size, TIGHTEST)
 
     size = largest(SIZE_MAX, SIZE_MIN, fits)
     if size is None:
@@ -115,11 +112,11 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         )
     style, shapes = Style(size, tone.figure), []
     for number, row in enumerate(rows):
-        baseline, x = box.y + _em(size, ABOVE) + number * pitch(size), box.x + NAMES_X
+        baseline, x = box.y + em(size, ABOVE) + number * pitch(size), box.x + NAMES_X
         shapes.append(_label(row, box.x, baseline, tone))
         for name in row.names:
             shapes.append(text_at(plain(name), x, baseline, name, style))
             x += measure(name, style) + GAP
-    used = _em(size, ABOVE + BELOW) + (len(rows) - 1) * pitch(size)
+    used = em(size, ABOVE + BELOW) + (len(rows) - 1) * pitch(size)
     alt = " ".join(f"{plain(row.label)}: {', '.join(map(plain, row.names))}." for row in rows)
     return Drawn([group("Wall", box._replace(cy=used), shapes, alt=alt)], used)

@@ -29,6 +29,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     body_style,
+    em,
     set_text,
     small_text,
     wrap,
@@ -81,7 +82,7 @@ def _row_heights(
     heights: list[int] = []
     for number, row in enumerate(rows, first):
         # One large number must not make its row higher than its neighbours.
-        tallest = round(points(size / 100 * EMPHASIS * 1.1)) if emphasis and number else 0
+        tallest = em(size, EMPHASIS * 1.1) if emphasis and number else 0
         for column, (cell, cx) in enumerate(zip(row, widths, strict=True)):
             style = cell_style(tone, size, number, column, cell, emphasis)
             lines = wrap(cell.runs, style, cx - CELL_X)

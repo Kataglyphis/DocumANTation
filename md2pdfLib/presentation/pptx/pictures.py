@@ -32,6 +32,8 @@ from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
 # A photo with more pixels than this only makes the file bigger.
 MAX_SIDE = 2000
 JPEG_QUALITY = 88
+# How far a frame may reach over the crop, as shares are written with few digits.
+CROP_SLACK = 0.005
 _MIME = {"jpg": "image/jpeg", "png": "image/png"}
 CENTER = (0.5, 0.5)
 Region = tuple[float, float, float, float]
@@ -75,15 +77,15 @@ class Placement:
         x, y, cx, cy = region
         return self.box.share((x - left) / wide, (y - top) / high, cx / wide, cy / high)
 
-    def shows(self, region: Region, tolerance: float = 0.005) -> bool:
+    def shows(self, region: Region) -> bool:
         """Whether the crop leaves all of *region* visible."""
         left, top, wide, high = self.window
         x, y, cx, cy = region
         return (
-            x >= left - tolerance
-            and y >= top - tolerance
-            and x + cx <= left + wide + tolerance
-            and y + cy <= top + high + tolerance
+            x >= left - CROP_SLACK
+            and y >= top - CROP_SLACK
+            and x + cx <= left + wide + CROP_SLACK
+            and y + cy <= top + high + CROP_SLACK
         )
 
     def xml(self, alt: str = "") -> str:

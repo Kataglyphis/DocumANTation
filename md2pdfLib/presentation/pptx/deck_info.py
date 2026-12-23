@@ -19,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    ENTITIES,
     MD2PDF_ROOT,
     SP_RE,
     DeckParts,
@@ -35,7 +36,6 @@ _DECK_KEYS = (
 )  # fmt: skip
 
 _SLIDE_MARKER_RE = re.compile(r"<!--Brand Slide (\{.*?\})-->", re.S)
-ENTITIES = {"&quot;": '"', "&apos;": "'"}
 # A slide's text and its line breaks, in reading order.
 _READ_RE = re.compile(r"<a:t>(.*?)</a:t>|<a:br\b", re.S)
 _JUMP_RE = re.compile(r'<a:hlinkClick r:id="([^"]+)" action="ppaction://hlinksldjump"')

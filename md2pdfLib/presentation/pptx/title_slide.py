@@ -20,7 +20,6 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.frames import detector_frame, tag_box  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
-    EMU_PER_POINT,
     SLIDE,
     Box,
     across,
@@ -51,6 +50,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     as_runs,
     body_properties,
+    em,
     fit,
     largest,
     measure,
@@ -160,7 +160,7 @@ def _title(sp: str, x: float, cx: int) -> tuple[str, Box]:
     runs = flush(recolor(sized_runs(body.group(2), size), WHITE)) if body else ""
     spacing = f'<a:lnSpc><a:spcPct val="{round(pitch / 1.2 * 100000)}"/></a:lnSpc>'
     runs = re.sub(r"(<a:pPr\b[^>]*>)", rf"\1{spacing}", runs)
-    capitals = first - round(CAP_HEIGHT * size / 100 * EMU_PER_POINT)
+    capitals = first - em(size, CAP_HEIGHT)
     letters = Box(across(x), capitals, max(wrapped), down(baseline) - capitals)
     return place(refill(sp, runs), Box(left, top, wide, (len(wrapped) + 1) * style.line)), letters
 

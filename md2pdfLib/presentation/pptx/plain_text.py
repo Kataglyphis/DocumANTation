@@ -15,10 +15,15 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.content import Run  # noqa: E402
-from md2pdfLib.presentation.pptx.deck_info import ENTITIES, slide_text  # noqa: E402
+from md2pdfLib.presentation.pptx.deck_info import slide_text  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import Box, across, points  # noqa: E402
-from md2pdfLib.presentation.pptx.pptx_common import SP_RE, TXBODY_RE, sized_runs  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
+    ENTITIES,
+    SP_RE,
+    TXBODY_RE,
+    sized_runs,
+)
 from md2pdfLib.presentation.pptx.slide_xml import flush, place, refill  # noqa: E402
 from md2pdfLib.presentation.pptx.style_code import (  # noqa: E402
     CODE_BOX_NAME,

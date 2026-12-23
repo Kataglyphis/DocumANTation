@@ -16,7 +16,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from md2pdfLib.presentation.pptx.deck_info import Chapter, Deck, title_shape  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
-    EMU_PER_POINT,
     RIGHT,
     Box,
     across,
@@ -35,6 +34,7 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import TONES, Tone, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
+    em,
     fit,
     largest,
     measure,
@@ -96,13 +96,13 @@ def _name_style(chapters: tuple[Chapter, ...], pitch: int, tone: Tone) -> Style:
 
     def fits(size: int) -> bool:
         at = style.at(size)
-        high = round(ROW_LINES * size / 100 * EMU_PER_POINT)
+        high = em(size, ROW_LINES)
         return high <= pitch and all(measure(each.title, at) <= room for each in chapters)
 
     size = largest(NAME_MAX, NAME_MIN, fits)
     if size is not None:
         return style.at(size)
-    if pitch < round(ROW_LINES * NAME_MIN / 100 * EMU_PER_POINT):
+    if pitch < em(NAME_MIN, ROW_LINES):
         raise ComponentError(
             f"the contents slide has no room for {len(chapters)} sections; join some of them"
         )

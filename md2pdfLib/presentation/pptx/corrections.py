@@ -27,6 +27,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     body_style,
+    em,
     fit,
     height_of,
     largest,
@@ -154,10 +155,10 @@ def _depth(row: Row, columns: Sequence[Box], tone: Tone) -> int:
     if row.question:
         deepest.append(height_of(row.question, columns[0].cx) - row.asked())
     for answer, column in zip((row.said, row.right), columns[-2:], strict=True):
-        deepest.append(points(answer.style.size / 100 * 0.22))
+        deepest.append(em(answer.style.size, 0.22))
         if answer.small and not answer.small_beside(column.cx, small):
             cy = height_of([Paragraph(answer.small, small)], column.cx)
-            deepest.append(points(answer.style.size / 100 * 0.12) + cy)
+            deepest.append(em(answer.style.size, 0.12) + cy)
     return max(deepest)
 
 
@@ -168,17 +169,17 @@ def _answer_shapes(
     name, small = plain(answer.large), _small_style(tone)
     shapes = [text_at(name, column.x, baseline, answer.large, answer.style)]
     if struck:
-        em = answer.style.size / 100
-        y = baseline - points(em * STRIKE_AT)
+        pt = answer.style.size / 100
+        y = baseline - em(answer.style.size, STRIKE_AT)
         ends = (column.x - STRIKE_OUT, y), (column.x + answer.width + STRIKE_OUT, y)
-        gap = stroke(tone.background, em * (STRIKE_WIDTH + 2 * STRIKE_GAP))
-        ink = stroke(tone.key if tone.dark else tone.strong, em * STRIKE_WIDTH)
+        gap = stroke(tone.background, pt * (STRIKE_WIDTH + 2 * STRIKE_GAP))
+        ink = stroke(tone.key if tone.dark else tone.strong, pt * STRIKE_WIDTH)
         shapes += [line(f"Strike gap {name}", *ends, gap), line(f"Strike {name}", *ends, ink)]
     if answer.small_beside(column.cx, small):
         x = column.x + answer.width + SMALL_GAP
         shapes.append(text_at(f"Note {name}", x, baseline, answer.small, small))
     elif answer.small:
-        y = baseline + points(answer.style.size / 100 * 0.12)
+        y = baseline + em(answer.style.size, 0.12)
         text = [Paragraph(answer.small, small)]
         place = Box(column.x, y, column.cx, height_of(text, column.cx))
         shapes.append(text_box(f"Note {name}", place, text))

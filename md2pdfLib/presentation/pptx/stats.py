@@ -31,6 +31,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     body_style,
+    em,
     measure,
     small_text,
     text_at,
@@ -70,7 +71,7 @@ class Stat(NamedTuple):
 
     def unit_at(self, style: Style) -> int:
         """Where the unit starts behind a number in *style*."""
-        gap = points(style.size / 100 * UNIT_GAP) if self.unit else 0
+        gap = em(style.size, UNIT_GAP) if self.unit else 0
         return measure(self.number, style) + gap
 
     def width(self, style: Style) -> int:
@@ -183,8 +184,8 @@ def _alone(stat: Stat, box: Box, tone: Tone) -> Drawn | None:
     x = box.x + stat.width(style) + COLUMN_GAP
     if size < NUMBER_MAX or x + measure(stat.item.body, small) > box.right:
         return None
-    baseline = box.y + round(points(size / 100) * CAP_HEIGHT)
-    used = baseline + round(points(size / 100) * UNIT_DROP) - box.y
+    baseline = box.y + em(size, CAP_HEIGHT)
+    used = baseline + em(size, UNIT_DROP) - box.y
     shapes = _number(stat, box.x, baseline, style)
     if stat.item.body:
         shapes.append(text_at("Text", x, baseline, stat.item.body, small))

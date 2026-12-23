@@ -51,6 +51,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     block,
     body_style,
+    em,
     fit,
     measure,
     text_box,
@@ -208,7 +209,7 @@ def _from_corner(label: Label, end: Point, *, left: bool) -> list[Point]:
     Where the text leaves no room for that, straight from its lower edge.
     """
     style, box, side = label.text[0].style, label.box, 1 if left else -1
-    level = box.y + style.ascent - points(0.35 * style.size / 100)
+    level = box.y + style.ascent - em(style.size, 0.35)
     start = box.x + label.head + AIR if left else box.x - AIR
     lines = _lines(label.text, box.cx) or []
     # Where each line of the text ends, on the side of the leader, and where the line starts.

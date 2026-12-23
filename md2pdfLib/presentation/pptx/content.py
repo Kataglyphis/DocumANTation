@@ -115,13 +115,13 @@ class Item:
         """The one class of the span that the item opens with, "" without one."""
         return self.marks[0] if self.marks else ""
 
-    def check(self, *known: str, inner: Sequence[str] = (), images: bool = False) -> Item:
+    def check(self, *known: str, inner: Sequence[str] = ()) -> Item:
         """This item, refused when it holds something that its component does not read.
 
         The ``.marks`` and attributes *known* may stand on its opening span, those of *inner* on
         words in its text.
         """
-        if self.images and not images:
+        if self.images:
             raise ComponentError(f"'{self.text[:40]}' holds a picture, which has no place here")
         opening = self.runs[0].span if self.runs else 0
         try:
@@ -224,23 +224,21 @@ class Spec:
         """Every block of one type, in source order."""
         return [block for block in self.blocks if isinstance(block, kind)]
 
-    def items(
-        self, *known: str, inner: Sequence[str] = (), images: bool = False
-    ) -> tuple[Item, ...]:
+    def items(self, *known: str, inner: Sequence[str] = ()) -> tuple[Item, ...]:
         """The items of the component's one list, holding only what Item.check() lets through."""
         lists = self.all(Bullets)
         if len(lists) != 1:
             raise ComponentError("holds exactly one list")
-        return tuple(item.check(*known, inner=inner, images=images) for item in lists[0].items)
+        return tuple(item.check(*known, inner=inner) for item in lists[0].items)
 
-    def table(self, *known: str, inner: Sequence[str] = (), images: bool = False) -> Table:
+    def table(self, *known: str, inner: Sequence[str] = ()) -> Table:
         """The component's one table, its cells holding only what Item.check() lets through."""
         tables = self.all(Table)
         if len(tables) != 1:
             raise ComponentError("holds exactly one table")
         for row in (tables[0].header, *tables[0].rows):
             for cell in row:
-                cell.check(*known, inner=inner, images=images)
+                cell.check(*known, inner=inner)
         return tables[0]
 
     def runs(self, *known: str) -> tuple[Run, ...]:

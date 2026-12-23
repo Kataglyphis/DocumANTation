@@ -36,6 +36,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     fit,
     largest,
     measure,
+    middle_baseline,
     text_at,
     text_box,
     text_height,
@@ -47,8 +48,6 @@ BAND = TONES["night"]
 TEXT_WIDE, BARS_FROM = 0.31, 0.34
 NAME, NAME_MIN = 4400, 1800
 VALUE = Style(1800, BAND.figure, bold=True, pitch=1.2)
-# Half the height of a capital, in em: it centres a line of figures.
-HALF_CAPITAL = 0.355
 VALUE_GAP, PADDING = points(9), points(6)
 PITCH, PITCH_MIN, BAR = points(11), points(4), 0.7
 # What the longest bar takes at least of its room, and the shortest one at all.
@@ -170,7 +169,7 @@ def _row(kind: Kind, row: Box, scale: Scale, tone: Tone, *, longest: bool) -> li
     )
     bars = [corners_of(bar._replace(y=bar.y + n * scale.pitch)) for n in range(kind.cores)]
     paint, value = bar_paint(tone) if longest else second_paint(tone), replace(VALUE, color=color)
-    baseline = middle + round(HALF_CAPITAL * points(value.size / 100))
+    baseline = middle_baseline(middle, value.size)
     return [
         text_box(plain(kind.name), Box(row.x, middle - cy // 2, cx, cy), texts),
         polygons(f"Bars {plain(kind.name)}", bars, paint, ""),

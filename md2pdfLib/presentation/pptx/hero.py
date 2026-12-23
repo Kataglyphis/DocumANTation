@@ -34,7 +34,6 @@ from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     Box,
     across,
     down,
-    points,
 )
 from md2pdfLib.presentation.pptx.headings import draw_heading  # noqa: E402
 from md2pdfLib.presentation.pptx.points import (  # noqa: E402
@@ -52,6 +51,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     block,
+    em,
     height_of,
     largest,
     measure,
@@ -108,16 +108,12 @@ class Figure(NamedTuple):
         """How wide number and unit are at *size*."""
         wide = measure(self.number, Style(size, "", bold=True))
         if self.unit:
-            wide += _em(size, UNIT_GAP) + measure(self.unit, Style(unit_size(size), "", bold=True))
-        return wide - _em(size, OPTICAL_SHIFT)
+            wide += em(size, UNIT_GAP) + measure(self.unit, Style(unit_size(size), "", bold=True))
+        return wide - em(size, OPTICAL_SHIFT)
 
     def paragraphs(self, tone: Tone) -> list[Paragraph]:
         """The text under the number."""
         return block(self.text.head, self.text.body, tone) if self.text else []
-
-
-def _em(size: int, share: float) -> int:
-    return points(size / 100 * share)
 
 
 def unit_size(size: int) -> int:
@@ -175,13 +171,13 @@ def _biggest(spec: Spec, context: Context, kind: str, sizes: tuple[int, int]) ->
 def _number(figure: Figure, x: int, baseline: int, size: int, tone: Tone) -> str:
     """The number and its unit on one baseline, as one object."""
     style = Style(size, tone.figure, bold=True, pitch=1.2)
-    left = x - _em(size, OPTICAL_SHIFT)
+    left = x - em(size, OPTICAL_SHIFT)
     shapes = [text_at("Number", left, baseline, figure.number, style)]
     if figure.unit:
-        behind = left + measure(figure.number, style) + _em(size, UNIT_GAP)
+        behind = left + measure(figure.number, style) + em(size, UNIT_GAP)
         unit = style.at(unit_size(size))
         shapes.append(text_at("Unit", behind, baseline, figure.unit, unit))
-    cap = _em(size, CAP_HEIGHT)
+    cap = em(size, CAP_HEIGHT)
     text = plain(figure.runs)
     return group(f"Hero {text}", Box(x, baseline - cap, figure.width(size), cap), shapes, alt=text)
 
@@ -198,7 +194,7 @@ def _numbers(
     gap = FIGURE_GAP if len(figures) > 1 else 0
 
     def fits(size: int) -> bool:
-        return _em(size, CAP_HEIGHT) <= room and all(
+        return em(size, CAP_HEIGHT) <= room and all(
             figure.width(size) <= column.cx - gap
             for figure, column in zip(figures, columns, strict=True)
         )
@@ -207,7 +203,7 @@ def _numbers(
     if size is None:
         names = ", ".join(plain(figure.runs) for figure in figures)
         raise ComponentError(f"'{names}' does not fit at {NUMBER_MIN / 100:g} pt")
-    cap, shapes = _em(size, CAP_HEIGHT), []
+    cap, shapes = em(size, CAP_HEIGHT), []
     for figure, column, text, cx, high in zip(figures, columns, texts, widths, under, strict=True):
         shapes.append(_number(figure, column.x, column.y + cap, size, tone))
         if text:

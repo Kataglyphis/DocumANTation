@@ -56,8 +56,9 @@ class Place(NamedTuple):
         return [self.box, *(along(*self.leader) if self.leader else [])]
 
 
-def along(start: tuple[int, int], end: tuple[int, int], size: int = points(4)) -> list[Box]:
+def along(start: tuple[int, int], end: tuple[int, int]) -> list[Box]:
     """Small boxes on the line between two points, close enough that no word slips through."""
+    size = points(4)
     count = max(1, math.ceil(math.dist(start, end) / size))
     half = size // 2
     return [
