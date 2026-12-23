@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from xml.sax.saxutils import quoteattr, unescape
@@ -16,9 +17,11 @@ if str(PROJECT_ROOT) not in sys.path:
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     CONTENT_TYPES,
+    THEME_RE,
     DeckParts,
     declare_extension,
     rels_part,
+    rewrite_zip,
 )
 from md2pdfLib.presentation.pptx.typeset import LINK_PREFIX  # noqa: E402
 
@@ -61,6 +64,30 @@ def relate_links(parts: DeckParts, slide: str, xml: str, anchors: Mapping[str, s
     return _LINK_RE.sub(related, xml)
 
 
+def _without_type(types: str, part: str) -> str:
+    """The content types *types* without the entry of *part*."""
+    return re.sub(rf'<Override\b[^>]*PartName="/{re.escape(part)}"[^>]*>', "", types)
+
+
+def drop_unused_themes(deck: Path) -> int:
+    """Take out every theme that no part names, and return how many there were.
+
+    Pandoc copies the theme of the speaker notes into a deck without notes, too.
+    """
+    with zipfile.ZipFile(deck) as z:
+        names = z.namelist()
+        named = "".join(z.read(name).decode() for name in names if name.endswith(".rels"))
+        themes = [name for name in names if THEME_RE.fullmatch(name)]
+        unused = [name for name in themes if f'/{name.rsplit("/", 1)[-1]}"' not in named]
+        if not unused:
+            return 0
+        types = z.read(CONTENT_TYPES).decode()
+    for name in unused:
+        types = _without_type(types, name)
+    rewrite_zip(deck, {CONTENT_TYPES: types.encode()}, unused)
+    return len(unused)
+
+
 def drop_slide(parts: DeckParts, slide: str) -> None:
     """Take *slide* and every mention of it out of the deck."""
     target = f"slides/{slide.rsplit('/', 1)[-1]}"
@@ -70,11 +97,10 @@ def drop_slide(parts: DeckParts, slide: str) -> None:
     if relation is None or rel_id is None:
         raise ComponentError(f"the deck does not name its slide {target}")
     entry = rf'<p:sldId\b[^>]*r:id="{re.escape(rel_id.group(1))}"[^>]*>'
-    override = rf'<Override\b[^>]*PartName="/{re.escape(slide)}"[^>]*>'
     for part, text in (
         (rels_part(_PRESENTATION), rels.replace(relation.group(0), "")),
         (_PRESENTATION, re.sub(entry, "", parts.read(_PRESENTATION))),
-        (CONTENT_TYPES, re.sub(override, "", parts.read(CONTENT_TYPES))),
+        (CONTENT_TYPES, _without_type(parts.read(CONTENT_TYPES), slide)),
     ):
         parts.added[part] = text.encode()
     parts.removed |= {slide, rels_part(slide)}

@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
+from md2pdfLib.presentation.pptx.package import drop_unused_themes  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import edit_slides, run_cli  # noqa: E402
 from md2pdfLib.presentation.pptx.slides import draw_slides  # noqa: E402
 from md2pdfLib.presentation.pptx.style_code import (  # noqa: E402
@@ -101,6 +102,8 @@ def finalize(deck: Path, metadata: Path | None = None) -> list[str]:
     # After the boxes, so a text block whose text is all code is not boxed as a listing.
     if drawn := draw_slides(deck, metadata):
         done.append(f"{drawn} slides drawn")
+    if dropped := drop_unused_themes(deck):
+        done.append(f"{dropped} unused themes dropped")
     # Last, so every shape this module added is covered too.
     if renumbered := dedupe_shape_ids(deck):
         done.append(f"shape ids deduped on {renumbered} slides")
