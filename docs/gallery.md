@@ -32,11 +32,11 @@ panels for notes and theorems ([how](build-pipeline.md#beamer-slides)).
 The Beamer PDF's Markdown, rendered by Pandoc against a branded reference template generated from
 `brand.json` at build time. Code blocks are boxed in the brand palette.
 
-The `deck` target adds a cover, five colour tones, text blocks, charts and flows. All are native objects
-([how](deck-components.md)).
+The `deck` target adds a cover, five colour tones, text blocks, pictures and [figures](deck-figures.md). All are
+native objects ([how](deck-components.md)).
 
 ```{image} ../images/deck-components.png
-:alt: Four slides: a section, points with a lead, a chart beside points, and big numbers
+:alt: Four slides: a chip, points in a plane, the slide cut into 800 fields, and lanes filled with a picture
 :width: 600px
 :align: center
 ```

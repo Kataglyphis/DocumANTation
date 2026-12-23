@@ -11,7 +11,7 @@
 :::
 
 ::: source
-Source: docs/deck-components.md. The drawing is not to scale.
+Source: docs/deck-figures.md. The drawing is not to scale.
 :::
 
 ## Cores that wait are only outlines {tone=deep}
@@ -65,7 +65,7 @@ Source: docs/deck-components.md. The drawing is not to scale.
 :::
 
 ::: source
-Source: docs/deck-components.md
+Source: docs/deck-figures.md
 :::
 
 ## A path can split {tone=night}

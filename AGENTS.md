@@ -138,6 +138,7 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/overview.md](docs/overview.md) | The document types, the layout and the entry points |
 | [docs/build-pipeline.md](docs/build-pipeline.md) | Each target's stages, the pptx package, strict checks, a new document type |
 | [docs/deck-components.md](docs/deck-components.md) | The `deck` target: its Markdown, slide tones, and how to add a component |
+| [docs/deck-figures.md](docs/deck-figures.md) | The figures of a deck: what each one is for and its Markdown |
 | [docs/docs-theme.md](docs/docs-theme.md) | `setup_theme()`, the family menu, `family.json`, a start page |
 | [docs/ci.md](docs/ci.md) | The workflows and the theme release |
 | [docs/project-info.md](docs/project-info.md) | Tooling, the version table, dependency updates |

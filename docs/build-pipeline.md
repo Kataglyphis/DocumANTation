@@ -28,7 +28,8 @@ LuaLaTeX until the PDF is stable ([Beamer slides](#beamer-slides)).
    `mc:AlternateContent` so every viewer renders the content, and (via `style_code.py`) lifts each
    code block into the beamer code box — dark fill, accent frame, sized to fit instead of running
    off the slide. Then `slides.py` draws every slide: the title with its cover, the contents, the
-   sections, and the content slides with their [components](deck-components.md).
+   sections, and the content slides with their [components](deck-components.md)
+   and [figures](deck-figures.md).
 4. In strict mode, `verify_brand.py` fails the build if the deck's colours or theme fonts are not
    brand values. A part without a content type fails too. Nothing checks the OOXML schema.
 

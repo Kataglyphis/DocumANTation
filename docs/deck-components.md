@@ -2,7 +2,7 @@
 
 `deck` builds a PowerPoint deck from a directory of Markdown files. The directory may lie in any
 repository. The build draws the title, the contents and the section slides, and it turns fenced divs
-into text blocks, big numbers, flows, charts and tables. Everything is a native PowerPoint object in
+into text blocks, big numbers, pictures and [figures](deck-figures.md). Everything is a native PowerPoint object in
 the brand's colours, so you can still edit it there.
 
 `data/deck/` shows every component, every tone and every kind of slide. Copy the syntax from there.
@@ -21,8 +21,8 @@ DECK_DIR=docs/slides/my-deck DECK_NAME=My-Deck STRICT_WARNINGS=1 \
   path/to/DocumANTation/scripts/build_in_container.sh deck
 ```
 
-`#` starts a section with its own slide, and `##` starts a slide. Speaker notes go into Pandoc's own
-`::: notes` div, on a section slide too.
+`#` starts a section with its own slide, and `##` starts a slide. A deck without a section has no
+contents slide. Speaker notes go into Pandoc's own `::: notes` div, on a section slide too.
 
 ### deck.yml
 
@@ -119,6 +119,9 @@ and brackets around the whole item make it the lead:
 
 An item takes one mark.
 
+In `stats`, a single `.accent` item is set larger than the others. A unit behind the number is set smaller, as in
+`**8.6 tokens/s**` or `**23 of 26**`. One item on a flat, wide place stands beside its text.
+
 ### Pictures
 
 | Div | Content | Attributes |
@@ -175,192 +178,10 @@ on the title, the caption, the source line or the page number stops the build. T
 
 `data/deck/03-pictures.md` shows each of them.
 
-### Data
+### Figures
 
-| Div | Content | Attributes |
-| --- | --- | --- |
-| `table` | A pipe table; the first column is bold | `widths="2,3,3"`, `emphasis` |
-| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight`, `quiet`, `base`, `target` |
-| `chart .stack` | Parts and their total, drawn as one bar | `title`, `unit`, `highlight` |
-| `scatter` | Points in a plane: name, state, x, y and perhaps a note | `title`, `x`, `y`, `unit`, `goal`, `corner`, `xmin`, `xmax`, `ymin`, `ymax` |
-| `dots` | Counted things as dots, in one of four styles | `title`, `style`, `highlight`, `all` |
-| `lanes` | A table of names and times; every lane repeats until the slowest is done | `title` (needed), `unit`, `highlight`, `quiet`, `film`, `focus` |
-| `area` | Two amounts; the slide is the large one and one field is the small one | `ratio` |
-
-A cell holds a plain number, and `unit` holds what stands behind it. A figure shows every number as you wrote it, with
-your decimals. `highlight` names the rows in the strong colour, separated by commas. In `chart` and `lanes`, `quiet`
-names the rows that the others are compared with, for example the X100 cores: they get their grey-green, and all other
-rows a green.
-
-#### Numbers
-
-In `stats`, a single `.accent` item is set larger than the others. A unit behind the number is set smaller, as in
-`**8.6 tokens/s**` or `**23 of 26**`. One item on a flat, wide place stands beside its text.
-
-#### Tables
-
-`emphasis=4` sets the numbers of the fourth column large and its words quiet. Bold words in a value cell get the
-accent colour, for example the best value of a row. Rows that open with the same bold word form a group, with lines
-only around it.
-
-#### Bars
-
-```markdown
-::: {.chart unit="%" target="100, Official" title="Speed (higher is better)"}
-| Model | Share |
-| --- | --- |
-| **Small** 11 instead of 10 ms | 91 |
-| **Large** 80 instead of 88 ms | 110 |
-:::
-```
-
-- A name with a bold head has the rest of its cell as a small note under it.
-- With two series the first bars carry their names, so there is no legend.
-- `base="13, At rest"` leaves the start of every bar empty. `target="100, Official"` draws a line to reach. Each is a
-  number, a comma and its name; the unit stands in `unit`. Both need one series, and a chart takes only one of them.
-- `{.chart .stack unit="$,€"}` takes one or two value columns, with a unit for each. The last row is the total. Whole
-  numbers must add up to it exactly. Numbers with decimals may miss it by their rounding, and a `Note:` says so.
-
-#### Points in a plane
-
-```markdown
-::: {.scatter x="Seconds for one answer" y="Right answers of 26" unit=s ymin=10 ymax=26 goal="Fast and right" corner=top-left}
-| Model | State | x | y | Note |
-| --- | --- | --- | --- | --- |
-| Large | old software | 44 | 20 | 25 W |
-| | new software | 33 | 22 | 24 W |
-| | [with more memory]{.key} | 23 | 23 | 25 W |
-:::
-```
-
-- An empty first cell continues the item above. It takes up to 5 items with up to 3 states each, but the words need
-  room: over the whole width, count on 3 items with 3 states or 5 with 2, and on 5 of 8 columns on 3 items.
-- An arrow leads from each state to the next, or a short line when they are close. The `.key` state is gold and has a
-  dotted line, for a point that was measured in another test. Two points that cover each other stop the build.
-- A state name has one look in the whole figure: the first state is hollow, the later ones are filled.
-- The words find a free place beside their point. A full figure sets them smaller, with a `Note:`, or ties them to their
-  point with a line. When there is still no room, give it more height, change the bounds or shorten the words.
-- `goal` tints the `corner` where a point should be: `top-left`, `top-right`, `bottom-left` or `bottom-right`.
-
-#### Counted dots
-
-| `style` | Content | Example row or item |
-| --- | --- | --- |
-| `rows` (default) | A table: name, count, all, and perhaps a note | `\| Large \| 22 \| 26 \| 85 % \|` |
-| `line` | A list of groups; `all` must be their sum | `- [7]{.key} no answer` |
-| `square` | A table of shares, one square of 100 dots per cell | `\| Idle \| 1 % \| 3 to 4.5 % \|` |
-| `field` | A list of two counts: how many down, how many across | `- **4** instructions per cycle` |
-
-In a `line` a group is `.key`, `.key-open`, `.open`, `.idle` or, without a mark, solid. A `field` takes no marks. A row
-holds at most 120 dots.
-
-#### Lanes
-
-```markdown
-::: {.lanes unit=ms highlight="With both" quiet="Old software" film=photo.jpg focus="0.5,0.3" title="One block is one picture"}
-| Setting | Time |
-| --- | --- |
-| Old software | 240 |
-| New software | 100 |
-| With both | 40 |
-:::
-```
-
-A lane is as long as the slowest time. Solid blocks are finished, the dashed one is not. `title` must say what a block
-is. `film` fills every finished block with the picture, cropped around `focus`, and the values move beside the lanes.
-The slowest of 2 to 6 lanes must take at least twice the fastest time.
-
-#### An area to scale
-
-```markdown
-## The fast memory is small {tone=deep}
-
-::: {.area ratio=800}
-- **2.4\ GB** my language model: all 800 fields of this slide
-- [**3\ MB**]{.key} one field: the fast memory
-
-::: {.points columns=3}
-- **To scale** One field of the slide is the memory.
-:::
-:::
-```
-
-`ratio` says how many times the small amount fits into the large one, from 200 to 4000. The build compares it with the
-two amounts and stops when it is off by more than 5 %. When their units cannot be compared, a `Note:` asks you to check.
-Words stand between the lines of the grid, which has gaps only behind letters. Too many words for the grid stop the
-build. The figure needs the slide for itself; one row of up to 4 `points` may stand inside it.
-
-### Chips
-
-| Div | Content | Attributes |
-| --- | --- | --- |
-| `path` | A list of 2 to 6 steps along a line | |
-| `plugs` | A list of 2 to 6 names, drawn as cards in a socket, and at most one `points` for the socket | `base`, `label` |
-| `chip` | A list: two kinds of cores, then up to 4 other units | `waiting` |
-| `spec` | A pipe table of 2 or 3 kinds of cores, the length of their vectors and, if you like, a text | `unit` |
-
-```markdown
-::: {.path height=2}
-1. **Build** One recipe
-2. [**Publish**]{split="amd64,arm64,riscv64"} One tag holds three images
-3. [**Pull**]{.key} The board picks its own
-4. [**Run**]{.open} Still to come
-:::
-```
-
-| Mark on a step | Effect |
-| --- | --- |
-| `.key` | The gold station: where the path stands now. One step at most |
-| `.open` | A hollow station. The line is dotted from the last step without this mark |
-| `.muted` | Grey text |
-| `split="a,b,c"` | The line fans out behind this step, once per path, and goes on along the last branch. `split=3` draws branches without names |
-
-A path gives long texts the wider columns. Its text is 18 or 16 pt where the slide has room and every head stays on one
-line, and 14 pt otherwise. The branches without stations are solid as soon as the step that splits is done. `flow` is
-the older name: it takes `.accent` for `.key`, and its text may shrink to 11 pt.
-
-```markdown
-:::: {.plugs base="One runtime" label="In their slots"}
-- Alpha
-- Beta
-- [Delta]{.next cores=8}
-
-::: points
-- **Open** The base has room for short texts.
-:::
-::::
-```
-
-The `.next` card hangs above its slot, one at most, and `cores` draws up to 16 cells on a card. A card without `cores`
-shows a small sign for a chip where it is high enough. `label` is a short line over the cards that sit; it stands over
-the widest run of them. As the last component of a slide, the base fills the slide's foot and the source line stands
-on it. In a row it stays in its column.
-
-```markdown
-::: {.chip waiting=fast}
-- **8 × Big** Ordinary software
-- **8 × Fast** Not used yet
-- **Memory** Up to four units lie on the front edge
-:::
-```
-
-The first item is the white kind of core, the second the green one. Each head starts with its number of cores: 2, 4, 6
-or 8, and takes at most 46% of the chip's width. `waiting` holds a part of a head, and those cores become dashed
-outlines. In a column that is higher than wide, a chip without other units shows its cores alone, as large as they can
-be. The drawing is not to scale, so say that in the source line.
-
-```markdown
-::: {.spec unit=bit}
-| One bar is one core | Vector length | Made for |
-| --- | --- | --- |
-| 8 × Big | 256 | Ordinary software |
-| 4 × Fast | 1024 | Long rows of numbers |
-:::
-```
-
-Each core is one bar, at most 16 of a kind, and the bars are true to scale. The first two column names stand over the
-cores and the bars, and the third one stands before each text; an empty name is left out. Every kind with the longest
-vectors is green, and on a light slide it stands on a dark band.
+`table`, `chart`, `scatter`, `dots`, `lanes`, `area`, `path`, `plugs`, `chip` and `spec` have a page of their own:
+[Deck figures](deck-figures.md).
 
 ## What stops the build
 
@@ -374,15 +195,14 @@ A slide is drawn right or not at all. The error names the slide and the componen
 - **An unknown attribute, mark, class or tone.** It is a typo, and the message lists what is allowed.
 - **Something would be lost or covered:** a picture in a `cards` item, a caption in a `::: table`, a component on a
   section or closing slide, code beside a component.
+- **A `::: source` stands directly under a section.** It belongs to a slide.
 - **A link names no heading** of the deck.
-- **A component has no drawing yet.** The syntax knows the name, but no module draws it.
 - **A chart has three series.** The brand has only two colours that a colour-blind reader can tell apart. Use a table
   or two charts.
 - **A number cell holds a unit or a negative number.** Write the number alone and set `unit=`. Bars start at zero.
 - **A chip, a path or a socket has no room.** Shorten its texts or give it more `height`.
 - **The bars of a `spec` would be too short to compare.** Shorten `unit`, give it more `width`, or use a table where the
   lengths are too far apart.
-- **There are more than 17 chapters**, which the contents slide cannot hold.
 
 Use a non-breaking space (`32\ GB`) to keep a number and its unit on one line.
 
