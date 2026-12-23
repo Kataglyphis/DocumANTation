@@ -31,6 +31,9 @@
 \newcommand{\slide@putbox}[2]{\slide@put{#1}{#2}{\box\slide@box}}
 \newcommand{\slide@putboxup}[3]{%
   \slide@putbox{#1}{\fpeval{#2-(\value{slide@lines}-1)*#3*\value{slide@size}/405}}}
+% \slide@captop{pitch}{baseline}: where the capitals of a text begin that ends on the baseline.
+\newcommand{\slide@captop}[2]{%
+  \fpeval{#2-((\value{slide@lines}-1)*#1+0.711)*\value{slide@size}/405}}
 % Lines and fills, in the same shares.
 \newcommand{\slide@draw}[1]{%
   \slide@put{0}{1}{%
@@ -65,7 +68,9 @@
 \newcommand{\slide@regiony}[1]{\fpeval{(#1-\slide@cropy)/\slide@high}}
 
 % The detector's frame round a region of the picture, with its name tag.
-\newcommand{\slide@detector}[2]{\slide@draw{\expandafter\slide@@detector#1\relax{#2}}}
+\newcommand{\slide@detector}[2]{%
+  \expandafter\slide@measuremark#1\relax{#2}%
+  \slide@draw{\expandafter\slide@@detector#1\relax{#2}}}
 \def\slide@@detector#1,#2,#3,#4\relax#5{%
   \coordinate (slide@nw) at (\slide@regionx{#1},\slide@regiony{#2});
   \coordinate (slide@se) at (\slide@regionx{#1+#3},\slide@regiony{#2+#4});
@@ -73,12 +78,31 @@
       || max(\slide@regionx{#1+#3},\slide@regiony{#2+#4})>1.005}=1
     \PackageError{brand}{The crop cuts cover-box off; move cover-focus or cover-box}{}\fi
   \draw[brandAccent, line width=2.7\slidept] (slide@nw) rectangle (slide@se);
-  \ifblank{#5}{}{%
+  \expandafter\ifblank\expandafter{#5}{}{%
     \node[anchor=\ifdim\slide@regiony{#2} pt<0.05pt north\else south\fi\space west,
       xshift=-1.35\slidept, fill=brandAccent, text=whiteStrong,
       inner xsep=6\slidept, inner ysep=2\slidept]
       at (slide@nw) {\slidefont{13}{1.2}\bfseries\strut #5};}%
 }
+% The edges of the frame and its tag on the slide, for \slide@keepclear.
+\newcommand{\slide@markleft}{2}
+\newcommand{\slide@marktop}{2}
+\newcommand{\slide@markright}{-1}
+\newcommand{\slide@markbottom}{-1}
+\def\slide@measuremark#1,#2,#3,#4\relax#5{%
+  \edef\slide@markleft{\slide@regionx{#1}}\edef\slide@markright{\slide@regionx{#1+#3}}%
+  \edef\slide@marktop{\slide@regiony{#2}}\edef\slide@markbottom{\slide@regiony{#2+#4}}%
+  \expandafter\ifblank\expandafter{#5}{}{%
+    \setbox0=\hbox{\slidefont{13}{1.2}\bfseries\strut #5}%
+    \edef\slide@markright{\fpeval{max(\slide@markright,\slide@markleft+\wd0/\paperwidth+12/720)}}%
+    \ifdim\slide@marktop pt<0.05pt\else
+      \edef\slide@marktop{\fpeval{\slide@marktop-(\ht0+\dp0)/\paperheight-4/405}}\fi}%
+}
+% \slide@keepclear{text}{x}{top}{lowest edge} refuses a frame that touches the text of \slide@fit.
+\newcommand{\slide@keepclear}[4]{%
+  \ifnum\fpeval{#2<\slide@markright && #2+\slide@widest/\paperwidth>\slide@markleft
+      && #3<\slide@markbottom && #4>\slide@marktop}=1
+    \PackageError{brand}{The frame of cover-box runs through the #1; move it}{}\fi}
 
 % The title slide ----------------------------------------------------------------------------------
 
@@ -91,8 +115,8 @@
 
 % Fadings are 100bp wide and only their middle 50bp reach the path.
 \pgfdeclarehorizontalshading{slide@fadeleft}{100bp}{%
-  color(0bp)=(transparent!0); color(45bp)=(transparent!0);
-  color(54bp)=(transparent!28); color(75bp)=(transparent!100); color(100bp)=(transparent!100)}
+  color(0bp)=(transparent!0); color(25bp)=(transparent!0);
+  color(40bp)=(transparent!28); color(75bp)=(transparent!100); color(100bp)=(transparent!100)}
 \pgfdeclarefading{slide fade left}{\pgfuseshading{slide@fadeleft}}
 \pgfdeclarehorizontalshading{slide@faderight}{100bp}{%
   color(0bp)=(transparent!100); color(25bp)=(transparent!100);
@@ -105,12 +129,16 @@
 \newcommand{\slide@shade}[3]{%
   \slide@draw{\fill[slideBackground, path fading=#1] (#2) rectangle (#3);}}
 
+% Beside text on the left the picture starts here; COVER_X in pptx/title_slide.py is the same.
+\newcommand{\slide@coverx}{0.294}
 \newcommand{\slide@coverpicture}{%
-  \slide@picture{\slide@cover}{\slide@coveralt}{0}{1}{\slide@coverfocus}%
   \ifdefstring{\slide@coverside}{right}{%
+    \slide@picture{\slide@cover}{\slide@coveralt}{0}{1}{\slide@coverfocus}%
     \slide@shade{slide fade right}{0.44,0}{1,1}%
   }{%
-    \slide@shade{slide fade left}{0,0}{0.73,1}%
+    \slide@picture{\slide@cover}{\slide@coveralt}%
+      {\slide@coverx}{\fpeval{1-\slide@coverx}}{\slide@coverfocus}%
+    \slide@shade{slide fade left}{\slide@coverx,0}{0.73,1}%
     \slide@shade{slide fade below}{0,0.667}{1,1}%
   }%
   \ifx\slide@coverbox\@empty\else\slide@detector{\slide@coverbox}{\slide@covertag}\fi
@@ -125,13 +153,17 @@
   \slide@fit[0.907]{96}{40}{#2\paperwidth}{9}{0.55\paperheight}{\color{slideTitle}\inserttitle}%
   \slide@iftight{%
     \slide@putboxup{\fpeval{#1-0.0042}}{0.630}{0.907}%
+    \slide@keepclear{title}{#1}{\slide@captop{0.907}{0.630}}{0.630}%
   }{%
     \slide@fit[1]{96}{40}{#2\paperwidth}{9}{0.52\paperheight}{\color{slideTitle}\inserttitle}%
     \slide@putboxup{\fpeval{#1-0.0042}}{0.600}{1}%
+    \slide@keepclear{title}{#1}{\slide@captop{1}{0.600}}{0.600}%
   }%
   \ifx\insertsubtitle\@empty\else
     \slide@fit[1.2]{20}{14}{#3\paperwidth}{3}{\maxdimen}{\mdseries\color{nightPale}\insertsubtitle}%
     \slide@putbox{#1}{0.715}%
+    \slide@keepclear{subtitle}{#1}{\fpeval{0.715-0.997*\value{slide@size}/405}}%
+      {\fpeval{0.715+(1.2*\value{slide@lines}-0.997)*\value{slide@size}/405}}%
   \fi
   \slide@credits{#1}{\insertauthor}{\insertdate}%
 }
@@ -174,6 +206,7 @@
   \edef\slide@count{\the\value{slide@chapters}}%
   \edef\slide@pitch{\fpeval{min(0.12, 0.637/max(1,\slide@count-1))}}%
   \slide@fitnames
+  \slide@fitblocks
   \ifnum\slide@count>0
     \foreach \slide@row in {1,...,\slide@count} {\slide@contentsrow{\slide@row}}%
   \fi
@@ -194,19 +227,29 @@
   \ifdim\slide@namesize pt<14pt
     \PackageError{brand}{The contents slide has no room for \slide@count\space sections}{}\fi
 }
+\newcommand{\slide@slidesof}[1]{%
+  \fpeval{max(1,\csuse{slide@start@\the\numexpr#1+1}-\csuse{slide@start@#1})}}
+% One pitch for all rows, so that equal chapters look equal.
+\newcommand{\slide@fitblocks}{%
+  \def\slide@most{1}%
+  \@whilenum\value{slide@chapter}<\slide@count\do{%
+    \stepcounter{slide@chapter}%
+    \edef\slide@most{\fpeval{max(\slide@most,\slide@slidesof{\theslide@chapter})}}}%
+  \setcounter{slide@chapter}{0}%
+  \edef\slide@step{\fpeval{min(0.0256, 0.2375/\slide@most)}}%
+}
 \newcommand{\slide@contentsrow}[1]{%
   \edef\slide@base{\fpeval{0.273+(#1-1)*\slide@pitch}}%
   \edef\slide@first{\csuse{slide@start@#1}}%
-  \edef\slide@slides{\fpeval{max(1,\csuse{slide@start@\the\numexpr#1+1}-\slide@first)}}%
+  \edef\slide@slides{\slide@slidesof{#1}}%
   \slide@put{0.06}{\slide@base}{\slidefont{\slide@namesize}{1.2}\bfseries\color{slideFigure}#1}%
   \slide@put{0.101}{\slide@base}{\slidefont{\slide@namesize}{1.2}\bfseries
     \hyperlink{chapter.#1}{\color{slideTitle}\csuse{slide@name@#1}}}%
   \slide@putright{0.94}{\slide@base}{\slidefont{14}{1.2}\color{slideMuted}\slide@first}%
-  \edef\slide@step{\fpeval{min(0.0256, 0.2225/\slide@slides)}}%
   \foreach \slide@frame in {1,...,\slide@slides} {%
     \slide@put{\fpeval{0.6625+(\slide@frame-1)*\slide@step}}{\fpeval{\slide@base-0.004}}{%
       \color{\ifnum\slide@frame=1 slideTitle\else slideFigure\fi}%
-      \rule{\fpeval{0.8555*\slide@step}\paperwidth}{0.0222\paperheight}}}%
+      \rule{\fpeval{0.8555*\slide@step}\paperwidth}{\fpeval{0.8672*\slide@step}\paperheight}}}%
 }
 
 % The section slides: a giant number ---------------------------------------------------------------
@@ -242,9 +285,6 @@
   \slide@put{0.041}{\slide@base}{%
     \slidefont{\fpeval{trunc(min(290, (\slide@base-0.047)*405/0.711,
       100*(#2-0.041)*\paperwidth/\wd0))}}{1}\bfseries\color{slideFigure}\theslide@chapter}}
-% Where the capitals of the text in \slide@box begin when its last line stands on #1.
-\newcommand{\slide@captop}[1]{%
-  \fpeval{#1-((\value{slide@lines}-1)*1.06+0.711)*\value{slide@size}/405}}
 
 \newcommand{\slide@sectioncanvas}{%
   \ifx\slide@sectionpicture\@empty \slide@sectionalone \else \slide@sectionhalved \fi
@@ -252,7 +292,7 @@
 % A long sentence stands beside the number, the title at the foot.
 \newcommand{\slide@sectionalone}{%
   \slide@fit[1.06]{54}{30}{0.88\paperwidth}{2}{\maxdimen}{\color{slideTitle}\secname}%
-  \edef\slide@captopalone{\slide@captop{0.88}}%
+  \edef\slide@captopalone{\slide@captop{1.06}{0.88}}%
   \slide@putboxup{0.06}{0.88}{1.06}%
   \ifx\slide@sectionline\@empty
     \slide@number{\slide@captopalone}{0.94}%
@@ -271,7 +311,7 @@
     \edef\slide@base{\fpeval{0.84-(\value{slide@lines}-1)*1.24*\value{slide@size}/405}}%
   \fi
   \slide@fit[1.06]{42}{30}{0.46\paperwidth}{3}{0.30\paperheight}{\color{slideTitle}\secname}%
-  \edef\slide@next{\noexpand\slide@number{\slide@captop{\slide@base}}{0.52}}%
+  \edef\slide@next{\noexpand\slide@number{\slide@captop{1.06}{\slide@base}}{0.52}}%
   \slide@putboxup{0.06}{\slide@base}{1.06}%
   \slide@next
 }

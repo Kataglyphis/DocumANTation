@@ -163,10 +163,11 @@ function HEIGHT.Div(el, width, look, size, gap)
   local class = el.classes[1]
   if class == "notes" or class == "source" then return 0 end
   if class == "columns" then
-    local columns, count = parts.columns(el)
+    local columns = parts.columns(el)
+    local shares = parts.column_shares(columns)
     local tallest = 0
-    for _, column in ipairs(columns) do
-      local wide = parts.column_share(column, count) * width
+    for number, column in ipairs(columns) do
+      local wide = shares[number] * width
       tallest = math.max(tallest, height(column.content, wide, look, size, gap))
     end
     return tallest + 8

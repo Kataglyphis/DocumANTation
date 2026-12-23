@@ -14,6 +14,16 @@ from pathlib import Path
 import pytest
 
 from md2pdfLib.pandoc_builder import build_pandoc_cmd
+from md2pdfLib.presentation.pptx.contents_slide import (
+    FRAME_CX,
+    FRAME_CY,
+    FRAME_PITCH,
+    FRAMES_END,
+    FRAMES_X,
+)
+from md2pdfLib.presentation.pptx.geometry import SLIDE
+from md2pdfLib.presentation.pptx.pictures import Picture, Placement, pixel_size
+from md2pdfLib.presentation.pptx.title_slide import COVER_X
 from md2pdfLib.presentation.pptx.tones import TONES
 from md2pdfLib.presets import demo
 
@@ -189,3 +199,102 @@ def test_what_cannot_fit_stops_the_build_by_name(markdown: str, message: str, bu
     assert built.pandoc.returncode != 0
     error = re.sub(r"\s+", " ", built.pandoc.stderr)
     assert re.search(message, error), error
+
+
+# Cover and contents ------------------------------------------------------------------------------
+
+_, *SIZE = pixel_size((REPO_ROOT / PHOTO).read_bytes())
+
+
+def placed(side: str = "left") -> Placement:
+    """The cover as PowerPoint places it."""
+    area = SLIDE.share(COVER_X, 0, 1 - COVER_X, 1) if side == "left" else SLIDE
+    return Picture("", "", *SIZE).placed(area, (0.5, 0.36))
+
+
+def cover(**keys: str) -> str:
+    """A deck with a cover; *keys* add to its metadata or replace a part of it."""
+    named = {
+        "title": "Create personal blog in flutter",
+        "subtitle": "Cross platform UI toolkit for web",
+        "cover": PHOTO,
+        "cover_focus": "0.5,0.36",
+    }
+    lines = "".join(
+        f'{key.replace("_", "-")}: "{value}"\n' for key, value in (named | keys).items()
+    )
+    return f"---\n{lines}---\n\n## S\n\nText\n"
+
+
+# Tells the log where a region of the cover lies on the slide.
+REGION = r"""\makeatletter
+\apptocmd{\slide@coverpicture}{\typeout{%
+  region=\slide@regionx{0.7},\slide@regiony{0.3},\slide@regionx{0.8},\slide@regiony{0.5}}}{}{}
+\makeatother
+"""
+
+
+@pytest.mark.parametrize(
+    ("side", "marked"), [("left", "0.7,0.3,0.1,0.2"), ("right", "0.2,0.35,0.1,0.1")]
+)
+def test_the_cover_has_the_crop_of_the_powerpoint_one(side: str, marked: str, strict: Build):
+    """Beamer filled the whole slide beside text on the left, so its frame stood elsewhere."""
+    built = strict(cover(cover_text=side, cover_box=marked), REGION)
+    region = [float(n) for n in re.findall(r"region=([\d.,]+)", built.log)[-1].split(",")]
+    box = placed(side).to_slide((0.7, 0.3, 0.1, 0.2))
+    wanted = [box.x / SLIDE.cx, box.y / SLIDE.cy, box.right / SLIDE.cx, box.bottom / SLIDE.cy]
+    assert region == pytest.approx(wanted, abs=0.001)
+
+
+def cover_box(x: float, y: float, cx: float, cy: float) -> str:
+    """The cover-box whose frame has these shares of the slide."""
+    left, top, wide, high = placed().window
+    across = wide / (1 - COVER_X)
+    shares = (left + (x - COVER_X) * across, top + y * high, cx * across, cy * high)
+    return ",".join(f"{share:.4f}" for share in shares)
+
+
+@pytest.mark.parametrize(
+    ("box", "text"),
+    [
+        (cover_box(0.50, 0.40, 0.2, 0.05), "title"),
+        (cover_box(0.40, 0.68, 0.1, 0.1), "subtitle"),
+        (cover_box(0.40, 0.75, 0.1, 0.1), "subtitle"),
+    ],
+    ids=["title", "subtitle", "tag"],
+)
+def test_a_frame_through_the_text_of_the_cover_stops_the_build(box: str, text: str, build: Build):
+    built = build(cover(cover_box=box, cover_tag="eye"))
+    assert built.pandoc.returncode != 0
+    error = re.sub(r"\s+", " ", built.pandoc.stderr)
+    assert f"The frame of cover-box runs through the {text}" in error
+
+
+def test_a_frame_below_the_text_of_the_cover_stays(strict: Build):
+    """A frame without a name had an empty tag, which would touch the subtitle here."""
+    strict(cover(cover_box=cover_box(0.40, 0.75, 0.1, 0.1), cover_tag=""))
+
+
+# Tells the log the size of every block of the contents slide.
+BLOCKS = r"""\makeatletter
+\let\plainrule\rule
+\newcommand{\loggedrule}[2]{\plainrule{#1}{#2}\typeout{%
+  block=\fpeval{\strip@pt\dimexpr#1\relax/\strip@pt\paperwidth},%
+  \fpeval{\strip@pt\dimexpr#2\relax/\strip@pt\paperheight}}}
+\pretocmd{\slide@contentsrow}{\let\rule\loggedrule}{}{}
+\makeatother
+"""
+
+
+def test_one_block_of_the_contents_is_as_large_in_every_chapter(strict: Build):
+    """A long chapter had blocks half as wide as the others, so it looked like a short one."""
+    counts = (2, 15)
+    chapters = ("# C\n\n" + "## S\n\nText\n\n" * (count - 1) for count in counts)
+    built = strict("".join(chapters), BLOCKS)
+    blocks = re.findall(r"block=([\d.]+),([\d.]+)", built.log)[-sum(counts) :]
+    assert len(blocks) == sum(counts)
+    scale = (FRAMES_END - FRAMES_X) / max(counts) / FRAME_PITCH
+    for block in blocks:
+        assert [float(n) for n in block] == pytest.approx(
+            [scale * FRAME_CX, scale * FRAME_CY], rel=0.01
+        )

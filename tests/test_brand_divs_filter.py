@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -267,6 +268,21 @@ def test_columns_on_a_slide_take_their_width():
     out = slide(COLUMNS.format(' width="58%"', " width=0.38"))
     assert "\\column{0.580\\textwidth}" in out
     assert "\\column{0.380\\textwidth}" in out
+
+
+@pytest.mark.parametrize(
+    ("widths", "left", "right"),
+    [
+        ((' width="58%"', ' width="42%"'), 0.557, 0.403),
+        ((' width="70%"', ""), 0.569, 0.391),
+        ((' width="30%"', ' width="40%"'), 0.300, 0.400),
+    ],
+    ids=["full", "one", "small"],
+)
+def test_columns_always_leave_a_gap(widths: tuple[str, str], left: float, right: float):
+    """Bullets stood on the border of the code box beside them when the widths made up 100%."""
+    out = slide(COLUMNS.format(*widths))
+    assert re.findall(r"\\column\{([\d.]+)", out) == [f"{left:.3f}", f"{right:.3f}"]
 
 
 def test_columns_without_a_width_share_the_slide():

@@ -105,12 +105,12 @@ local function handle_columns(div)
   if not is_latex() then return nil end
 
   if FORMAT_BEAMER then
-    local _, count = parts.columns(div)
+    local shares = parts.column_shares(parts.columns(div))
     local blocks = { raw_before("\\begin{columns}[T,onlytextwidth]") }
     for _, child in ipairs(div.content) do
       if child.t == "Div" and child.classes:includes("column") then
         blocks[#blocks + 1] = raw_before(
-          string.format("\\column{%.3f\\textwidth}", parts.column_share(child, count)))
+          string.format("\\column{%.3f\\textwidth}", shares:remove(1)))
         for _, b in ipairs(child.content) do
           blocks[#blocks + 1] = b
         end

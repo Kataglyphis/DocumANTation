@@ -80,7 +80,8 @@ These points differ from PowerPoint:
   so is `figure` on a section.
 - `note`, `warning`, `tip` and `important` become a quiet panel with a coloured head, as do
   `block`, `alertblock`, `examples` and the theorem classes.
-- `::: {.column width="58%"}` sets a column's width. Without it the columns are equally wide.
+- `::: {.column width="58%"}` sets a column's width. Without it the columns are equally wide. Widths
+  that leave less than 4% of the slide between two columns shrink together.
 - ` ```python {.listing title="greet.py" linenos=true} ` names a code box and counts its lines.
 - `## Sources {.allowframebreaks}` continues a long list on more slides at full size. Other options
   of Beamer go into one attribute: `{frameoptions="shrink=10"}`.

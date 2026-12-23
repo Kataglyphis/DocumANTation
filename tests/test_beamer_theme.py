@@ -13,12 +13,14 @@ from conftest import RunTarget
 from pptx_deck import ratio
 
 from md2pdfLib.pandoc_builder import BuildConfig
+from md2pdfLib.presentation.pptx.title_slide import COVER_X
 from md2pdfLib.presentation.pptx.tones import TONES
 from md2pdfLib.presets import beamer, demo
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BUILD_SCRIPT = REPO_ROOT / "scripts" / "build_in_container.sh"
 TONES_TEX = REPO_ROOT / "md2pdfLib" / "style" / "brand-tones.tex"
+THEME_TEX = REPO_ROOT / "md2pdfLib" / "presentation" / "latex" / "beamerthemebrand.sty"
 
 needs_bash = pytest.mark.skipif(
     os.name == "nt" or shutil.which("bash") is None, reason="needs a POSIX bash"
@@ -120,6 +122,14 @@ def test_powerpoint_and_latex_share_every_tone(name: str):
     tone = TONES[name]
     for part in ("background", "title", "strong", "figure", "panel", "alert"):
         assert defined[f"{name}{part.capitalize()}"] == getattr(tone, part), part
+
+
+def test_powerpoint_and_latex_start_the_cover_picture_at_one_place():
+    """The same metadata gave the two formats a different crop."""
+    (start,) = re.findall(
+        r"\\newcommand\{\\slide@coverx\}\{([\d.]+)\}", THEME_TEX.read_text("utf-8")
+    )
+    assert float(start) == COVER_X
 
 
 # Where the theme names a colour; a name from \\colorlet or a macro is checked where it is made.

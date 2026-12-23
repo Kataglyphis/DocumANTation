@@ -36,7 +36,7 @@
   the slide's title and page. A `###` heading is a bold line, no longer a block, and an `{.unnumbered}` section counts
   like the others.
 - Slides render `warning`, `tip`, `note` and `important` as blocks; before, beamer did not know them or took them for
-  speaker notes. `::: {.column width="58%"}` now works on slides.
+  speaker notes. `::: {.column width="58%"}` now works on slides, and columns always keep a gap.
 - The `pptx` target has the look of the decks and takes the cover and the date from the metadata of the Beamer slides.
 - Fix PowerPoint files that strict readers refused: a title image had no content type, and a deck without speaker notes
   held an unused theme. The strict build now fails on a part without a content type.

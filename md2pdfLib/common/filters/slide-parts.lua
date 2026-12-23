@@ -50,19 +50,28 @@ function M.tabs(div)
   return div.content:filter(function(el) return el.t == "Div" and el.classes:includes("tab") end)
 end
 
--- The columns of a div, and how many there are.
+-- The columns of a div.
 function M.columns(div)
-  local columns = div.content:filter(function(el)
+  return div.content:filter(function(el)
     return el.t == "Div" and el.classes:includes("column")
   end)
-  return columns, #columns
 end
 
--- "30%" or "0.3" as a share, else an equal part of the slide with 4% between the columns.
-function M.column_share(column, count)
-  local width = column.attributes.width or ""
-  local percent = tonumber(width:match("^([%d.]+)%%$"))
-  return percent and percent / 100 or tonumber(width) or (1 - 0.04 * (count - 1)) / count
+local GAP = 0.04
+
+-- The share of each column: "30%" or "0.3" as written, else an equal part of the slide. Widths that
+-- leave no gap between the columns shrink together.
+function M.column_shares(columns)
+  local room, total = 1 - GAP * (#columns - 1), 0
+  local shares = columns:map(function(column)
+    local width = column.attributes.width or ""
+    local percent = tonumber(width:match("^([%d.]+)%%$"))
+    local share = percent and percent / 100 or tonumber(width) or room / #columns
+    total = total + share
+    return share
+  end)
+  local scale = math.min(1, room / total)
+  return shares:map(function(share) return share * scale end)
 end
 
 -- The path of picture NAME, beside the slides or from the repository's root, and the open file.
