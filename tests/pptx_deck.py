@@ -6,16 +6,27 @@ import json
 import re
 import struct
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 from md2pdfLib.presentation.pptx.components import MARKER_NAME
-from md2pdfLib.presentation.pptx.content import Bullets, Item, Prose, Run, Spec, Table
+from md2pdfLib.presentation.pptx.content import (
+    Bullets,
+    Heading,
+    Image,
+    Item,
+    Prose,
+    Run,
+    Spec,
+    Table,
+)
+from md2pdfLib.presentation.pptx.context import Context
 from md2pdfLib.presentation.pptx.geometry import Box
 from md2pdfLib.presentation.pptx.pptx_common import brand_tokens
+from md2pdfLib.presentation.pptx.slides import draw_slides
 from md2pdfLib.presentation.pptx.tones import theme_colors
 
 NAMESPACES = " ".join(
@@ -33,6 +44,8 @@ TYPES = (
 )
 BODY = Box(548640, 1028700, 8046720, 3600450)
 TITLE, SECTION, CONTENT = "Title Slide", "Section Header", "Title and Content"
+TWO = "Two Content"
+MakeContext = Callable[..., Context]
 _FRAME_RE = re.compile(r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"/>')
 
 
@@ -45,6 +58,7 @@ class Slide(NamedTuple):
     layout: str
     body: str
     attrs: dict[str, str] = {}
+    rels: str = ""
 
 
 def placeholder(kind: str, text: str, name: str = "Placeholder", box: Box | None = None) -> str:
@@ -77,10 +91,10 @@ def section(title: str, **attrs: str) -> Slide:
     return Slide(SECTION, placeholder('type="title"', title), attrs)
 
 
-def title_slide(title: str, subtitle: str = "", author: str = "", date: str = "") -> Slide:
-    """The title slide; pandoc puts the author under the subtitle, after two line breaks."""
+def title_slide(title: str, subtitle: str = "", *authors: str, date: str = "") -> Slide:
+    """The title slide; pandoc puts the authors under the subtitle, after two line breaks."""
     text = f"<a:r><a:rPr/><a:t>{escape(subtitle)}</a:t></a:r><a:br/><a:br/>" if subtitle else ""
-    text += f"<a:r><a:rPr/><a:t>{escape(author)}</a:t></a:r>"
+    text += "<a:br />".join(f"<a:r><a:rPr/><a:t>{escape(name)}</a:t></a:r>" for name in authors)
     below = placeholder('type="subTitle" idx="1"', "x").replace(
         "<a:r><a:rPr/><a:t>x</a:t></a:r>", text
     )
@@ -89,16 +103,21 @@ def title_slide(title: str, subtitle: str = "", author: str = "", date: str = ""
 
 
 def contents(*chapters: tuple[str, int]) -> Slide:
-    """The slide pandoc writes for ``--toc``: one link per chapter."""
+    """The slide pandoc writes for ``--toc``: a link to the slide of every chapter."""
     links = "".join(
         f'<a:p><a:r><a:rPr><a:hlinkClick r:id="rId{n + 1}" action="ppaction://hlinksldjump"/>'
         f"</a:rPr><a:t>{escape(name)}</a:t></a:r></a:p>"
         for name, n in chapters
     )
+    title = placeholder('type="title"', "Table of Contents")
     body = placeholder('idx="1"', "x").replace(
         "<a:p><a:pPr/><a:r><a:rPr/><a:t>x</a:t></a:r></a:p>", links
     )
-    return Slide(CONTENT, placeholder('type="title"', "Table of Contents") + body)
+    targets = "".join(
+        f'<Relationship Id="rId{n + 1}" Type="x" Target="slide{n}.xml"/>' for _, n in chapters
+    )
+    # Without a chapter pandoc leaves the content out.
+    return Slide(CONTENT, title + (body if chapters else ""), rels=targets)
 
 
 def _layout(name: str) -> str:
@@ -106,6 +125,10 @@ def _layout(name: str) -> str:
         body = placeholder('type="ctrTitle"', "") + placeholder('type="subTitle" idx="1"', "")
     else:
         body = placeholder('type="title"', "") + placeholder('idx="1"', "", box=BODY)
+    if name == TWO:
+        left, right = BODY.columns([1, 1], 228600)
+        body = placeholder('type="title"', "") + placeholder('idx="1"', "", box=left)
+        body += placeholder('idx="2"', "", box=right)
     return _part("p:sldLayout", f'<p:cSld name="{name}">{_tree(body)}</p:cSld>')
 
 
@@ -120,19 +143,38 @@ def _part(tag: str, body: str) -> str:
     return f"<{tag} {NAMESPACES}>{body}</{tag}>"
 
 
+def _presentation(count: int) -> dict[str, str]:
+    """The parts that name every slide of a deck of *count* slides."""
+    entries = "".join(f'<p:sldId id="{255 + n}" r:id="rId{n}"/>' for n in range(1, count + 1))
+    relations = "".join(
+        f'<Relationship Id="rId{n}" Type="slide" Target="slides/slide{n}.xml"/>'
+        for n in range(1, count + 1)
+    )
+    overrides = "".join(
+        f'<Override PartName="/ppt/slides/slide{n}.xml" ContentType="s"/>'
+        for n in range(1, count + 1)
+    )
+    return {
+        "[Content_Types].xml": TYPES.replace("</Types>", f"{overrides}</Types>"),
+        "ppt/presentation.xml": _part("p:presentation", f"<p:sldIdLst>{entries}</p:sldIdLst>"),
+        "ppt/_rels/presentation.xml.rels": f"<Relationships>{relations}</Relationships>",
+    }
+
+
 def write_deck(path: Path, *slides: Slide) -> Path:
     """Write *slides* as a deck to *path*."""
-    layouts = (TITLE, SECTION, CONTENT)
+    layouts = (TITLE, SECTION, CONTENT, TWO)
     master = placeholder('type="title"', "") + placeholder('type="body" idx="1"', "", box=BODY)
     with zipfile.ZipFile(path, "w") as z:
-        z.writestr("[Content_Types].xml", TYPES)
+        for name, text in _presentation(len(slides)).items():
+            z.writestr(name, text)
         z.writestr(
             "ppt/slideMasters/slideMaster1.xml",
             _part("p:sldMaster", f"<p:cSld>{_tree(master)}</p:cSld>"),
         )
         for number, name in enumerate(layouts, 1):
             z.writestr(f"ppt/slideLayouts/slideLayout{number}.xml", _layout(name))
-        for number, (layout, body, attrs) in enumerate(slides, 1):
+        for number, (layout, body, attrs, rels) in enumerate(slides, 1):
             if attrs:
                 comment = f"<!--Brand Slide {json.dumps(attrs)}-->"
                 body = body.replace("</a:p>", f"{comment}</a:p>", 1)
@@ -143,9 +185,18 @@ def write_deck(path: Path, *slides: Slide) -> Path:
             z.writestr(
                 f"ppt/slides/_rels/slide{number}.xml.rels",
                 f'<Relationships><Relationship Id="rId1" Type="x" Target="{target}"/>'
-                "</Relationships>",
+                f"{rels}</Relationships>",
             )
     return path
+
+
+def draw_deck(folder: Path, *slides: Slide, yml: str = "") -> Path:
+    """A drawn deck whose deck.yml holds *yml* and lies beside ``photo.jpg``, 900 by 2000."""
+    (folder / "deck.yml").write_text(f"title: Deck\n{yml}", encoding="utf-8")
+    (folder / "photo.jpg").write_bytes(jpeg(900, 2000))
+    deck = write_deck(folder / "deck.pptx", *slides)
+    draw_slides(deck, folder / "deck.yml")
+    return deck
 
 
 def slide_xml(deck: Path, number: int = 1) -> str:
@@ -235,8 +286,17 @@ def source(text: str) -> Spec:
     return Spec("source", blocks=(Prose((Run(text),)),))
 
 
+def _raw_runs(runs: Iterable[Run]) -> list[dict]:
+    return [run._asdict() | {"attrs": dict(run.attrs)} for run in runs]
+
+
+def _raw_image(image: Image) -> dict:
+    changed = {"attrs": dict(image.attrs), "caption": _raw_runs(image.caption)}
+    return {"type": "image", **image._asdict(), **changed}
+
+
 def _raw_item(one: Item) -> dict:
-    return {"runs": [run._asdict() | {"attrs": dict(run.attrs)} for run in one.runs]}
+    return {"runs": _raw_runs(one.runs), "images": [_raw_image(image) for image in one.images]}
 
 
 def raw(spec: Spec) -> dict:
@@ -251,9 +311,15 @@ def raw(spec: Spec) -> dict:
                 cells = [[_raw_item(one) for one in row] for row in (header, *rows)]
                 blocks.append({"type": "table", "header": cells[0], "rows": cells[1:]})
             case Prose(runs):
-                blocks.append({"type": "text", **_raw_item(Item(runs))})
+                blocks.append({"type": "text", "runs": _raw_runs(runs)})
+            case Heading(level, runs):
+                blocks.append({"type": "heading", "level": level, "runs": _raw_runs(runs)})
+            case Image():
+                blocks.append(_raw_image(block))
             case Spec():
                 blocks.append(raw(block))
+            case _:
+                raise TypeError(f"raw() cannot write a {type(block).__name__}")
     return {
         "type": "component",
         "kind": spec.kind,

@@ -8,7 +8,7 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import escape, quoteattr
 
 MD2PDF_ROOT = Path(__file__).resolve().parents[2]
 BRAND_TOKENS = MD2PDF_ROOT / "style" / "brand.tokens.json"
@@ -45,6 +45,12 @@ def layout_name(layout_xml: str) -> str:
     """The ``<p:cSld name>`` pandoc selects a layout by, or ``""`` to match nothing."""
     match = _CSLD_NAME_RE.search(layout_xml)
     return match.group(1) if match else ""
+
+
+def rels_part(part: str) -> str:
+    """The relationships part of *part*, such as a slide."""
+    folder, name = part.rsplit("/", 1)
+    return f"{folder}/_rels/{name}.rels"
 
 
 def geometry_of(fragment: str) -> tuple[int, int, int, int] | None:
@@ -99,6 +105,13 @@ _SHAPE = (
 )
 
 RECT_GEOMETRY = '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+
+
+def attribute(text: str) -> str:
+    """*text* escaped for the inside of a double-quoted XML attribute."""
+    return escape(text, {'"': "&quot;"})
+
+
 NO_FILL = "<a:noFill/>"
 NO_LINE = "<a:ln><a:noFill/></a:ln>"
 # A layout's own furniture, as opposed to a placeholder PowerPoint may reflow.
@@ -132,7 +145,7 @@ def shape(
     described = f" descr={quoteattr(alt)}" if alt else ""
     return _SHAPE.format(
         shape_id=shape_id,
-        name=name,
+        name=attribute(name),
         description=f"{described}>{click}</p:cNvPr>" if click else f"{described}/>",
         x=x,
         y=y,
@@ -171,12 +184,14 @@ def undeclared_parts(deck: Path) -> set[str]:
     return names - declared - set(_OVERRIDE_RE.findall(types)) - {CONTENT_TYPES}
 
 
-def rewrite_zip(deck: Path, updates: dict[str, bytes]) -> None:
-    """Rewrite *deck* in place with *updates* merged in; other parts keep their ZipInfo."""
+def rewrite_zip(deck: Path, updates: dict[str, bytes], removed: Iterable[str] = ()) -> None:
+    """Rewrite *deck* in place with *updates* and without *removed*; the rest keeps its ZipInfo."""
     with zipfile.ZipFile(deck) as z:
         infos = {i.filename: i for i in z.infolist()}
         existing = {name: z.read(name) for name in infos}
     existing.update(updates)
+    for name in removed:
+        existing.pop(name, None)
     with zipfile.ZipFile(deck, "w", zipfile.ZIP_DEFLATED) as z:
         for name, payload in existing.items():
             z.writestr(infos.get(name, name), payload)
@@ -192,6 +207,8 @@ class DeckParts:
         self._master: str | None = None
         self.added: dict[str, bytes] = {}
         """Parts a transform adds or rewrites beside its slide."""
+        self.removed: set[str] = set()
+        """Parts a transform takes out of the deck."""
         self.slides = [n for n in archive.namelist() if SLIDE_RE.fullmatch(n)]
         """The slide parts, in archive order."""
 
@@ -212,7 +229,7 @@ class DeckParts:
 
     def layout_part(self, slide: str) -> str:
         """Archive path of *slide*'s layout part, or ``""`` if unresolvable."""
-        rels = f"ppt/slides/_rels/{slide.rsplit('/', 1)[-1]}.rels"
+        rels = rels_part(slide)
         if rels not in self._names:
             return ""
         target = _LAYOUT_TARGET_RE.search(self.read(rels))
@@ -247,9 +264,9 @@ def edit_slides(deck: Path, transform: SlideTransform) -> int:
             new = transform(parts, name, parts.read(name))
             if new is not None:
                 updates[name] = new.encode()
-        if not updates:
+        if not updates and not parts.removed:
             return 0
-    rewrite_zip(deck, parts.added | updates)
+    rewrite_zip(deck, parts.added | updates, parts.removed)
     return len(updates)
 
 

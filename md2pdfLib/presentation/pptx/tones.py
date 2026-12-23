@@ -20,6 +20,8 @@ _PALETTE = palette(_BRAND)
 WHITE, INK, NIGHT = _PALETTE["white"], _PALETTE["ink"], _PALETTE["night"]
 ACCENT, STRONG, DEEP = _PALETTE["accent"], _PALETTE["strong"], _PALETTE["deep"]
 PALE, MIST, GOLD = _PALETTE["pale"], _PALETTE["mist"], _PALETTE["gold"]
+MUTED, MINT, SLATE = _PALETTE["muted"], _PALETTE["mint"], _PALETTE["slate"]
+FOREST, PINE, MOSS = _PALETTE["forest"], _PALETTE["pine"], _PALETTE["moss"]
 
 # The brand palette behind each Office theme slot; accent1 drives new shapes.
 SLOT_COLORS = {

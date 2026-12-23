@@ -14,7 +14,10 @@ if str(PROJECT_ROOT) not in sys.path:
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import edit_slides, run_cli  # noqa: E402
 from md2pdfLib.presentation.pptx.slides import draw_slides  # noqa: E402
-from md2pdfLib.presentation.pptx.style_code import style_code_blocks  # noqa: E402
+from md2pdfLib.presentation.pptx.style_code import (  # noqa: E402
+    CodeStyleError,
+    style_code_blocks,
+)
 
 _CNVPR_ID_RE = re.compile(r'(<p:cNvPr\b[^>]*?\bid=")(\d+)(")')
 
@@ -111,7 +114,7 @@ def main() -> None:
             return f"{deck.name}: nothing to finalize."
         return f"{deck.name}: finalized: {', '.join(done)}"
 
-    run_cli(summary, errors=(ComponentError,), optional="deck.yml")
+    run_cli(summary, errors=(CodeStyleError, ComponentError), optional="deck.yml")
 
 
 if __name__ == "__main__":

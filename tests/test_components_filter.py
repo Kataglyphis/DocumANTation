@@ -10,6 +10,7 @@ from pathlib import Path
 from xml.sax.saxutils import unescape
 
 import pytest
+from pptx_deck import placeholder
 
 from md2pdfLib.presentation.pptx.components import MARKER_NAME
 from md2pdfLib.presentation.pptx.content import (
@@ -70,8 +71,9 @@ def slide_attributes(markdown: str) -> list[dict]:
     for block in json.loads(result.stdout)["blocks"]:
         if block["t"] == "Header":
             raw = "".join(i["c"][1] for i in block["c"][2] if i["t"] == "RawInline")
-            text, attrs = take_attributes(raw)
-            assert text == ""
+            title = placeholder('type="title"', "").replace("</a:p>", f"{raw}</a:p>")
+            text, attrs = take_attributes(title)
+            assert raw not in text or not raw
             found.append(attrs)
     return found
 
@@ -83,7 +85,7 @@ def test_an_item_has_a_head_marks_and_attributes():
     cards = spec(
         "::: {.cards columns=3}\n- [**Head**]{.dark span=2} Some *plain* text.\n- **B**\n- C\n:::\n"
     )
-    first, second, third = cards.items()
+    first, second, third = cards.items(".dark", "span")
     assert (cards.kind, cards.marks, cards.attrs) == ("cards", (), {"columns": "3"})
     assert (plain(first.head), first.marks, first.attrs) == ("Head", ("dark",), {"span": "2"})
     assert plain(first.body) == "Some plain text."
@@ -93,7 +95,7 @@ def test_an_item_has_a_head_marks_and_attributes():
 
 
 def test_a_lead_keeps_its_head_inside_the_span():
-    [lead] = spec("::: points\n- [**Head** and its text.]{.lead}\n:::\n").items()
+    [lead] = spec("::: points\n- [**Head** and its text.]{.lead}\n:::\n").items(".lead")
     assert (plain(lead.head), plain(lead.body), lead.marks) == ("Head", "and its text.", ("lead",))
 
 
@@ -110,7 +112,9 @@ def test_styles_links_and_quotes_survive_in_the_text():
 
 
 def test_a_span_inside_a_text_keeps_its_own_marks():
-    [item] = spec("::: wall\n- **AI** PyTorch, [with WebRTC]{.light size=2}\n:::\n").items()
+    [item] = spec("::: wall\n- **AI** PyTorch, [with WebRTC]{.light size=2}\n:::\n").items(
+        inner=(".light", "size")
+    )
     marked = [run for run in item.runs if run.marks]
     assert [(run.text, run.marks, run.attrs) for run in marked] == [
         ("with WebRTC", ("light",), {"size": "2"})
@@ -131,8 +135,9 @@ def test_a_table_keeps_the_marks_of_its_cells():
     chart = spec(
         '::: {.chart unit=ms title="T"}\n| A | B |\n| --- | --- |\n| x | [1]{.key} |\n:::\n'
     )
-    assert chart.table().texts() == [["A", "B"], ["x", "1"]]
-    assert chart.table().rows[0][1].marks == ("key",)
+    cells = chart.table(".key")
+    assert cells.texts() == [["A", "B"], ["x", "1"]]
+    assert cells.rows[0][1].marks == ("key",)
     assert chart.attrs == {"unit": "ms", "title": "T"}
 
 
@@ -174,20 +179,34 @@ def test_a_headings_attributes_become_a_comment_that_says_the_same():
     )
     assert slide_attributes(markdown) == [
         {
+            "id": "part",
             "tone": "accent",
             "picture": "a--b.jpg",
             "focus": "0.5,0.4",
             "line": 'It\'s <new> & "good".',
         },
-        {"tone": "night", "layout": "closing"},
-        {},
+        {"id": "slide", "tone": "night", "layout": "closing"},
+        {"id": "plain"},
     ]
 
 
-def test_an_attribute_no_slide_has_stops_the_build():
-    result = run_filter("## A slide {tome=night}\n")
+@pytest.mark.parametrize(
+    ("heading", "message"),
+    [
+        ("## A slide {tome=night}", "slide 'A slide': unknown attribute tome"),
+        ("## A slide {.night}", "slide 'A slide': unknown class .night"),
+        ("### Inside {tone=night}", "only a slide's own heading takes attributes, not tone"),
+    ],
+)
+def test_what_no_slide_reads_stops_the_build(heading: str, message: str):
+    result = run_filter(f"{heading}\n")
     assert result.returncode != 0
-    assert "slide 'A slide': unknown attribute tome" in result.stderr
+    assert message in result.stderr
+
+
+def test_what_pandoc_itself_reads_passes():
+    markdown = '## A {.unnumbered .incremental background-image="a.png"}\n\n### Inside\n'
+    assert slide_attributes(markdown) == [{"id": "a"}, {}]
 
 
 # What is refused
@@ -204,6 +223,10 @@ def test_other_divs_pass_through():
         ("::: row\n::: pie\na\n:::\n:::\n", "::: row: holds an unknown component"),
         ("::: points\n> quoted\n:::\n", "::: points: cannot hold a BlockQuote"),
         ("::: points\n- a^[note]\n:::\n", "a footnote has no place on a slide"),
+        (
+            "::: table\n| A |\n| - |\n| 1 |\n\n: A caption\n:::\n",
+            "::: table: a table has no caption here; use title= on a chart, or ::: source",
+        ),
     ],
 )
 def test_a_malformed_component_stops_the_build(markdown: str, message: str):

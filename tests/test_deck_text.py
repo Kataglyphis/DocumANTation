@@ -2,24 +2,42 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
-from pptx_deck import content, item, listed, part, slide_xml, write_deck
+from pptx_deck import NAMESPACES, content, draw_deck, item, listed, part, raw, slide_xml
 
-from md2pdfLib.presentation.pptx.content import Item, Run, Spec, parse_spec, plain, recolored
+from md2pdfLib.presentation.pptx.content import (
+    Bullets,
+    Heading,
+    Image,
+    Item,
+    Prose,
+    Run,
+    Spec,
+    parse_spec,
+    plain,
+    recolored,
+)
 from md2pdfLib.presentation.pptx.drawing import (
     ComponentError,
     circle,
     gradient,
+    graphic_frame,
+    group,
     line,
     positive,
+    rectangle,
     rounded,
     stroke,
 )
+from md2pdfLib.presentation.pptx.frames import detector_frame
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT, SLIDE, Box, down, points
-from md2pdfLib.presentation.pptx.slides import draw_slides
+from md2pdfLib.presentation.pptx.paths import freeform
+from md2pdfLib.presentation.pptx.pictures import Picture
 from md2pdfLib.presentation.pptx.tones import (
     ACCENT,
     DEEP,
@@ -35,7 +53,11 @@ from md2pdfLib.presentation.pptx.typeset import (
     block,
     body_style,
     fit,
+    lines_of,
     measure,
+    set_text,
+    settled,
+    small_text,
     text_at,
     text_height,
     wrap,
@@ -84,6 +106,37 @@ def test_fit_takes_the_largest_size_and_refuses_one_below_the_floor():
         fit("three short words", Style(4000, ACCENT), points(100), smallest=3000)
 
 
+def test_a_box_breaks_the_same_lines_in_every_renderer():
+    """Renderers disagree by about one percent, so no line may end that close to the edge."""
+    paragraph = Paragraph(as_runs("three short words and some more of them to wrap"), STYLE)
+    for cx in range(600000, 1500000, 7000):
+        lines = lines_of(paragraph.runs, STYLE, cx)
+        if lines is None:
+            continue
+        wide = settled([paragraph], cx)
+        assert abs(wide - cx) < 0.06 * cx
+        widest, full = max(each.width for each in lines), min(each.full for each in lines)
+        assert widest < wide < full
+        if full > 1.04 * widest:
+            assert 1.009 * widest < wide < 0.986 * full
+
+
+def test_a_line_that_begins_with_a_link_begins_after_a_real_break():
+    """LibreOffice splits a link's first word otherwise."""
+    runs = Run("all of it is in the "), Run("handbook", link="https://example.org")
+    cx = measure("all of it is in the h", STYLE)
+    paragraph = Paragraph(runs, STYLE)
+    assert "<a:br>" in set_text([paragraph], cx)[0]
+    assert "<a:br>" not in set_text([paragraph], 3 * cx)[0]
+    plain_runs = Paragraph(as_runs("all of it is in the handbook"), STYLE)
+    assert "<a:br>" not in set_text([plain_runs], cx)[0]
+
+
+@pytest.mark.parametrize(("size", "said"), [(1400, 0), (1350, 1)])
+def test_only_text_below_14_pt_is_worth_a_note(size: int, said: int):
+    assert len(small_text(size)) == said
+
+
 def test_a_block_leaves_out_the_part_that_is_empty():
     tone = TONES["white"]
     assert len(block("Head", "Body", tone)) == 2
@@ -124,12 +177,13 @@ def test_bold_and_code_take_the_tones_strong_colours():
 def test_a_link_in_any_component_reaches_the_slide(tmp_path: Path):
     url = 'https://example.org/?a=1&b="2"'
     linked = Item((*item("Head").runs, Run(" see "), Run("this", link=url)))
-    deck = write_deck(tmp_path / "d.pptx", content("T", listed("points", linked, linked)))
-    draw_slides(deck)
+    deck = draw_deck(tmp_path, content("T", listed("points", linked, linked)))
     xml, rels = slide_xml(deck), part(deck, "ppt/slides/_rels/slide1.xml.rels")
     ids = set(re.findall(r'hlinkClick r:id="(\w+)"', xml))
     assert len(ids) == 1, "one relationship for one address"
-    assert re.search(rf'Id="{ids.pop()}"[^>]*Target=.*example\.org/\?a=1&amp;b=', rels)
+    relation = re.search(rf'<Relationship Id="{ids.pop()}"[^>]*>', rels)
+    assert relation and "example.org/?a=1&amp;b=" in relation.group(0)
+    assert 'TargetMode="External"' in relation.group(0), "PowerPoint repairs the deck otherwise"
     assert "link:" not in xml
 
 
@@ -170,7 +224,41 @@ def test_an_attribute_outside_its_choices_is_refused():
         spec.choice("crop", ["fill", "none"])
 
 
-@pytest.mark.parametrize("raw", ["zero", "0", "-1"])
+def test_a_picture_refuses_what_its_component_does_not_read():
+    image = Image("a.png", marks=("left",), attrs={"crop": "none"})
+    image.takes(".left", "crop")
+    with pytest.raises(ComponentError, match="does not know .left; it takes crop"):
+        image.takes("crop")
+    with pytest.raises(ComponentError, match="does not know crop; it takes none"):
+        image._replace(marks=()).takes()
+
+
+def test_marks_may_be_allowed_on_words_inside_a_text():
+    words = Item((Run("a "), Run("b", marks=("key",), span=1)))
+    assert words.check(inner=(".key",)) is words
+    marked = Spec("dots", blocks=(Prose(words.runs),))
+    assert plain(marked.runs(".key")) == "a b"
+    with pytest.raises(ComponentError, match="does not know .key"):
+        marked.runs()
+
+
+def test_every_block_reaches_the_component_as_it_was_written():
+    """The tests hand over what components.lua would write, so raw() must lose nothing."""
+    image = Image("a.png", "A", "T", (Run("c"),), ("left",), {"crop": "none"})
+    blocks = (
+        Heading(3, (Run("H"),)),
+        image,
+        Bullets((Item((Run("x"),), (image,)),), ordered=True),
+        Prose((Run("p", italic=True),)),
+        Spec("source", blocks=(Prose((Run("s"),)),)),
+    )
+    spec = Spec("photo", ("dark",), {"crop": "fill"}, blocks)
+    assert parse_spec(json.loads(json.dumps(raw(spec)))) == spec
+    with pytest.raises(TypeError, match="cannot write a str"):
+        raw(Spec("photo", blocks=("text",)))  # ty: ignore[invalid-argument-type]
+
+
+@pytest.mark.parametrize("raw", ["zero", "0", "-1", "nan", "inf"])
 def test_an_attribute_no_layout_can_use_is_named(raw: str):
     with pytest.raises(ComponentError, match=f"columns={raw}"):
         positive({"columns": raw}, "columns")
@@ -191,6 +279,33 @@ def test_a_gradient_and_a_line_keep_what_they_are_given():
     assert 'ang="5400000"' in fade and 'pos="100000"' in fade and 'alpha val="0"' in fade
     dotted = stroke(DEEP, 2.7, dash="sysDot", cap="rnd")
     assert 'w="34290" cap="rnd"' in dotted and '<a:prstDash val="sysDot"/>' in dotted
+
+
+NAME = 'R&D "x" <y>'
+BOX = Box(0, 0, 900000, 500000)
+
+
+@pytest.mark.parametrize(
+    "drawn",
+    [
+        rectangle(NAME, BOX),
+        rounded(NAME, BOX, 9000),
+        circle(NAME, 5, 5, 9),
+        line(NAME, (0, 0), (9, 9), stroke(DEEP, 1)),
+        group(NAME, BOX, [], alt=NAME),
+        graphic_frame(NAME, NAME, BOX, "u", ""),
+        freeform(NAME, BOX, "M0 0H1V1Z", (1, 1), fill(DEEP)),
+        text_at(NAME, 0, 500000, NAME, STYLE),
+        Picture(NAME, "rId1", 9, 9).placed(BOX).xml(NAME),
+        detector_frame(Box(2000000, 2000000, 900000, 500000), NAME),
+    ],
+    ids=lambda drawn: re.sub(r"\W.*", "", drawn[3:]),
+)
+def test_a_name_with_markup_characters_is_escaped_exactly_once(drawn: str):
+    root = ElementTree.fromstring(f"<x {NAMESPACES}>{drawn}</x>")
+    names = [value for each in root.iter() if (value := each.get("name"))]
+    assert names and all(NAME in name for name in names if name != "adj")
+    assert all(NAME in text for each in root.iter() if (text := each.get("descr")))
 
 
 def test_shapes_stand_where_they_should():

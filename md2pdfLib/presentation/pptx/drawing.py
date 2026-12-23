@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import quoteattr
 
 # Import as a package module even when run by path; see fit_titles.py.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +32,17 @@ class ComponentError(Exception):
     """Raised when a component is malformed or its text does not fit its box."""
 
 
+class Framed(NamedTuple):
+    """A frame on a picture, which no words of the slide may touch."""
+
+    name: str
+    box: Box
+    tag: Box | None = None
+
+
+_NO_SIZES: Mapping[str, int] = MappingProxyType({})
+
+
 class Drawn(NamedTuple):
     """What a component drew, and what it wants from the slide around it."""
 
@@ -44,6 +57,16 @@ class Drawn(NamedTuple):
     """The tone under the source line, when it is not the slide's."""
     page: Tone | None = None
     """The tone under the page number, when it is not the slide's."""
+    notes: tuple[str, ...] = ()
+    """What the build log tells the author, such as text that had to become small."""
+    clear: Box | None = None
+    """The part of the slide where its title and its source line stay readable, if not all of it."""
+    ground: bool = False
+    """Whether it paints its place up to the edges; the neighbours in a row keep off it."""
+    frames: tuple[Framed, ...] = ()
+    """The frames on its pictures; the slide keeps its title and the source line off them."""
+    sizes: Mapping[str, int] = _NO_SIZES
+    """The size of its large type by kind, which the components of a row share."""
 
     def around(self, others: Iterable[Drawn]) -> Drawn:
         """This drawing with the wishes of *others* that it holds; the last one wins."""
@@ -54,6 +77,15 @@ class Drawn(NamedTuple):
                 title=other.title or out.title,
                 foot=other.foot or out.foot,
                 page=other.page or out.page,
+                notes=(*out.notes, *other.notes),
+                clear=out.clear.common(other.clear)
+                if out.clear and other.clear
+                else other.clear or out.clear,
+                frames=(*out.frames, *other.frames),
+                sizes={
+                    kind: min(one.sizes[kind] for one in (out, other) if kind in one.sizes)
+                    for kind in (*out.sizes, *other.sizes)
+                },
             )
         return out
 
@@ -65,9 +97,18 @@ def positive(attrs: Mapping[str, str], key: str, default: float = 1) -> float:
         value = float(raw)
     except ValueError as exc:
         raise ComponentError(f"{key}={raw} is no number") from exc
-    if value <= 0:
-        raise ComponentError(f"{key}={raw} must be above zero")
+    # Written this way round, "nan" and "inf" fail too.
+    if not 0 < value < math.inf:
+        raise ComponentError(f"{key}={raw} must be a number above zero")
     return value
+
+
+def whole(attrs: Mapping[str, str], key: str, default: int = 1) -> int:
+    """The whole number from 1 on that an attribute *key* holds, as a count of columns needs."""
+    value = positive(attrs, key, default)
+    if value != int(value):
+        raise ComponentError(f"{key}={attrs[key]} must be a whole number")
+    return int(value)
 
 
 # Fills and lines
@@ -124,7 +165,7 @@ def circle(
 def _figure(name: str, box: Box, geometry: str, paint: str, line: str) -> str:
     return shape(
         shape_id=SHAPE_ID,
-        name=attribute(name),
+        name=name,
         x=box.x,
         y=box.y,
         cx=box.cx,
@@ -170,8 +211,3 @@ def graphic_frame(name: str, alt: str, box: Box, uri: str, content: str) -> str:
         f'<a:graphic><a:graphicData uri="{uri}">{content}</a:graphicData></a:graphic>'
         "</p:graphicFrame>"
     )
-
-
-def attribute(text: str) -> str:
-    """*text* escaped for the inside of a double-quoted XML attribute."""
-    return escape(text, {'"': "&quot;"})

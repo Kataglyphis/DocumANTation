@@ -32,7 +32,7 @@ def palette(brand: dict) -> dict[str, str]:
         "forest": dark["sky_horizon"],
         "slate": dark["line"],
         "moss": dark["tint"],
-        "leaf": bare_hex(brand["syntax"]["attribute"]),
+        "pine": dark["sky_zenith"],
         "amber": light["warning"],
         "sun": dark["warning"],
     }
@@ -76,7 +76,7 @@ _TONE_COLORS = {
     "white": "white ink muted ink muted deep deep deep muted mint gold soft link amber",
     "soft": "soft ink muted ink muted deep deep deep muted mist gold white link amber",
     "accent": "accent ink ink ink ink deep deep deep muted strong ink soft deep amber",
-    "deep": "deep white white white mint accent accent white mist leaf gold forest accent sun",
+    "deep": "deep white white white mint accent accent white mist pine gold forest accent sun",
     "night": "night white mist white mist accent accent white muted slate gold moss accent sun",
 }
 _DARK_TONES = ("deep", "night")

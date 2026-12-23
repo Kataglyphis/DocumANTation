@@ -74,9 +74,31 @@ class Box(NamedTuple):
             round(cy * self.cy),
         )
 
+    def meets(self, other: Box) -> bool:
+        """Whether the two boxes share more than an edge."""
+        return (
+            self.x < other.right
+            and other.x < self.right
+            and self.y < other.bottom
+            and other.y < self.bottom
+        )
+
+    def common(self, other: Box) -> Box:
+        """The part both boxes share; its sides are 0 where they do not meet."""
+        x, y = max(self.x, other.x), max(self.y, other.y)
+        right, bottom = min(self.right, other.right), min(self.bottom, other.bottom)
+        return Box(x, y, max(0, right - x), max(0, bottom - y))
+
     def inset(self, by: int) -> Box:
         """This box, smaller by *by* on every side."""
         return Box(self.x + by, self.y + by, self.cx - 2 * by, self.cy - 2 * by)
+
+
+def around(*boxes: Box) -> Box:
+    """The smallest box that holds all *boxes*."""
+    x, y = min(box.x for box in boxes), min(box.y for box in boxes)
+    right, bottom = max(box.right for box in boxes), max(box.bottom for box in boxes)
+    return Box(x, y, right - x, bottom - y)
 
 
 SLIDE = Box(0, 0, SLIDE_CX, SLIDE_CY)

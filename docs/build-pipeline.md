@@ -44,7 +44,14 @@ The deck must look right in viewers that never re-lay it out:
 - Pandoc drops the attributes of a heading. `components.lua` hides them in the title as an XML
   comment, which `deck_info.py` reads and removes.
 - On a dark slide a colour map swaps the text and background slots, so text without a colour of its
-  own turns light. Text that a component draws always names its colour.
+  own turns light. On the accent it only darkens the links. Text that a component draws always names
+  its colour.
+- Renderers disagree about the width of a line by about one percent. `settled()` in `typeset.py`
+  gives a text box the width at which all of them break the same lines.
+- A line that starts with a link starts after a real break. LibreOffice splits the word otherwise.
+- Inline code is bold and in the theme's font, as few computers have the brand's code font. A code box
+  asks for any font of fixed width instead.
+- Two table cells both describe the line between them. An empty edge in one hides the other's line.
 - Unwrapping `mc:AlternateContent` re-declares the Choice's namespace prefixes on `<p:sld>`, or
   PowerPoint demands a repair.
 - Pandoc's repeated `cNvPr` ids within a slide are renumbered, because ECMA-376 requires them
@@ -114,6 +121,7 @@ mechanics in `pptx_common.py`; never write the archive loop again.
 | A slide's layout, master or layout name | the `DeckParts` passed to the transform |
 | Name the archive parts | `SLIDE_RE`, `MASTER_RE`, `THEME_RE`, `LAYOUT_RE`, `LAYOUT_RELS_RE`, `CHART_RE` |
 | Add a part beside a slide | `parts.added[name] = data`, with `relate()` and `declare_default()` or `declare_part()` from `package.py` |
+| Take a slide out of the deck | `drop_slide(parts, slide)` from `package.py` |
 | Pin unsized runs to a font size | `sized_runs(fragment, size)` |
 | Add shapes to a slide or layout | `append_shapes(xml, shapes)`: literal, never `re.sub` |
 | Read the brand | `brand_tokens()`, from `md2pdfLib/style/`, the only copy the container mounts |

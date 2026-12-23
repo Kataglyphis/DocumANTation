@@ -47,11 +47,13 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    CAP_HEIGHT,
+    Paragraph,
     Style,
     as_runs,
     fit,
     largest,
-    measure,
+    settled,
     text_at,
     wrap,
 )
@@ -62,12 +64,13 @@ HALF = SLIDE.share(0.55, 0, 0.45, 1)
 HALF_TEXT_CX = across(0.46)
 
 NUMBER_X, NUMBER_BASELINE, NUMBER_TOP = 0.041, 0.556, 0.047
-NUMBER_SIZE = 29000
-CAP_HEIGHT = 0.711
+NUMBER_SIZE, NUMBER_MIN = 29000, 4000
 TITLE_MAX, TITLE_MAX_ALONE, TITLE_MIN = 4200, 5400, 3000
 # make_reference.py writes this pitch into the section layout's title.
 SECTION_PITCH = 1.06
 SENTENCE_BASELINE, SENTENCE_GAP = 0.918, 0.078
+# Where a large sentence beside the number starts.
+SENTENCE_X = 0.40
 # The right edge a number may reach: alone, beside a large sentence, beside a picture.
 NUMBER_END, NUMBER_END_SENTENCE, NUMBER_END_HALF = 0.94, 0.37, 0.52
 
@@ -88,20 +91,19 @@ def _title(sp: str, tone: Tone, last: int, cx: int, biggest: int) -> tuple[str, 
     style = Style(size, tone.title, bold=True, pitch=SECTION_PITCH)
     first = last - (lines[size] - 1) * style.line
     body = TXBODY_RE.search(sp)
-    box = Box(LEFT, first - style.ascent, cx, round((lines[size] + 0.2) * style.line))
+    wide = settled([Paragraph(as_runs(text), style)], cx)
+    box = Box(LEFT, first - style.ascent, wide, round((lines[size] + 0.2) * style.line))
     text = flush(recolor(sized_runs(body.group(2), size), tone.title)) if body else ""
     placed = place(refill(sp, text), box)
     return placed, first - round(CAP_HEIGHT * size / 100 * EMU_PER_POINT)
 
 
 def _number(number: int, tone: Tone, title_top: int, end: float) -> str:
-    """The chapter's number, smaller when a long title or two digits need the room."""
+    """The chapter's number, smaller when a long title or a second digit needs the room."""
     baseline = min(down(NUMBER_BASELINE), title_top - down(0.05))
     size = round((baseline - down(NUMBER_TOP)) / EMU_PER_POINT / CAP_HEIGHT) * 100
     style = Style(min(size, NUMBER_SIZE), tone.figure, bold=True, pitch=1.2)
-    wide = measure(str(number), style)
-    if wide > across(end - NUMBER_X):
-        style = style.at(int(style.size * across(end - NUMBER_X) / wide) // 100 * 100)
+    style = fit(str(number), style, across(end - NUMBER_X), smallest=NUMBER_MIN)
     return text_at("Chapter number", across(NUMBER_X), baseline, str(number), style)
 
 
@@ -146,6 +148,8 @@ def draw_section(
         raise ComponentError("a section slide takes a picture or a figure, not both")
     if "layout" in attrs:
         raise ComponentError("layout= belongs on a content slide")
+    if "picture" not in attrs and (lonely := {"alt", "focus"} & attrs.keys()):
+        raise ComponentError(f"{min(lonely)}= describes a picture, and picture= is missing")
     title, chapter = title_shape(xml), deck.chapter_at(slide)
     if title is None:
         raise ComponentError("the section has no title")
@@ -164,7 +168,7 @@ def draw_section(
             cx = across(0.54)
             count = max(1, (top - down(0.05) - down(0.22)) // style.line + 1)
             style = fit(as_runs(line), style, cx, smallest=2000, lines=count)
-            sentence = [text_at("Sentence", across(0.40), down(0.22), line, style, cx=cx)]
+            sentence = [text_at("Sentence", across(SENTENCE_X), down(0.22), line, style, cx=cx)]
     end = NUMBER_END_HALF if halved else NUMBER_END_SENTENCE if line else NUMBER_END
     shapes += [_number(chapter.number, tone, top, end), placed, *sentence]
     return set_background(replace_shapes(xml, shapes), tone)

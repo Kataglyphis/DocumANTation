@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
@@ -21,8 +21,8 @@ from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     MD2PDF_ROOT,
     SP_RE,
-    TEXT_RE,
     DeckParts,
+    rels_part,
 )
 from md2pdfLib.presentation.pptx.tones import TONES, Tone  # noqa: E402
 
@@ -35,27 +35,48 @@ _DECK_KEYS = (
 )  # fmt: skip
 
 _SLIDE_MARKER_RE = re.compile(r"<!--Brand Slide (\{.*?\})-->", re.S)
-_ENTITIES = {"&quot;": '"', "&apos;": "'"}
+ENTITIES = {"&quot;": '"', "&apos;": "'"}
+# A slide's text and its line breaks, in reading order.
+_READ_RE = re.compile(r"<a:t>(.*?)</a:t>|<a:br\b", re.S)
+_JUMP_RE = re.compile(r'<a:hlinkClick r:id="([^"]+)" action="ppaction://hlinksldjump"')
+_SLIDE_TARGET_RE = re.compile(r'Id="([^"]+)"[^>]*Target="(slide\d+\.xml)"')
 
 SECTION_LAYOUT = "Section Header"
 TITLE_LAYOUT = "Title Slide"
 
 
-def read_metadata(deck_yml: Path | None = None) -> dict[str, str]:
-    """The template's single-line keys from *deck_yml* over the shared file, or from that alone."""
+def _scalar(raw: str) -> str:
+    """The text of a one-line YAML value, without its quotes or its comment."""
+    raw = raw.strip()
+    if found := re.match(r'"(?:[^"\\]|\\.)*"', raw):
+        try:
+            return json.loads(found.group(0))
+        except ValueError as exc:
+            raise ComponentError(f"deck.yml: cannot read {found.group(0)}") from exc
+    if found := re.match(r"'((?:[^']|'')*)'", raw):
+        return found.group(1).replace("''", "'")
+    return re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
+
+
+def _values(path: Path | None, keys: Iterable[str]) -> dict[str, str]:
+    """Those of *keys* that the YAML file at *path* sets, a list joined by commas."""
+    text = path.read_text("utf-8") if path and path.is_file() else ""
     out: dict[str, str] = {}
+    for key in keys:
+        if found := re.search(rf"^{key}:(.*)((?:\n[ \t]*-[ \t].*)*)", text, re.M):
+            entries = [line.strip()[1:] for line in found.group(2).split("\n") if line.strip()]
+            out[key] = ", ".join(map(_scalar, entries or [found.group(1)]))
+    return out
+
+
+def read_metadata(deck_yml: Path | None = None) -> dict[str, str]:
+    """The template's keys from *deck_yml* over the shared file's, or from the shared one alone."""
     shared = _SHARED_KEYS if deck_yml else _DECK_KEYS
-    for source, keys in ((PRESENTATION_METADATA, shared), (deck_yml, _DECK_KEYS)):
-        if source is None or not source.is_file():
-            continue
-        text = source.read_text("utf-8")
-        for key in keys:
-            if m := re.search(rf"^{key}:[ \t]*([\"']?)(.*?)\1[ \t]*$", text, re.M):
-                out[key] = m.group(2)
-    if out.get("date") == "\\today":
+    values = _values(PRESENTATION_METADATA, shared) | _values(deck_yml, _DECK_KEYS)
+    if values.get("date") == "\\today":
         today = date.today()
-        out["date"] = f"{today:%B} {today.day}, {today.year}"
-    return {key: value for key, value in out.items() if value}
+        values["date"] = f"{today:%B} {today.day}, {today.year}"
+    return {key: value for key, value in values.items() if value}
 
 
 class Chapter(NamedTuple):
@@ -75,8 +96,11 @@ def position(slide: str) -> int:
 
 
 def slide_text(sp: str) -> str:
-    """The text of one shape as a reader sees it."""
-    return "".join(unescape(text, _ENTITIES) for text in TEXT_RE.findall(sp))
+    """The text of one shape as a reader sees it, a line break as a newline."""
+    return "".join(
+        unescape(found.group(1), ENTITIES) if found.group(1) is not None else "\n"
+        for found in _READ_RE.finditer(sp)
+    )
 
 
 def title_shape(xml: str) -> str | None:
@@ -85,9 +109,9 @@ def title_shape(xml: str) -> str | None:
 
 
 def slide_title(xml: str) -> str:
-    """The slide's title, which names it in an error."""
+    """The slide's title on one line, which names it in an error and in the contents."""
     title = title_shape(xml)
-    return slide_text(title) if title else "without a title"
+    return slide_text(title).replace("\n", " ") if title else "without a title"
 
 
 @dataclass(frozen=True)
@@ -97,10 +121,36 @@ class Deck:
     meta: Mapping[str, str]
     folder: Path
     chapters: tuple[Chapter, ...]
+    contents: str = ""
+    """The slide part that pandoc wrote for ``--toc``, "" when the deck has none."""
+    anchors: Mapping[str, str] = field(default_factory=dict)
+    """A heading's identifier to the file name of its slide."""
 
     def chapter_at(self, slide: str) -> Chapter:
         """The chapter that section slide *slide* opens."""
         return next(chapter for chapter in self.chapters if chapter.start == position(slide))
+
+
+def _jumps(parts: DeckParts, slide: str) -> list[int]:
+    """The positions of the slides that the links on *slide* lead to, in reading order."""
+    targets = dict(_SLIDE_TARGET_RE.findall(parts.read(rels_part(slide))))
+    ids = _JUMP_RE.findall(parts.read(slide))
+    return [position(targets[rel_id]) for rel_id in ids if rel_id in targets]
+
+
+def _contents(parts: DeckParts, chapters: tuple[Chapter, ...], metadata: Path | None) -> str:
+    """The slide of ``--toc``: right behind the title slide, one link to each chapter in turn."""
+    slides = sorted(parts.slides, key=position)
+    behind = 1 if slides and parts.layout_name(slides[0]) == TITLE_LAYOUT else 0
+    if len(slides) <= behind:
+        return ""
+    slide = slides[behind]
+    if chapters:
+        return slide if _jumps(parts, slide) == [chapter.start for chapter in chapters] else ""
+    # Without a chapter pandoc still writes the slide, with nothing but its title.
+    xml, key = parts.read(slide), ("toc-title",)
+    title = (_values(PRESENTATION_METADATA, key) | _values(metadata, key)).get("toc-title")
+    return slide if xml.count("<p:sp>") == 1 and slide_title(xml) == title else ""
 
 
 def read_deck(parts: DeckParts, metadata: Path | None = None) -> Deck:
@@ -116,13 +166,20 @@ def read_deck(parts: DeckParts, metadata: Path | None = None) -> Deck:
         Chapter(number, title, start, bounds[number] - start)
         for number, (start, title) in enumerate(starts, 1)
     )
+    anchors = {
+        attrs["id"]: name.rsplit("/", 1)[-1]
+        for name in parts.slides
+        if "id" in (attrs := take_attributes(parts.read(name))[1])
+    }
     folder = metadata.parent if metadata else PRESENTATION_FOLDER
-    return Deck(read_metadata(metadata), folder, chapters)
+    contents = _contents(parts, chapters, metadata)
+    return Deck(read_metadata(metadata), folder, chapters, contents, anchors)
 
 
 def take_attributes(xml: str) -> tuple[str, dict[str, str]]:
-    """A slide without the attribute comments of components.lua, and what the first one says."""
-    found = _SLIDE_MARKER_RE.search(xml)
+    """A slide without the comments of components.lua, and what the one in its title says."""
+    # The contents slide repeats the headings of all chapters, comments included.
+    found = _SLIDE_MARKER_RE.search(title_shape(xml) or "")
     return _SLIDE_MARKER_RE.sub("", xml), json.loads(found.group(1)) if found else {}
 
 
