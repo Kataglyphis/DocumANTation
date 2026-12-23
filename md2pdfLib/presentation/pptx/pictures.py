@@ -36,6 +36,11 @@ JPEG_QUALITY = 88
 CROP_SLACK = 0.005
 _MIME = {"jpg": "image/jpeg", "png": "image/png"}
 CENTER = (0.5, 0.5)
+# Office's own flag, with which a screen reader passes the picture over.
+_DECORATIVE = (
+    '<a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}"><adec:decorative val="1" '
+    'xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative"/></a:ext>'
+)
 Region = tuple[float, float, float, float]
 
 
@@ -88,8 +93,11 @@ class Placement:
             and y + cy <= top + high + CROP_SLACK
         )
 
-    def xml(self, alt: str = "") -> str:
-        """The native picture; its file name stays in ``descr`` and ``title`` to find it by."""
+    def xml(self, alt: str = "", *, decorative: bool = False) -> str:
+        """The native picture; its file name stays in ``descr`` and ``title`` to find it by.
+
+        A *decorative* one says nothing, as the group around it speaks for it.
+        """
         left, top, wide, high = (round(value * 100000) for value in self.window)
         crop = "".join(
             f' {side}="{value}"'
@@ -100,10 +108,13 @@ class Placement:
         )
         name = self.picture.name
         described = quoteattr(f"{alt} ({name})" if alt and alt != name else name)
+        words = f"descr={described} title={quoteattr(name)}/>"
+        if decorative:
+            words = f'descr=""><a:extLst>{_DECORATIVE}</a:extLst></p:cNvPr>'
         x, y, cx, cy = self.box
         return (
             f'<p:pic><p:nvPicPr><p:cNvPr id="{SHAPE_ID}" name={quoteattr(f"Picture {name}")} '
-            f"descr={described} title={quoteattr(name)}/>"
+            f"{words}"
             '<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
             f'<p:blipFill><a:blip r:embed="{self.picture.rel_id}"/><a:srcRect{crop}/>'
             "<a:stretch><a:fillRect/></a:stretch></p:blipFill>"

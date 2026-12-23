@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.content import Bullets, Item, Run, Spec, Table, plain  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Bullets, Item, Run, Spec, Table, plain, sentence  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.dot_marks import FILLED, Field, dots  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
@@ -480,5 +480,5 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     style = spec.choice("style", STYLES)
     heading, area = draw_heading(spec.attrs.get("title", ""), box, context)
     drawn, alt = STYLES[style](spec, area, context.tone)
-    figure = group("Dots", area._replace(cy=drawn.cy), drawn.shapes, alt=f"Dots. {alt}.")
+    figure = group("Dots", area._replace(cy=drawn.cy), drawn.shapes, alt=f"Dots. {sentence(alt)}")
     return Drawn([*heading, figure], area.y - box.y + drawn.cy)

@@ -306,9 +306,11 @@ def _branched(names: Sequence[str]) -> str:
 
 def _alt(steps: Sequence[Step]) -> str:
     """The path in words, for a screen reader."""
+    # Without a later step the marked one is not where things stand, only what matters.
+    now = " (now)" if any(step.later for step in steps) else " (key step)"
     names = [
         step.name
-        + (" (now)" if step.now else " (later)" if step.later else "")
+        + (now if step.now else " (later)" if step.later else "")
         + (f", which splits into {_branched(step.branches)}" if step.branches else "")
         for step in steps
     ]

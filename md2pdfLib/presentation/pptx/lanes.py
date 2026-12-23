@@ -172,7 +172,9 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         value = lane.value.with_unit(unit)
         if path:
             picture = context.picture(path)
-            shapes += [picture.placed(each.inset(FRAME), focus).xml() for each in boxes]
+            shapes += [
+                picture.placed(each.inset(FRAME), focus).xml(decorative=True) for each in boxes
+            ]
             style = Style(TEXT, tone.figure if lane.strong else tone.strong, bold=True)
             x = bar.x - NAME_SPACE
             shapes.append(text_at("Value", x, baseline, value, style, align="r"))

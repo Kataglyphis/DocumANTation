@@ -115,6 +115,14 @@ def test_a_path_is_solid_up_to_now_and_dotted_behind_it(context: MakeContext):
     assert fill(WHITE) in named(xml, "Station C") and fill(WHITE) not in named(xml, "Station A")
 
 
+def test_the_alt_text_says_now_only_before_a_later_step(context: MakeContext):
+    steps = item("A"), item("B", "", "key"), item("C", "", "open")
+    assert "A; B (now); C (later)" in _drawn(listed("path", *steps), context)
+    done = item("A"), item("B", "", "key"), item("C")
+    xml = _drawn(listed("path", *done), context)
+    assert "A; B (key step); C" in xml and "(now)" not in xml
+
+
 def test_a_path_that_is_done_has_no_dots(context: MakeContext):
     assert "prstDash" not in _drawn(listed("path", item("A"), item("B")), context)
 

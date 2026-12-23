@@ -42,6 +42,11 @@ def plain(runs: Iterable[Run]) -> str:
     return "".join(run.text for run in runs)
 
 
+def sentence(text: str) -> str:
+    """*text* with a full stop, unless it ends a sentence already."""
+    return text if text.endswith((".", "!", "?")) else f"{text}."
+
+
 def recolored(runs: Iterable[Run], colors: Mapping[str, str]) -> tuple[Run, ...]:
     """*runs* with those that carry a mark of *colors* in its colour."""
     return tuple(

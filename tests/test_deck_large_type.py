@@ -242,7 +242,7 @@ def test_only_a_wrong_answer_is_struck_out(context: MakeContext):
     assert word.y < line.y < _baseline(answer, 1.2)
     right = boxes(named(xml, "Note 9"))[0]
     assert right.x > line.right, "the small words are not struck"
-    said = "9: 7; 60 TOPS: INT4"
+    said = "9 (a guess): 7; 60 TOPS: INT4 (with sparse weights only)"
     assert f'descr="Corrections. {said}."' in xml
 
 

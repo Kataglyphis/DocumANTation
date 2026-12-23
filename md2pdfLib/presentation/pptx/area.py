@@ -17,7 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.components import take_markers  # noqa: E402
-from md2pdfLib.presentation.pptx.content import Bullets, Item, Spec, plain  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Bullets, Item, Spec, plain, sentence  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.deck_info import slide_title  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
@@ -382,7 +382,8 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         )
     view = SLIDE.cx / EMU_PER_POINT, SLIDE.cy / EMU_PER_POINT
     ink = stroke(tone.muted, GRID_WIDTH, alpha=GRID_ALPHA)
-    alt = f"The slide as {ratio} equal fields. {whole.text}. One field: {part.text}."
+    said = f"{sentence(whole.text)} One field: {sentence(part.text)}"
+    alt = f"The slide as {ratio} equal fields. {said}"
     marked = rectangle(
         "One field", field, fill(tone.key), NO_LINE if tone.dark else stroke(tone.outline, 1)
     )

@@ -154,6 +154,13 @@ def test_amounts_that_cannot_be_compared_leave_a_note(context: MakeContext):
     assert not draw(close, BODY, context()).notes, "both amounts are rounded"
 
 
+def test_the_alt_text_of_an_area_ends_each_sentence_once(context: MakeContext):
+    amounts = item("2.4 GB", "my model."), item("3 MB", "fast memory", "key")
+    figure = draw(listed("area", *amounts, ratio="800"), BODY, context()).shapes[-1]
+    said = "2.4 GB my model. One field: 3 MB fast memory."
+    assert f'descr="The slide as 800 equal fields. {said}"' in figure
+
+
 def test_no_text_may_stand_over_the_grid(tmp_path: Path):
     slide = content(TITLE, AREA, lead="A sentence over the figure", tone="deep")
     with pytest.raises(ComponentError, match="no text may stand above it"):

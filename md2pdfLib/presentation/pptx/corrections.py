@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table, plain  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table, plain, sentence  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     ComponentError,
@@ -63,6 +63,11 @@ class Answer(NamedTuple):
     def width(self) -> int:
         """How wide the large words are."""
         return measure(self.large, self.style)
+
+    @property
+    def spoken(self) -> str:
+        """All its words, the small ones in brackets."""
+        return plain(self.large) + (f" ({plain(self.small)})" if self.small else "")
 
     def small_beside(self, cx: int, small: Style) -> bool:
         """Whether the small words fit behind the large ones in *cx*."""
@@ -240,6 +245,6 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         shapes += _answer_shapes(row.right, columns[-1], baseline, tone, False)
         y += cy + gap
     used = y - gap - box.y
-    said = "; ".join(f"{plain(row.said.large)}: {plain(row.right.large)}" for row in rows)
-    alt = f"Corrections. {said}."
+    said = "; ".join(f"{row.said.spoken}: {row.right.spoken}" for row in rows)
+    alt = f"Corrections. {sentence(said)}"
     return Drawn([group("Corrections", box._replace(cy=used), shapes, alt=alt)], used)

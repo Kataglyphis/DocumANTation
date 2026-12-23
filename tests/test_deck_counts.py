@@ -317,6 +317,14 @@ def test_a_film_fills_every_finished_block(context: MakeContext):
     assert len({each.cx for each in pictures}) == 4, "as wide as the block of its own lane"
 
 
+def test_a_screen_reader_passes_the_pictures_of_a_film_over(context: MakeContext):
+    pictures = [each for each in _film(context)["Picture cat.jpg"] if "<p:pic>" in each]
+    assert pictures
+    for picture in pictures:
+        assert 'descr=""' in picture and "title=" not in picture
+        assert '<adec:decorative val="1"' in picture
+
+
 def test_the_values_of_a_film_stand_beside_it(context: MakeContext):
     film = _film(context)
     values, names = (
