@@ -1,4 +1,4 @@
-"""The contents slide: one row per chapter, one small frame per slide in it."""
+"""The contents slide: one row per chapter, one small block per slide in it."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ FRAME_CX, FRAME_CY, FRAME_PITCH = 0.0219, 0.0222, 0.0256
 
 
 def _frames(chapter: Chapter, baseline: int, pitch: float) -> list[str]:
-    """The chapter's slides as small frames *pitch* apart, the section slide in white."""
+    """The chapter's slides as small blocks *pitch* apart, the section slide in white."""
     tone = TONES["deep"]
     scale = pitch / FRAME_PITCH
     cx, cy = across(scale * FRAME_CX), down(scale * FRAME_CY)
@@ -121,7 +121,7 @@ def draw_contents(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
     # One pitch for all rows, so that equal chapters look equal.
     most = max(chapter.slides for chapter in chapters)
     step = min(FRAME_PITCH, (FRAMES_END - FRAMES_X) / most)
-    key, small = "One frame is one slide", Style(1200, tone.muted)
+    key, small = "One block is one slide", Style(1200, tone.muted)
     shapes = [
         _title(title, deck.meta.get("toc-title", "Contents"), tone),
         text_at("Key", across(FRAMES_X), down(TITLE_BASELINE), key, small),

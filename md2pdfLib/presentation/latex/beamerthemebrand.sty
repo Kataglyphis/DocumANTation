@@ -1,4 +1,4 @@
-\ProvidesPackage{beamerthemebrand}[The brand's slides: large type on five tones, one frame per slide]
+\ProvidesPackage{beamerthemebrand}[The brand's slides: large type on five tones, one block per slide]
 % How to use it: docs/build-pipeline.md#beamer-slides.
 \RequirePackage{etoolbox,tikz,xfp}
 \usetikzlibrary{fadings}
@@ -150,7 +150,7 @@
 }
 \newcommand{\titleslide}{\slide@canvasframe{tone=night}{\slide@titlecanvas}}
 
-% The contents slide: one small frame per slide ----------------------------------------------------
+% The contents slide: one small block per slide ----------------------------------------------------
 
 % The .aux file carries every chapter's first slide and name, and the slide after the last chapter.
 \newcounter{slide@chapters}
@@ -163,7 +163,7 @@
   \immediate\write\@auxout{\string\slidechaptersend{\the\numexpr\value{framenumber}+1}}}
 
 \newcommand{\slide@contentsname}{Contents}
-\newcommand{\slide@contentskey}{One frame is one slide}
+\newcommand{\slide@contentskey}{One block is one slide}
 \newcommand{\contentsslide}[1]{%
   \ifblank{#1}{}{\renewcommand{\slide@contentsname}{#1}}%
   \slide@canvasframe{tone=deep}{\slide@contentscanvas}}

@@ -255,6 +255,9 @@ def test_the_contents_come_from_the_deck_and_link_to_it(tmp_path: Path):
     xml = slide_xml(deck, 2)
     rels = part(deck, "ppt/slides/_rels/slide2.xml.rels")
     assert "Inhalt" in xml and "Table of Contents" not in xml
+    theme = MD2PDF_ROOT / "presentation" / "latex" / "beamerthemebrand.sty"
+    for words in (xml, theme.read_text("utf-8")):
+        assert "One block is one slide" in words, "PowerPoint and Beamer say the same"
     assert 'name="2 slides"' in xml, "the frames of the first chapter behind its section slide"
     for number, start in ((1, 3), (2, 6)):
         assert slide_text(named(xml, f"Page {number}")) == str(start)
@@ -267,9 +270,9 @@ def test_only_a_link_to_every_chapter_in_turn_makes_the_contents(tmp_path: Path)
     slides = _chapters("One", "Two")
     slides[1] = contents(("One", 3))
     xml = slide_xml(draw_deck(tmp_path, *slides), 2)
-    assert "Table of Contents" in xml and "One frame is one slide" not in xml
+    assert "Table of Contents" in xml and "One block is one slide" not in xml
     slides[1] = contents(("Two", 5), ("One", 3))
-    assert "One frame is one slide" not in slide_xml(draw_deck(tmp_path, *slides), 2)
+    assert "One block is one slide" not in slide_xml(draw_deck(tmp_path, *slides), 2)
 
 
 def test_a_contents_slide_without_a_chapter_leaves_the_deck(tmp_path: Path):
