@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import quoteattr
 
 # Import as a package module even when run by path; see fit_titles.py.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -44,6 +45,8 @@ class Drawn(NamedTuple):
     """The tone under the source line, when it is not the slide's."""
     page: Tone | None = None
     """The tone under the page number, when it is not the slide's."""
+    notes: tuple[str, ...] = ()
+    """What the build log tells the author, such as text that had to become small."""
 
     def around(self, others: Iterable[Drawn]) -> Drawn:
         """This drawing with the wishes of *others* that it holds; the last one wins."""
@@ -54,6 +57,7 @@ class Drawn(NamedTuple):
                 title=other.title or out.title,
                 foot=other.foot or out.foot,
                 page=other.page or out.page,
+                notes=(*out.notes, *other.notes),
             )
         return out
 
@@ -65,9 +69,18 @@ def positive(attrs: Mapping[str, str], key: str, default: float = 1) -> float:
         value = float(raw)
     except ValueError as exc:
         raise ComponentError(f"{key}={raw} is no number") from exc
-    if value <= 0:
-        raise ComponentError(f"{key}={raw} must be above zero")
+    # Written this way round, "nan" and "inf" fail too.
+    if not 0 < value < math.inf:
+        raise ComponentError(f"{key}={raw} must be a number above zero")
     return value
+
+
+def whole(attrs: Mapping[str, str], key: str, default: int = 1) -> int:
+    """The whole number from 1 on that an attribute *key* holds, as a count of columns needs."""
+    value = positive(attrs, key, default)
+    if value != int(value):
+        raise ComponentError(f"{key}={attrs[key]} must be a whole number")
+    return int(value)
 
 
 # Fills and lines
@@ -124,7 +137,7 @@ def circle(
 def _figure(name: str, box: Box, geometry: str, paint: str, line: str) -> str:
     return shape(
         shape_id=SHAPE_ID,
-        name=attribute(name),
+        name=name,
         x=box.x,
         y=box.y,
         cx=box.cx,
@@ -170,8 +183,3 @@ def graphic_frame(name: str, alt: str, box: Box, uri: str, content: str) -> str:
         f'<a:graphic><a:graphicData uri="{uri}">{content}</a:graphicData></a:graphic>'
         "</p:graphicFrame>"
     )
-
-
-def attribute(text: str) -> str:
-    """*text* escaped for the inside of a double-quoted XML attribute."""
-    return escape(text, {'"': "&quot;"})

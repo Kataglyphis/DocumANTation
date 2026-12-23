@@ -27,25 +27,41 @@ _SP_PR_RE = re.compile(r"<p:spPr\s*/>|<p:spPr>.*?</p:spPr>", re.S)
 _TREE_HEAD_RE = re.compile(r"<p:grpSpPr\s*/>|<p:grpSpPr>.*?</p:grpSpPr>", re.S)
 _COLOR_MAP_RE = re.compile(r"<p:clrMapOvr>.*?</p:clrMapOvr>", re.S)
 
-# Text and links that carry no colour of their own follow the theme's text slot, so swap it.
-DARK_COLOR_MAP = (
-    '<p:clrMapOvr><a:overrideClrMapping bg1="dk1" tx1="lt1" bg2="dk2" tx2="lt2" '
-    'accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" '
-    'accent5="accent5" accent6="accent6" hlink="accent1" folHlink="accent1"/></p:clrMapOvr>'
-)
+_BACKGROUND_RE = re.compile(r"<p:bg>.*?</p:bg>", re.S)
 
 
-def set_background(xml: str, tone: Tone) -> str:
-    """The slide or layout *xml* on *tone*, its uncoloured text turned light on a dark one."""
+def _color_map(text: tuple[str, str, str, str], link: str) -> str:
+    """The theme slots that uncoloured *text* and links of a slide take their colour from."""
+    named = zip(("bg1", "tx1", "bg2", "tx2"), text, strict=True)
+    slots = "".join(f'{name}="{slot}" ' for name, slot in named)
+    accents = "".join(f'accent{n}="accent{n}" ' for n in range(1, 7))
+    links = f'hlink="{link}" folHlink="{link}"'
+    return f"<p:clrMapOvr><a:overrideClrMapping {slots}{accents}{links}/></p:clrMapOvr>"
+
+
+# Text and links that carry no colour of their own follow the theme's slots, so swap those.
+DARK_COLOR_MAP = _color_map(("dk1", "lt1", "dk2", "lt2"), "accent1")
+# The theme's link colour is too pale on the accent, the deep green is not.
+ACCENT_COLOR_MAP = _color_map(("lt1", "dk1", "lt2", "dk2"), "accent3")
+
+
+def set_background(xml: str, tone: Tone, *, keep: bool = False) -> str:
+    """The slide or layout *xml* on *tone*, its uncoloured text turned to suit it.
+
+    With *keep* a background picture that pandoc set stays, under text for *tone*.
+    """
     background = f"<p:bg><p:bgPr>{fill(tone.background)}<a:effectLst/></p:bgPr></p:bg>"
-    xml, count = re.subn(r"(<p:cSld\b[^>]*>)", lambda m: m.group(1) + background, xml, count=1)
-    if count != 1:
-        raise ComponentError("the slide has no <p:cSld> to carry a background")
-    if not tone.dark:
+    if not (keep and _BACKGROUND_RE.search(xml)):
+        xml = _BACKGROUND_RE.sub("", xml, count=1)
+        xml, count = re.subn(r"(<p:cSld\b[^>]*>)", lambda m: m.group(1) + background, xml, count=1)
+        if count != 1:
+            raise ComponentError("the slide has no <p:cSld> to carry a background")
+    if not tone.dark and tone.name != "accent":
         return xml
+    colors = DARK_COLOR_MAP if tone.dark else ACCENT_COLOR_MAP
     if _COLOR_MAP_RE.search(xml):
-        return _COLOR_MAP_RE.sub(DARK_COLOR_MAP, xml, count=1)
-    return xml.replace("</p:cSld>", f"</p:cSld>{DARK_COLOR_MAP}", 1)
+        return _COLOR_MAP_RE.sub(colors, xml, count=1)
+    return xml.replace("</p:cSld>", f"</p:cSld>{colors}", 1)
 
 
 def place(sp: str, box: Box) -> str:

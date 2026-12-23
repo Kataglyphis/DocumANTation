@@ -26,15 +26,15 @@ DECK_DIR=docs/slides/my-deck DECK_NAME=My-Deck STRICT_WARNINGS=1 \
 
 ### deck.yml
 
-Write each key on one line.
+Write each key on one line. `author` may hold a list, which becomes one line on the slide.
 
 | Key | Holds |
 | --- | --- |
 | `title`, `subtitle`, `date` | The text of the title slide. `author` comes from `style/brand.json` |
-| `cover` | A picture behind the title. Without one the title stands on a dark slide |
+| `cover` | A picture beside the title, or behind it with `cover-text: right`. Without one the title stands on a dark slide |
 | `cover-alt` | What the picture shows, for a screen reader |
 | `cover-focus` | The point that a crop must keep, as `"x,y"` in shares of the picture |
-| `cover-box`, `cover-tag` | A frame around what matters, as `"x,y,width,height"` in shares of the picture, and its name |
+| `cover-box`, `cover-tag` | A frame around what matters, as `"x,y,width,height"` in shares of the picture, and its name. It must stay in the visible part and off the title |
 | `cover-text` | `left` (the default) or `right`: the side of the text |
 | `toc-title` | The title of the contents slide, `Contents` by default |
 
@@ -70,7 +70,26 @@ A heading takes attributes in braces:
 
 Put at most two dark or bright slides in a row, or none of them stands out.
 
+### Plain Markdown
+
+A slide needs no component. A list shrinks from 18 to 11 pt until it fits. A picture stands at the left edge with
+its line under it, and two pictures in Pandoc's columns are equally high. A plain table looks like `::: table`.
+Pandoc's `background-image` works on a slide without `tone`.
+
+A link to a heading, such as `[the results](#results)`, jumps to its slide, in a component too.
+
 ## The components
+
+Two attributes work on every component:
+
+- `width` is its share of a `row`.
+- `height` is its room when components stand below each other. A value below 1 is a share of the slide. From 1 on,
+  the components share what is left in proportion to their values.
+
+Text may stand above the components of a slide, never between or below them. A picture, a plain table, code and
+Pandoc's columns need a slide without components.
+
+### Text and numbers
 
 | Div | Content | Attributes |
 | --- | --- | --- |
@@ -78,8 +97,6 @@ Put at most two dark or bright slides in a row, or none of them stands out.
 | `cards` | A list like `points`, with more colours for single items | `columns` |
 | `stats` | A list whose bold heads are big numbers | `columns` |
 | `flow` | A list of 2 to 6 steps along a line. `.accent` marks the step that matters now | |
-| `table` | A pipe table; the first column is bold | `widths="2,3,3"` |
-| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight` |
 | `row` | Two or more components side by side | |
 | `source` | One text of at most two lines, set small at the foot of the slide | |
 
@@ -94,29 +111,42 @@ and brackets around the whole item make it the lead:
 :::
 ```
 
-`cards` knows `.accent` for a coloured head, `.dark` for a quiet field behind the text, `.muted` for grey
-text, and `span=2` for a card two columns wide.
+| Mark on an item | In | Effect |
+| --- | --- | --- |
+| `.accent` | `points`, `cards`, `stats`, `flow` | A coloured head |
+| `.muted` | `cards`, `stats`, `flow` | Grey text |
+| `.dark` | `cards` | A quiet field behind the text |
+| `span=2` | `cards`, `points` | A text two columns wide |
 
-Two attributes work on every component:
+An item takes one mark.
 
-- `width` is its share of a `row`.
-- `height` is its room when components stand below each other. A value below 1 is a share of the slide. From 1 on,
-  the components share what is left in proportion to their values.
+### Data
 
-Text may stand above the components of a slide, never between or below them.
+| Div | Content | Attributes |
+| --- | --- | --- |
+| `table` | A pipe table; the first column is bold | `widths="2,3,3"` |
+| `chart` | A pipe table of names and one or two number columns, drawn as bars | `title`, `unit`, `highlight` |
+
+A chart shows every number as you wrote it, with your decimals. With two series the first bars carry their names, so
+there is no legend. `highlight` names the rows in the strong colour, separated by commas.
 
 ## What stops the build
 
 A slide is drawn right or not at all. The error names the slide and the component. These are the common ones:
 
-- **The text does not fit.** Text shrinks to 13 pt in `points`, 11 pt in a card and 10.5 pt in a table, never
-  further. Shorten it or use fewer columns.
+- **The text does not fit.** `points` stay at 14 pt. Other text shrinks to 11 pt, in a table to 10.5 pt, and code to
+  8 pt. A line in the build log that starts with `Note:` names a slide whose component went below 14 pt. Shorten the
+  text or split the slide.
 - **The title needs more than two lines.**
-- **An unknown attribute, mark or tone.** It is a typo, and the message lists what is allowed.
+- **An unknown attribute, mark, class or tone.** It is a typo, and the message lists what is allowed.
+- **Something would be lost or covered:** a picture in a `cards` item, a caption in a `::: table`, a component on a
+  section or closing slide, code beside a component.
+- **A link names no heading** of the deck.
 - **A component has no drawing yet.** The syntax knows the name, but no module draws it.
 - **A chart has three series.** The brand has only two colours that a colour-blind reader can tell apart. Use a table
   or two charts.
-- **A number cell holds a unit.** Write the number alone and set `unit=`.
+- **A number cell holds a unit or a negative number.** Write the number alone and set `unit=`. Bars start at zero.
+- **There are more than 17 chapters**, which the contents slide cannot hold.
 
 Use a non-breaking space (`32\ GB`) to keep a number and its unit on one line.
 
@@ -129,8 +159,8 @@ markers. The filter reads any content, so a new component needs no Lua:
 1. Write `md2pdfLib/presentation/pptx/<module>.py` with one function `draw(spec, box, context)`.
 2. Add one line to `COMPONENTS` in `registry.py`. Only a name that is new there also goes into `KINDS` in
    `components.lua`.
-3. Show it in a file in `data/deck/`, and add it to `SAMPLES` in `tests/test_deck_components.py`. A test fails while
-   either lacks it.
+3. Show it in a file in `data/deck/`, and add `tests/deck_samples/<name>.py` with a `SAMPLE`. The tests draw it on
+   every tone, and fail while either file is missing.
 
 ```python
 """``::: badge``: one word on a plate."""
@@ -151,12 +181,16 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     return Drawn([group("Badge", plate, shapes, alt=plain(runs))], plate.cy)
 ```
 
-- `spec` is what the author wrote (`content.py`): `items()`, `table()`, `runs()`, `all(Image)`, `number()`, `choice()`.
-  Call `holds()` and `takes()` first, so that nothing the author wrote is dropped in silence.
+- `spec` is what the author wrote (`content.py`): `items()`, `table()`, `runs()`, `all(Image)`, `number()`, `count()`,
+  `choice()`. Nothing the author wrote may vanish in silence. So `holds()` names the blocks a component reads and
+  `takes()` its attributes and marks. `items()`, `table()`, `runs()` and `Image.takes()` name what may stand on an item,
+  a cell, a text and a picture: `spec.items(".accent", "span")`.
 - `box` is the room for text and figures. `context.bleed` is what the component may paint up to the slide's edges.
 - `context` holds the slide's `tone`, `picture(path)` to embed a picture, and `draw()` for nested components.
 - `Drawn` returns the shapes and the height used. It may also ask for shapes `behind` the title, for another colour of
-  the `title`, and for the tone under the `foot` line and the `page` number.
+  the `title`, and for the tone under the `foot` line and the `page` number. Its `notes` go to the build log;
+  `small_text(size)` writes one for text below 14 pt.
+- A component with a `title` draws it with `draw_heading()` from `headings.py`, so that neighbours start at one height.
 - Raise `ComponentError` for what cannot be drawn well.
 - A drawing for `figure=` on a section slide has the same signature and one line in `SECTION_FIGURES` in `registry.py`.
 
@@ -170,6 +204,8 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 | The detector's frame with its name tag | `frames.py` |
 | Pictures with a crop around a focus point | `pictures.py` |
 | Several texts on a grid | `draw_grid()` in `points.py` |
+| A title over a figure | `draw_heading()` in `headings.py` |
+| The Excel file behind a chart | `workbook()` in `workbook.py` |
 
 Widths come from Roboto's own advance widths in `roboto-widths.json`. `make_font_widths.py` writes that file from the
 font. On a machine without Roboto, PowerPoint takes another font, and a line may break elsewhere. The other formats

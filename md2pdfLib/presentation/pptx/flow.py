@@ -22,8 +22,8 @@ from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
 )
 from md2pdfLib.presentation.pptx.geometry import Box, points  # noqa: E402
 from md2pdfLib.presentation.pptx.points import (  # noqa: E402
-    CARD_MARKS,
     COLUMN_GAP,
+    TEXT_MARKS,
     cell,
     draw_grid,
 )
@@ -39,8 +39,7 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     """A line with one station per step and the step's text under it."""
     spec.holds(Bullets)
     spec.takes()
-    steps = [cell(item, context.tone, *CARD_MARKS) for item in spec.items()]
-    cells = [step._replace(span=1, panel="") for step in steps]
+    cells = [cell(item, context.tone) for item in spec.items(*TEXT_MARKS)]
     if not 2 <= len(cells) <= MAX_STEPS:
         raise ComponentError(f"has 2 to {MAX_STEPS} steps, not {len(cells)}")
     tone = context.tone
@@ -51,9 +50,10 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     track = line("Line", (box.x, y), (box.right, y), stroke(tone.outline, 2))
     stations = []
     for step, x in zip(cells, starts, strict=True):
-        now = "accent" in step.item.marks
+        now = step.item.mark == "accent"
         size = STATION_NOW if now else STATION
         paint = tone.key if now else tone.mark
         ring = stroke(tone.background if tone.dark else tone.outline, 1.5)
         stations.append(circle("Station", x + size // 2, y, size, fill(paint), ring))
-    return Drawn([track, *stations, *grid.shapes], grid.cy + STATION_NOW + TEXT_GAP)
+    cy = grid.cy + STATION_NOW + TEXT_GAP
+    return Drawn([track, *stations, *grid.shapes], cy, notes=grid.notes)

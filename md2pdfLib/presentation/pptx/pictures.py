@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 import shutil
@@ -146,8 +147,12 @@ def pixel_size(data: bytes) -> tuple[str, int, int]:
     raise ComponentError("a picture is a PNG or a JPEG file")
 
 
-def _shrunk(path: Path) -> bytes:
-    """A photo with its long side at MAX_SIDE, upright and without its camera data."""
+@functools.cache
+def _shrunk(path: Path, digest: str) -> bytes:
+    """A photo with its long side at MAX_SIDE, upright and without its camera data.
+
+    *digest* names the file's content, as a deck draws one photo more than once.
+    """
     # "convert" is a disk tool on Windows, so it counts only elsewhere.
     names = ("magick",) if sys.platform == "win32" else ("magick", "convert")
     tool = next(filter(None, map(shutil.which, names)), None)
@@ -175,11 +180,12 @@ def embed(parts: DeckParts, slide: str, folder: Path, source: str) -> Picture:
     data = path.read_bytes()
     extension, cx, cy = pixel_size(data)
     stem = re.sub(r"[^A-Za-z0-9]+", "-", path.stem).strip("-") or "picture"
-    part = f"ppt/media/brand-{stem}-{hashlib.sha256(data).hexdigest()[:8]}.{extension}"
+    digest = hashlib.sha256(data).hexdigest()[:8]
+    part = f"ppt/media/brand-{stem}-{digest}.{extension}"
     if parts.has(part):
         data = parts.added.get(part, data)
     elif extension == "jpg" and max(cx, cy) > MAX_SIDE:
-        data = _shrunk(path)
+        data = _shrunk(path, digest)
     _, cx, cy = pixel_size(data)
     parts.added[part] = data
     declare_default(parts, extension, _MIME[extension])

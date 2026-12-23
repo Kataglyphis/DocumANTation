@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import re
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -18,24 +19,25 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.content import Run, plain  # noqa: E402
-from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
-    SHAPE_ID,
-    ComponentError,
-    attribute,
-)
+from md2pdfLib.presentation.pptx.drawing import SHAPE_ID, ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT, Box, points  # noqa: E402
 from md2pdfLib.presentation.pptx.make_font_widths import WIDTHS  # noqa: E402
-from md2pdfLib.presentation.pptx.pptx_common import shape  # noqa: E402
+from md2pdfLib.presentation.pptx.pptx_common import attribute, shape  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import Tone, fill  # noqa: E402
 
 # Measured in a LibreOffice render: a line is 1.2 em high whatever the font file says.
 NATURAL_PITCH = 1.2
 _ASCENT = 0.997
 _TIGHT_ASCENT = 0.955
-# Renderers round every glyph, so a line that fills its box to the last point may still wrap.
-_SLACK = 0.99
+# How far a renderer's line may differ from the sum of the advances: kerning pulls letters
+# together, rounding each glyph pushes them apart.
+_NARROWER, _WIDER = 0.985, 1.01
+# For a box that settled() cannot adjust: a line this much shorter fits in every renderer.
+SAFE = 0.99
 _UNKNOWN_WIDTH = (600, 600)
 SIZE_STEP = 50
+# Running text below this size is worth a word in the build log.
+READABLE = 1400
 
 Text = str | Iterable[Run]
 
@@ -120,24 +122,76 @@ def measure(text: Text, style: Style) -> int:
 _WORD_RE = re.compile(r"[ ]+|\n|[^ \n]*?[^\W\d_]-(?=[^\W\d_])|[^ \n]+")
 
 
-def wrap(text: Text, style: Style, cx: int) -> list[int] | None:
-    """The width of every line of *text* in a box *cx* wide; None when a word would break."""
+class Line(NamedTuple):
+    """One line of a wrapped text."""
+
+    start: int
+    """The place of its first character in the text."""
+    width: float
+    full: float = math.inf
+    """The width with the word that went to the next line, when it had to go there."""
+
+
+def lines_of(text: Text, style: Style, cx: float) -> list[Line] | None:
+    """The lines of *text* in a box *cx* wide; None when a word would break."""
     advances = _advances(text, style)
-    lines, used, space, at = [], 0.0, 0.0, 0
+    lines: list[Line] = []
+    start, used, space, at = 0, 0.0, 0.0, 0
     for word in _WORD_RE.findall("".join(char for char, _ in advances)):
         width = sum(advance for _, advance in advances[at : at + len(word)])
-        at += len(word)
         if word == "\n":
-            lines, used, space = [*lines, round(used)], 0.0, 0.0
+            lines.append(Line(start, used))
+            start, used, space = at + 1, 0.0, 0.0
         elif word.isspace():
             space = width
-        elif width > cx * _SLACK:
+        elif width > cx:
             return None
-        elif used and used + space + width > cx * _SLACK:
-            lines, used, space = [*lines, round(used)], width, 0.0
+        elif used and used + space + width > cx:
+            lines.append(Line(start, used, used + space + width))
+            start, used, space = at, width, 0.0
         else:
             used, space = used + space + width, 0.0
-    return [*lines, round(used)] if advances else []
+        at += len(word)
+    return [*lines, Line(start, used)] if advances else []
+
+
+def wrap(text: Text, style: Style, cx: float) -> list[int] | None:
+    """The width of every line of *text* in a box *cx* wide; None when a word would break."""
+    lines = lines_of(text, style, cx)
+    return None if lines is None else [round(line.width) for line in lines]
+
+
+def settled(paragraphs: Iterable[Paragraph], cx: int) -> int:
+    """The width near *cx* at which a renderer breaks *paragraphs* exactly where wrap() does."""
+    lines = [line for runs, style, _ in paragraphs for line in lines_of(runs, style, cx) or ()]
+    if not lines:
+        return cx
+    widest, full = max(line.width for line in lines), min(line.full for line in lines)
+    least, most = widest * _WIDER, full * _NARROWER
+    # No width is safe when both are close, so take the middle of the two.
+    return round((widest + full) / 2 if least > most else min(max(cx, least), most))
+
+
+def _broken_before_links(paragraph: Paragraph, cx: int) -> Paragraph:
+    """*paragraph* with a real break where a link starts a line, as LibreOffice splits words."""
+    lines = lines_of(paragraph.runs, paragraph.style, cx) or []
+    before = {line.start - 1 for line in lines[1:]}
+    linked = [bool(run.link) for run in paragraph.runs for _ in run.text]
+    out, at = [], 0
+    for run in paragraph.runs:
+        text = "".join(
+            "\n" if char == " " and n in before and linked[n + 1] else char
+            for n, char in enumerate(run.text, at)
+        )
+        out.append(run._replace(text=text))
+        at += len(run.text)
+    return paragraph._replace(runs=tuple(out))
+
+
+def set_text(paragraphs: Sequence[Paragraph], cx: int, align: str = "l") -> tuple[str, int]:
+    """The XML of *paragraphs* for a box *cx* wide, and the width that box must really have."""
+    ready = [_broken_before_links(paragraph, cx) for paragraph in paragraphs]
+    return "".join(paragraph_xml(each, align) for each in ready), settled(ready, cx)
 
 
 def text_height(paragraphs: Iterable[Paragraph], cx: int) -> int | None:
@@ -167,6 +221,13 @@ def fit(text: Text, style: Style, cx: int, *, smallest: int, lines: int = 1) -> 
     if size is None:
         raise ComponentError(f"'{plain(as_runs(text))}' does not fit at {smallest / 100:g} pt")
     return style.at(size)
+
+
+def small_text(size: int) -> tuple[str, ...]:
+    """What the build log says about running text set at *size*, nothing when it is large enough."""
+    if size >= READABLE:
+        return ()
+    return (f"text at {size / 100:g} pt, which is hard to read from the back of a room",)
 
 
 def block(head: Text, body: Text, tone: Tone, size: int = 1400) -> list[Paragraph]:
@@ -230,14 +291,20 @@ def text_box(
     anchor: str = "t",
     wrapped: bool = True,
 ) -> str:
-    """A text box without insets; its first baseline is ``style.ascent`` below the top."""
-    body = "".join(paragraph_xml(paragraph, align) for paragraph in paragraphs)
+    """A text box without insets; its first baseline is ``style.ascent`` below the top.
+
+    Its width may differ from *box* by a hair, so that every renderer breaks the same lines.
+    """
+    body, cx = set_text(paragraphs, box.cx, align) if wrapped else ("", box.cx)
+    if not wrapped:
+        body = "".join(paragraph_xml(paragraph, align) for paragraph in paragraphs)
+    x = box.x + {"l": 0, "ctr": (box.cx - cx) // 2, "r": box.cx - cx}[align]
     return shape(
         shape_id=SHAPE_ID,
-        name=attribute(name),
-        x=box.x,
+        name=name,
+        x=x,
         y=box.y,
-        cx=box.cx,
+        cx=cx,
         cy=box.cy,
         cnv_sp_pr='<p:cNvSpPr txBox="1"/>',
         body_pr=body_properties(0, anchor, wrapped=wrapped),

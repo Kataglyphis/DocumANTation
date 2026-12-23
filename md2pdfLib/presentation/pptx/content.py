@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.drawing import ComponentError, positive  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import ComponentError, positive, whole  # noqa: E402
 
 _NOTHING: Mapping[str, str] = MappingProxyType({})
 
@@ -48,6 +48,13 @@ def recolored(runs: Iterable[Run], colors: Mapping[str, str]) -> tuple[Run, ...]
         run._replace(color=next((colors[m] for m in run.marks if m in colors), run.color))
         for run in runs
     )
+
+
+def _refuse(marks: Iterable[str], attrs: Iterable[str], known: Sequence[str]) -> None:
+    """Refuse a ``.mark`` or an attribute that is not *known*: it is a typo, or unread here."""
+    for name in (*(f".{mark}" for mark in marks), *attrs):
+        if name not in known:
+            raise ComponentError(f"does not know {name}; it takes {', '.join(known) or 'none'}")
 
 
 def _stripped(runs: tuple[Run, ...]) -> tuple[Run, ...]:
@@ -103,12 +110,30 @@ class Item:
         """The attributes of the span that the item opens with."""
         return self.runs[0].attrs if self.runs else _NOTHING
 
-    def marked(self, *known: str) -> str:
-        """Which of *known* the item's opening span is marked with, "" for none of them."""
-        for mark in self.marks:
-            if mark not in known:
-                raise ComponentError(f"unknown mark .{mark}; use one of {', '.join(known)}")
+    @property
+    def mark(self) -> str:
+        """The one class of the span that the item opens with, "" without one."""
         return self.marks[0] if self.marks else ""
+
+    def check(self, *known: str, inner: Sequence[str] = (), images: bool = False) -> Item:
+        """This item, refused when it holds something that its component does not read.
+
+        The ``.marks`` and attributes *known* may stand on its opening span, those of *inner* on
+        words in its text.
+        """
+        if self.images and not images:
+            raise ComponentError(f"'{self.text[:40]}' holds a picture, which has no place here")
+        opening = self.runs[0].span if self.runs else 0
+        try:
+            _refuse(self.marks, self.attrs, known)
+            for run in self.runs:
+                if run.span != opening:
+                    _refuse(run.marks, run.attrs, inner)
+        except ComponentError as exc:
+            raise ComponentError(f"'{self.text[:40]}' {exc}") from exc
+        if len(self.marks) > 1:
+            raise ComponentError(f"'{self.text[:40]}' takes one mark, not .{' .'.join(self.marks)}")
+        return self
 
 
 class Image(NamedTuple):
@@ -120,6 +145,10 @@ class Image(NamedTuple):
     caption: tuple[Run, ...] = ()
     marks: tuple[str, ...] = ()
     attrs: Mapping[str, str] = _NOTHING
+
+    def takes(self, *known: str) -> None:
+        """Refuse an attribute or a ``.mark`` that the component does not read."""
+        _refuse(self.marks, self.attrs, known)
 
 
 class Table(NamedTuple):
@@ -164,19 +193,17 @@ class Spec:
     blocks: tuple[Bullets | Table | Image | Heading | Prose | Spec, ...] = field(default=())
     """What the div holds, in source order."""
 
-    def takes(self, *attrs: str, marks: Iterable[str] = ()) -> None:
-        """Refuse an attribute or a class the component never reads: it is a typo."""
-        for name, known, sign in (
-            *((key, (*attrs, *_LAYOUT_ATTRS), "") for key in self.attrs),
-            *((mark, tuple(marks), ".") for mark in self.marks),
-        ):
-            if name not in known:
-                allowed = ", ".join(sign + each for each in known) or "none"
-                raise ComponentError(f"does not know {sign}{name}; it takes {allowed}")
+    def takes(self, *known: str) -> None:
+        """Refuse an attribute or a ``.mark`` that the component does not read."""
+        _refuse(self.marks, self.attrs, (*known, *_LAYOUT_ATTRS))
 
     def number(self, key: str, default: float = 1) -> float:
         """The number attribute *key* holds, refusing one no layout can use."""
         return positive(self.attrs, key, default)
+
+    def count(self, key: str, default: int = 1) -> int:
+        """The whole number from 1 on that attribute *key* holds."""
+        return whole(self.attrs, key, default)
 
     def choice(self, key: str, choices: Iterable[str]) -> str:
         """The value of attribute *key*, the first of *choices* when it is missing."""
@@ -197,24 +224,30 @@ class Spec:
         """Every block of one type, in source order."""
         return [block for block in self.blocks if isinstance(block, kind)]
 
-    def items(self) -> tuple[Item, ...]:
-        """The items of the component's one list."""
+    def items(
+        self, *known: str, inner: Sequence[str] = (), images: bool = False
+    ) -> tuple[Item, ...]:
+        """The items of the component's one list, holding only what Item.check() lets through."""
         lists = self.all(Bullets)
         if len(lists) != 1:
             raise ComponentError("holds exactly one list")
-        return lists[0].items
+        return tuple(item.check(*known, inner=inner, images=images) for item in lists[0].items)
 
-    def table(self) -> Table:
-        """The component's one table."""
+    def table(self, *known: str, inner: Sequence[str] = (), images: bool = False) -> Table:
+        """The component's one table, its cells holding only what Item.check() lets through."""
         tables = self.all(Table)
         if len(tables) != 1:
             raise ComponentError("holds exactly one table")
+        for row in (tables[0].header, *tables[0].rows):
+            for cell in row:
+                cell.check(*known, inner=inner, images=images)
         return tables[0]
 
-    def runs(self) -> tuple[Run, ...]:
-        """All plain paragraphs as one text."""
+    def runs(self, *known: str) -> tuple[Run, ...]:
+        """All plain paragraphs as one text, which only *known* marks and attributes may mark."""
         out: list[Run] = []
         for prose in self.all(Prose):
+            Item(prose.runs).check(*known, inner=known)
             out += [Run(" "), *prose.runs] if out else prose.runs
         return tuple(out)
 

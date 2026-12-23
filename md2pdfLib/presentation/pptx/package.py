@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from xml.sax.saxutils import quoteattr, unescape
 
@@ -12,22 +13,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     CONTENT_TYPES,
     DeckParts,
     declare_extension,
+    rels_part,
 )
 from md2pdfLib.presentation.pptx.typeset import LINK_PREFIX  # noqa: E402
 
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _LINK_RE = re.compile(rf'r:id="{LINK_PREFIX}([^"]*)"')
 _REL_ID_RE = re.compile(r'\bId="rIdBrand(\d+)"')
-
-
-def rels_part(slide: str) -> str:
-    """The relationships part of slide part *slide*."""
-    folder, name = slide.rsplit("/", 1)
-    return f"{folder}/_rels/{name}.rels"
+SLIDE_JUMP = "ppaction://hlinksldjump"
+_PRESENTATION = "ppt/presentation.xml"
 
 
 def relate(parts: DeckParts, slide: str, kind: str, target: str, *, external: bool = False) -> str:
@@ -44,14 +43,41 @@ def relate(parts: DeckParts, slide: str, kind: str, target: str, *, external: bo
     return rel_id
 
 
-def relate_links(parts: DeckParts, slide: str, xml: str) -> str:
-    """*xml* with a relationship for every web address that typeset.py wrote into it."""
+def relate_links(parts: DeckParts, slide: str, xml: str, anchors: Mapping[str, str]) -> str:
+    """*xml* with a relationship for every address that typeset.py wrote into it.
+
+    *anchors* names the slide file behind each ``#heading``.
+    """
 
     def related(match: re.Match[str]) -> str:
         url = unescape(match.group(1), {"&quot;": '"'})
-        return f'r:id="{relate(parts, slide, "hyperlink", url, external=True)}"'
+        if not url.startswith("#"):
+            return f'r:id="{relate(parts, slide, "hyperlink", url, external=True)}"'
+        if url[1:] not in anchors:
+            raise ComponentError(f"no slide has the heading that the link {url} names")
+        rel_id = relate(parts, slide, "slide", anchors[url[1:]])
+        return f'r:id="{rel_id}" action="{SLIDE_JUMP}"'
 
     return _LINK_RE.sub(related, xml)
+
+
+def drop_slide(parts: DeckParts, slide: str) -> None:
+    """Take *slide* and every mention of it out of the deck."""
+    target = f"slides/{slide.rsplit('/', 1)[-1]}"
+    rels = parts.read(rels_part(_PRESENTATION))
+    relation = re.search(rf'<Relationship\b[^>]*Target="{re.escape(target)}"[^>]*>', rels)
+    rel_id = re.search(r'\bId="([^"]+)"', relation.group(0)) if relation else None
+    if relation is None or rel_id is None:
+        raise ComponentError(f"the deck does not name its slide {target}")
+    entry = rf'<p:sldId\b[^>]*r:id="{re.escape(rel_id.group(1))}"[^>]*>'
+    override = rf'<Override\b[^>]*PartName="/{re.escape(slide)}"[^>]*>'
+    for part, text in (
+        (rels_part(_PRESENTATION), rels.replace(relation.group(0), "")),
+        (_PRESENTATION, re.sub(entry, "", parts.read(_PRESENTATION))),
+        (CONTENT_TYPES, re.sub(override, "", parts.read(CONTENT_TYPES))),
+    ):
+        parts.added[part] = text.encode()
+    parts.removed |= {slide, rels_part(slide)}
 
 
 def declare_default(parts: DeckParts, extension: str, mime: str) -> None:

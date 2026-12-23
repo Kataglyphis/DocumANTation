@@ -15,8 +15,8 @@ from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError, Drawn, group  # noqa: E402
 from md2pdfLib.presentation.pptx.geometry import Box, down  # noqa: E402
 from md2pdfLib.presentation.pptx.points import (  # noqa: E402
-    CARD_MARKS,
     COLUMN_GAP,
+    TEXT_MARKS,
     cell,
     default_columns,
 )
@@ -26,6 +26,7 @@ from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Style,
     body_style,
     largest,
+    small_text,
     text_box,
     text_height,
     wrap,
@@ -37,7 +38,7 @@ ROW_GAP = down(0.05)
 
 
 def _paragraphs(item: Item, tone: Tone, number: int, size: int) -> list[Paragraph]:
-    color = cell(item, tone, *CARD_MARKS).tone.strong
+    color = cell(item, tone).tone.strong
     head = Style(number, color, bold=True, pitch=1.1)
     return [Paragraph(item.head, head), Paragraph(item.body, body_style(tone, size))]
 
@@ -46,8 +47,8 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     """One number per column, all at the size at which the longest fits on one line."""
     spec.holds(Bullets)
     spec.takes("columns")
-    items = spec.items()
-    columns = int(spec.number("columns", default_columns(len(items))))
+    items = spec.items(*TEXT_MARKS)
+    columns = spec.count("columns", default_columns(len(items)))
     rows = [items[at : at + columns] for at in range(0, len(items), columns)]
     boxes = box.columns([1] * columns, COLUMN_GAP)
     cx = boxes[0].cx
@@ -86,4 +87,5 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
         ]
         y += cy + ROW_GAP
     used = y - ROW_GAP - box.y
-    return Drawn([group("Numbers", box._replace(cy=used), shapes)], used)
+    numbers = group("Numbers", box._replace(cy=used), shapes)
+    return Drawn([numbers], used, notes=small_text(size))

@@ -8,6 +8,9 @@ for name in ([[
 ]]):gmatch("%a+") do KINDS[name] = true end
 
 local SLIDE_KEYS = { alt = 1, figure = 1, focus = 1, layout = 1, line = 1, picture = 1, tone = 1 }
+-- Pandoc itself reads these from a slide's heading.
+local PANDOC_KEYS = { ["background-image"] = 1 }
+local PANDOC_CLASSES = { incremental = 1, nonincremental = 1, unlisted = 1, unnumbered = 1 }
 
 local function fail(where, message)
   error("components.lua: " .. where .. ": " .. message, 0)
@@ -94,6 +97,9 @@ local function item(where, blocks)
 end
 
 local function table_block(where, el)
+  if #el.caption.long > 0 then
+    fail(where, "a table has no caption here; use title= on a chart, or ::: source")
+  end
   local simple = pandoc.utils.to_simple_table(el)
   local function cells(row)
     return pandoc.List(row):map(function(cell) return item(where, cell) end)
@@ -165,15 +171,22 @@ local function marker(spec)
     .. '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>')
 end
 
--- A section slide has no content area, so the title carries its slide's attributes as a comment.
+-- A section slide has no content area, so the title carries its slide's attributes as a comment,
+-- and its identifier, which is how a link in a component finds the slide.
 local function slide_marker(header)
-  local attrs = attributes(header)
-  if header.level > 2 or not next(attrs) then return nil end
-  for key in pairs(attrs) do
-    if not SLIDE_KEYS[key] then
-      fail("slide '" .. pandoc.utils.stringify(header) .. "'", "unknown attribute " .. key)
+  local attrs, where = {}, "slide '" .. pandoc.utils.stringify(header) .. "'"
+  for key, value in pairs(attributes(header)) do
+    if header.level > 2 then
+      fail(where, "only a slide's own heading takes attributes, not " .. key)
+    elseif SLIDE_KEYS[key] then attrs[key] = value
+    elseif not PANDOC_KEYS[key] then fail(where, "unknown attribute " .. key)
     end
   end
+  for _, class in ipairs(header.classes) do
+    if not PANDOC_CLASSES[class] then fail(where, "unknown class ." .. class) end
+  end
+  if header.level > 2 or (header.identifier == "" and not next(attrs)) then return nil end
+  attrs.id = header.identifier
   -- An XML comment must not hold two hyphens in a row.
   local json = pandoc.json.encode(attrs):gsub("%-", "\\u002d")
   header.content:insert(pandoc.RawInline("openxml", "<!--Brand Slide " .. json .. "-->"))

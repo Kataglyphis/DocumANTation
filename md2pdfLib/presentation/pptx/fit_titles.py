@@ -13,10 +13,23 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.deck_info import slide_text  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
-from md2pdfLib.presentation.pptx.geometry import LEFT, WIDTH, Box, down  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
+    CONTENT_BOTTOM,
+    LEFT,
+    WIDTH,
+    Box,
+    down,
+)
 from md2pdfLib.presentation.pptx.pptx_common import TXBODY_RE, sized_runs  # noqa: E402
 from md2pdfLib.presentation.pptx.slide_xml import place, recolor, refill  # noqa: E402
-from md2pdfLib.presentation.pptx.typeset import NATURAL_PITCH, Style, wrap  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    NATURAL_PITCH,
+    Paragraph,
+    Style,
+    as_runs,
+    settled,
+    wrap,
+)
 
 SHORT_TITLE = 34
 # make_reference.py writes this pitch into the master's title style.
@@ -44,6 +57,8 @@ _SIZES = (
 )
 _SHORT = TitleSize(3600, 1, 0.136, 0.20)
 NO_TITLE_TOP = 0.08
+# make_reference.py starts plain text and pictures here, under a title on one line.
+PLAIN_TOP = down(0.20)
 
 
 def title_style(size: int) -> Style:
@@ -74,8 +89,10 @@ def set_title(sp: str, setting: TitleSize, color: str = "") -> str:
     body = TXBODY_RE.search(sp)
     if body is None:
         return sp
-    text = sized_runs(body.group(2), setting.size)
-    return place(refill(sp, recolor(text, color) if color else text), title_box(setting))
+    runs = sized_runs(body.group(2), setting.size)
+    title = Paragraph(as_runs(slide_text(sp)), title_style(setting.size))
+    box = title_box(setting)._replace(cx=settled([title], WIDTH))
+    return place(refill(sp, recolor(runs, color) if color else runs), box)
 
 
 def fit_title(xml: str, sp: str | None, color: str = "") -> str:
@@ -89,3 +106,9 @@ def content_top(sp: str | None) -> int:
     """The y at which the content of a slide with title placeholder *sp* starts."""
     text = slide_text(sp).strip() if sp else ""
     return down(title_size(text).top if text else NO_TITLE_TOP)
+
+
+def below_title(box: Box, sp: str | None) -> Box:
+    """Layout box *box*, lower when title placeholder *sp* takes a second line."""
+    y = box.y + max(0, content_top(sp) - PLAIN_TOP)
+    return box._replace(y=y, cy=min(box.cy, max(box.bottom, CONTENT_BOTTOM) - y))

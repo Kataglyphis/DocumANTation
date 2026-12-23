@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.deck_info import SECTION_LAYOUT, TITLE_LAYOUT  # noqa: E402
 from md2pdfLib.presentation.pptx.fit_titles import (  # noqa: E402
+    PLAIN_TOP,
     TITLE_PITCH,
     TITLE_SIZE,
     title_box,
@@ -51,8 +52,6 @@ from md2pdfLib.presentation.pptx.slide_xml import place, set_background  # noqa:
 from md2pdfLib.presentation.pptx.tones import TONES, theme_colors  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import NATURAL_PITCH  # noqa: E402
 
-# Text and pictures that no component places start here, clear of a title on two lines.
-PLAIN_TOP = down(0.20)
 _HALF_CX = across(0.42)
 _RIGHT_HALF = across(0.52)
 _HEAD_CY = down(0.07)

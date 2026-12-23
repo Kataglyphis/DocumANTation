@@ -11,12 +11,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from md2pdfLib.presentation.pptx.drawing import group, rectangle, stroke  # noqa: E402
-from md2pdfLib.presentation.pptx.geometry import SLIDE, Box, points  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import SLIDE, Box, around, points  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import ACCENT, INK, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
     Paragraph,
     Style,
     as_runs,
+    fit,
     measure,
     text_box,
 )
@@ -41,6 +42,7 @@ def detector_frame(frame: Box, tag: str = "", *, size: int = TAG_SIZE, bounds: B
     shapes = [rectangle(name, frame.inset(points(LINE_WIDTH / 2)), line=stroke(ACCENT, LINE_WIDTH))]
     if not tag:
         return shapes[0]
+    size = fit(tag, Style(size, INK, bold=True), bounds.cx - 2 * TAG_PADDING, smallest=1000).size
     box = tag_box(frame, tag, size, bounds)
     # The tag reaches into the line, or a hairline shows between the two.
     plate = box._replace(cy=box.cy + points(1))
@@ -49,7 +51,4 @@ def detector_frame(frame: Box, tag: str = "", *, size: int = TAG_SIZE, bounds: B
         rectangle(f"Tag {tag}", plate, fill(ACCENT)),
         text_box(f"Name {tag}", box, [label], align="ctr", anchor="ctr", wrapped=False),
     ]
-    top = min(frame.y, box.y)
-    left = min(frame.x, box.x)
-    outer = Box(left, top, max(frame.right, box.right) - left, frame.bottom - top)
-    return group(name, outer, shapes, alt=f"Frame around {tag}")
+    return group(name, around(frame, box), shapes, alt=f"Frame around {tag}")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 # Import as a package module even when run by path; see fit_titles.py.
@@ -13,8 +13,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx import source  # noqa: E402
 from md2pdfLib.presentation.pptx.components import draw, draw_stack, take_markers  # noqa: E402
+from md2pdfLib.presentation.pptx.content import Spec  # noqa: E402
 from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
-from md2pdfLib.presentation.pptx.deck_info import Deck, named_tone, title_shape  # noqa: E402
+from md2pdfLib.presentation.pptx.deck_info import (  # noqa: E402
+    Deck,
+    named_tone,
+    slide_title,
+    title_shape,
+)
 from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
     SHAPE_ID,
     ComponentError,
@@ -24,6 +30,7 @@ from md2pdfLib.presentation.pptx.fit_titles import content_top, fit_title  # noq
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     CONTENT_BOTTOM,
     FOOT_BASELINE,
+    GAP,
     LEFT,
     RIGHT,
     SLIDE,
@@ -32,9 +39,13 @@ from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     across,
     down,
 )
+from md2pdfLib.presentation.pptx.plain_layout import (  # noqa: E402
+    COLUMN_LAYOUTS,
+    set_plain_slide,
+)
 from md2pdfLib.presentation.pptx.plain_text import (  # noqa: E402
     pin_lead,
-    set_plain_text,
+    set_inline_code,
     two_columns,
 )
 from md2pdfLib.presentation.pptx.pptx_common import DeckParts, shape  # noqa: E402
@@ -43,11 +54,13 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
     lay_on_top,
     set_background,
 )
+from md2pdfLib.presentation.pptx.style_code import CODE_BOX_NAME  # noqa: E402
 from md2pdfLib.presentation.pptx.title_slide import AUTHOR_BASELINE, credit_line  # noqa: E402
 from md2pdfLib.presentation.pptx.tones import Tone, fill  # noqa: E402
 from md2pdfLib.presentation.pptx.typeset import Style, body_properties  # noqa: E402
 
 LAYOUTS = ("closing",)
+LEAD_GAP = down(0.035)
 # A fixed field GUID: any stable value is valid; viewers re-evaluate the field.
 _SLDNUM_FLD_ID = "{93BE9E90-0A5C-4E0B-BA7A-1EDB98A1C7DE}"
 
@@ -73,33 +86,71 @@ def page_number(tone: Tone) -> str:
     )
 
 
-def _draw_components(xml: str, context: Context, region: Box) -> tuple[str, Drawn]:
-    """The slide without its markers, and everything that stands for them."""
-    xml, specs = take_markers(xml)
+def _split_source(specs: Sequence[Spec]) -> tuple[Spec | None, list[Spec]]:
+    """The slide's source line, if it has one, and the other components."""
     sources = [spec for spec in specs if spec.kind == "source"]
-    main = [spec for spec in specs if spec.kind != "source"]
     if len(sources) > 1:
         raise ComponentError("a slide has one ::: source")
-    if sources:
-        top = source.source_top(sources[0], context.tone)
+    return sources[0] if sources else None, [spec for spec in specs if spec.kind != "source"]
+
+
+def _refuse_covered(xml: str, context: Context) -> None:
+    """Refuse what pandoc has already placed where the components of the slide will stand."""
+    if any(mark in xml for mark in ("<p:pic>", "<p:graphicFrame>", CODE_BOX_NAME)):
+        raise ComponentError(
+            "a picture, a table or code cannot stand beside a component; "
+            "use ::: photo or ::: table, or a slide of its own"
+        )
+    if context.parts.layout_name(context.slide) in COLUMN_LAYOUTS:
+        raise ComponentError("a component cannot stand in columns; use ::: row")
+
+
+def _draw_stack(
+    xml: str, specs: Sequence[Spec], context: Context, region: Box
+) -> tuple[str, Drawn]:
+    """The slide's own text and its components under it."""
+    _refuse_covered(xml, context)
+    pinned, rest = pin_lead(xml, region, LEAD_GAP)
+    try:
+        return pinned, draw_stack(specs, rest, context)
+    except ComponentError:
+        if rest == region:
+            raise
+        # A full slide does with less room under its text.
+        pinned, rest = pin_lead(xml, region, GAP)
+        return pinned, draw_stack(specs, rest, context)
+
+
+def _draw_body(xml: str, context: Context, region: Box) -> tuple[str, Drawn]:
+    """What stands between the title and the foot: the components, or the slide's plain text."""
+    xml, specs = take_markers(xml)
+    sourced, main = _split_source(specs)
+    if sourced:
+        top = source.source_top(sourced, context.tone)
         region = region._replace(cy=min(region.bottom, top - down(0.02)) - region.y)
-    if not main:
-        drawn = Drawn([], 0)
-        xml = set_plain_text(xml, context.parts, context.slide, context.tone)
+    if main:
+        xml, drawn = _draw_stack(xml, main, context, region)
     else:
-        xml, region = pin_lead(xml, region)
-        drawn = draw_stack(main, region, context)
-    foot = context.on(drawn.foot or context.tone)
-    lines = [shape for spec in sources for shape in draw(spec, SLIDE, foot).shapes]
+        xml = set_plain_slide(xml, context, region)
+        drawn = Drawn([], 0)
+    lines = _source_line(sourced, context.on(drawn.foot or context.tone))
     return xml, drawn._replace(shapes=[*drawn.shapes, *lines])
 
 
-def _close(xml: str, deck: Deck, region: Box) -> str:
+def _source_line(spec: Spec | None, context: Context) -> list[str]:
+    return draw(spec, SLIDE, context).shapes if spec else []
+
+
+def _close(xml: str, context: Context, deck: Deck, region: Box) -> tuple[str, Drawn]:
     """The closing slide's links in two columns, the author and the date under them."""
+    xml, specs = take_markers(xml)
+    sourced, others = _split_source(specs)
+    if others:
+        raise ComponentError(f"layout=closing holds a list, not ::: {others[0].kind}")
     region = region._replace(cy=down(AUTHOR_BASELINE - 0.08) - region.y)
-    date = deck.meta.get("date", "")
-    credits = credit_line(LEFT, down(AUTHOR_BASELINE), deck.meta.get("author", ""), date)
-    return lay_on_top(two_columns(xml, region), credits)
+    author, date = deck.meta.get("author", ""), deck.meta.get("date", "")
+    credits = credit_line(LEFT, down(AUTHOR_BASELINE), WIDTH, author, date)
+    return two_columns(xml, region), Drawn([*credits, *_source_line(sourced, context)], 0)
 
 
 def draw_content(
@@ -112,17 +163,21 @@ def draw_content(
     if layout and layout not in LAYOUTS:
         raise ComponentError(f"layout={layout} is unknown; use {' or '.join(LAYOUTS)}")
     tone = named_tone(attrs, "night" if layout == "closing" else "white")
+    xml = set_inline_code(xml, tone.figure)
     title = title_shape(xml)
     top = content_top(title)
     region = Box(LEFT, top, WIDTH, CONTENT_BOTTOM - top)
+    context = Context(parts, slide, tone, SLIDE, deck.folder, draw)
     if layout == "closing":
         if not tone.dark:
             raise ComponentError("layout=closing needs tone=night or tone=deep")
-        xml, drawn = _close(xml, deck, region), Drawn([], 0)
+        xml, drawn = _close(xml, context, deck, region)
     else:
-        context = Context(parts, slide, tone, SLIDE, deck.folder, draw)
-        xml, drawn = _draw_components(xml, context, region)
+        xml, drawn = _draw_body(xml, context, region)
+    for note in drawn.notes:
+        print(f"Note: slide '{slide_title(xml)}': {note}", file=sys.stderr)
     xml = fit_title(xml, title, drawn.title)
     xml = lay_behind(xml, drawn.behind)
     xml = lay_on_top(xml, [*drawn.shapes, page_number(drawn.page or drawn.foot or tone)])
-    return xml if tone.name == "white" else set_background(xml, tone)
+    # A white slide keeps the background picture that pandoc may have given it.
+    return xml if tone.name == "white" else set_background(xml, tone, keep="tone" not in attrs)

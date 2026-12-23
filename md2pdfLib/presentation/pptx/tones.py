@@ -39,6 +39,7 @@ MINT = _LIGHT["line"]
 FOREST = _DARK["sky_horizon"]
 SLATE = _DARK["line"]
 MOSS = _DARK["tint"]
+PINE = _DARK["sky_zenith"]
 
 # The brand palette behind each Office theme slot; accent1 drives new shapes.
 SLOT_COLORS = {
@@ -115,8 +116,8 @@ TONES = {
     tone.name: tone
     for tone in (
         Tone("white", WHITE, INK, MUTED, INK, MUTED, DEEP, DEEP, DEEP, MUTED, MINT, GOLD, SOFT),
-        Tone("soft", SOFT, INK, MUTED, INK, MUTED, DEEP, DEEP, DEEP, MUTED, MINT, GOLD, WHITE),
-        Tone("accent", ACCENT, INK, INK, INK, INK, DEEP, DEEP, DEEP, MUTED, STRONG, INK, SOFT),
+        Tone("soft", SOFT, INK, MUTED, INK, MUTED, DEEP, DEEP, DEEP, MUTED, MIST, GOLD, WHITE),
+        Tone("accent", ACCENT, INK, INK, INK, INK, DEEP, DEEP, DEEP, MUTED, STRONG, INK, STRONG),
         Tone(
             "deep",
             DEEP,
@@ -128,7 +129,7 @@ TONES = {
             ACCENT,
             WHITE,
             MIST,
-            FOREST,
+            PINE,
             GOLD,
             FOREST,
             dark=True,

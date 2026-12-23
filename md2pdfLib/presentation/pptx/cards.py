@@ -28,6 +28,6 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
     """Cards on a grid of ``columns``."""
     spec.holds(Bullets)
     spec.takes("columns")
-    cells = [cell(item, context.tone, *CARD_MARKS) for item in spec.items()]
-    columns = int(spec.number("columns", default_columns(len(cells))))
-    return draw_grid("Cards", cells, columns, box, smallest=SIZE_MIN)
+    cells = [cell(item, context.tone) for item in spec.items(*CARD_MARKS)]
+    columns = spec.count("columns", default_columns(len(cells)))
+    return draw_grid("Cards", cells, columns, box, smallest=SIZE_MIN, alone=context.full)

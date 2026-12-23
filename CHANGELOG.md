@@ -18,8 +18,11 @@
   a contents slide with one frame per slide, section slides with a number, a sentence and a picture, and a closing
   slide for links. `cards` lost their boxes, tables their filled head and content slides their rule and grey bar. A
   deck written before gets the look without a change.
-- A deck's headings take attributes such as `{tone=night}`, and `points` sets text with one large lead. An unknown
-  attribute or mark now stops the build. Slide titles are no longer numbered.
+- A deck's headings take attributes such as `{tone=night}`, and `points` sets text with one large lead. Slide titles are
+  no longer numbered. An unknown attribute, class or mark now stops the build, and so does anything that would be lost,
+  covered or run off a slide. The build log names a slide whose text got small.
+- Plain tables, pictures and code of a deck follow the same grid and look as its components. A link to a heading jumps
+  to that slide.
 - Fix the PowerPoint decks' content types. A title image had none, so strict readers such as python-pptx refused the
   file. The strict build now fails on a part without a content type.
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL

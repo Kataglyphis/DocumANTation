@@ -14,7 +14,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT  # noqa: E402
+from md2pdfLib.presentation.pptx.deck_info import slide_title, title_shape  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
+from md2pdfLib.presentation.pptx.fit_titles import below_title  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import EMU_PER_POINT, Box  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     MD2PDF_ROOT,
     SP_RE,
@@ -30,6 +33,7 @@ from md2pdfLib.presentation.pptx.pptx_common import (  # noqa: E402
     shape,
     sized_runs,
 )
+from md2pdfLib.presentation.pptx.slide_xml import place  # noqa: E402
 
 # The file presets.pptx passes as --syntax-highlighting, so box fill and text always agree.
 SLIDE_HIGHLIGHT_THEME = MD2PDF_ROOT / "themes" / "pygments.theme"
@@ -62,7 +66,7 @@ BODY_SIZE_DEFAULT = 2400
 # Far above pandoc's ids and clear of finalize_deck.py's slide numbers at 9500.
 _SHAPE_ID_BASE = 9600
 # Also marks an already-boxed block, so a second run does not box the boxes.
-_CODE_BOX_NAME = "Brand Code Block"
+CODE_BOX_NAME = "Brand Code Block"
 _P_RE = re.compile(r"<a:p>.*?</a:p>|<a:p/>", re.S)
 _RUN_RE = re.compile(r"<a:r>.*?</a:r>", re.S)
 _PPR_RE = re.compile(r"<a:pPr\b((?:[^>\"]|\"[^\"]*\")*?)(?:/>|>.*?</a:pPr>)", re.S)
@@ -93,6 +97,12 @@ def mono_font() -> str:
 def mono_run_re(mono: str) -> re.Pattern[str]:
     """Matches a run's mono typeface, however the writer spaced the empty tag."""
     return re.compile(rf'<a:latin\s+typeface="{re.escape(mono)}"\s*/>')
+
+
+def _fixed_pitch(fragment: str) -> str:
+    """*fragment* with its mono font described, so a viewer without it picks another mono font."""
+    named = f'<a:latin typeface="{mono_font()}" pitchFamily="49" charset="0"/>'
+    return mono_run_re(mono_font()).sub(named, fragment)
 
 
 def is_code_paragraph(paragraph: str, mono: re.Pattern[str]) -> bool:
@@ -126,7 +136,7 @@ def wrapped_line_count(lines: list[str], size: int, usable_cx: int) -> int:
 
 
 def fit_code_size(lines: list[str], cx: int, cy: int) -> tuple[int, int]:
-    """(font size, rendered lines) of the largest fit, else the floor: overflow beats unreadable."""
+    """(font size, rendered lines) of the largest fit, else of the floor, which may not fit."""
     usable_cx = cx - BOX_CHROME_EMU
     usable_cy = cy - BOX_CHROME_EMU
     count = 0
@@ -183,7 +193,7 @@ def code_shape(
     )
     return shape(
         shape_id=shape_id,
-        name=f"{_CODE_BOX_NAME} {shape_id}",
+        name=f"{CODE_BOX_NAME} {shape_id}",
         x=x,
         y=y,
         cx=cx,
@@ -196,7 +206,7 @@ def code_shape(
         ),
         cnv_sp_pr='<p:cNvSpPr txBox="1"/>',
         body_pr=body_pr,
-        body=_code_paragraph_runs(paragraph, size),
+        body=_fixed_pitch(_code_paragraph_runs(paragraph, size)),
     )
 
 
@@ -244,7 +254,7 @@ def style_slide(
     body_size = body_text_size(master_xml)
     for sp in SP_RE.findall(xml):
         body = TXBODY_RE.search(sp)
-        if body is None or _CODE_BOX_NAME in sp:
+        if body is None or CODE_BOX_NAME in sp:
             continue
         code: list[str] = []
         prose: list[str] = []
@@ -255,13 +265,14 @@ def style_slide(
         geometry = placeholder_box(sp, layout_xml, master_xml)
         if geometry is None:
             continue
-        x, y, cx, cy = geometry
+        box = below_title(Box(*geometry), title_shape(xml))
+        x, y, cx, cy = box
 
         # Boxes stack below all remaining prose, so code between two paragraphs lands under both.
         top = y + (prose_height(prose, body_size, cx) + BOX_GAP_EMU if prose else 0)
         available = y + cy - top - BOX_GAP_EMU * (len(code) - 1)
         if available <= 0:
-            continue
+            raise CodeStyleError("the text leaves no room for the code; split the slide")
 
         # Room in proportion to length, so one long block cannot starve a short one.
         blocks = [code_lines(paragraph) for paragraph in code]
@@ -271,7 +282,12 @@ def style_slide(
         for paragraph, lines in zip(code, blocks, strict=True):
             allotted = int(available * len(lines) / total_lines)
             size, rendered = fit_code_size(lines, cx, allotted)
-            height = min(box_height(rendered, size), allotted)
+            height = box_height(rendered, size)
+            if height > allotted:
+                raise CodeStyleError(
+                    f"{rendered} lines of code do not fit at {CODE_SIZE_MIN / 100:g} pt; "
+                    "split the slide"
+                )
             shapes.append(code_shape(shape_id, paragraph, size, x, cursor, cx, height, fill))
             shape_id += 1
             cursor += height + BOX_GAP_EMU
@@ -282,6 +298,8 @@ def style_slide(
         if not _P_RE.search(stripped):
             stripped += "<a:p/>"
         new_sp = sp[: body.start(2)] + stripped + sp[body.end(2) :]
+        if box != Box(*geometry):
+            new_sp = place(new_sp, box)
         result = result.replace(sp, new_sp, 1)
         result = _append_shapes(result, shapes)
     return result if shape_id > _SHAPE_ID_BASE else None
@@ -298,7 +316,10 @@ def style_code_blocks(deck: Path) -> int:
         master_xml = parts.master()
         if not master_xml:
             raise CodeStyleError(f"{deck} has code slides but no slide master.")
-        return style_slide(xml, parts.layout(name), master_xml, mono, fill)
+        try:
+            return style_slide(xml, parts.layout(name), master_xml, mono, fill)
+        except (CodeStyleError, ComponentError) as exc:
+            raise CodeStyleError(f"slide '{slide_title(xml)}': {exc}") from exc
 
     return edit_slides(deck, transform)
 

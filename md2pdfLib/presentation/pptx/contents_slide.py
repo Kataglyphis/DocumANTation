@@ -15,8 +15,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from md2pdfLib.presentation.pptx.deck_info import Chapter, Deck, title_shape  # noqa: E402
 from md2pdfLib.presentation.pptx.drawing import ComponentError  # noqa: E402
-from md2pdfLib.presentation.pptx.geometry import RIGHT, Box, across, down  # noqa: E402
-from md2pdfLib.presentation.pptx.package import relate  # noqa: E402
+from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
+    EMU_PER_POINT,
+    RIGHT,
+    Box,
+    across,
+    down,
+)
+from md2pdfLib.presentation.pptx.package import SLIDE_JUMP, relate  # noqa: E402
 from md2pdfLib.presentation.pptx.paths import freeform  # noqa: E402
 from md2pdfLib.presentation.pptx.pptx_common import DeckParts  # noqa: E402
 from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
@@ -26,28 +32,31 @@ from md2pdfLib.presentation.pptx.slide_xml import (  # noqa: E402
     replace_shapes,
     set_background,
 )
-from md2pdfLib.presentation.pptx.tones import TONES, fill  # noqa: E402
-from md2pdfLib.presentation.pptx.typeset import Style, largest, measure, text_at  # noqa: E402
+from md2pdfLib.presentation.pptx.tones import TONES, Tone, fill  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    Style,
+    fit,
+    largest,
+    measure,
+    text_at,
+)
 
-TITLE_SIZE = 4400
+TITLE_MAX, TITLE_MIN = 4400, 2200
+TITLE_X, TITLE_END, TITLE_BASELINE = 0.0575, 0.6375, 0.156
 FIRST_ROW, LAST_ROW, PITCH_MAX = 0.273, 0.91, 0.12
+# The smallest pitch, in lines of the name, at which two rows do not touch.
+ROW_LINES = 1.1
 NUMBER_X, NAME_X = 0.06, 0.101
 NAME_MAX, NAME_MIN = 1900, 1400
-FRAMES_X, FRAMES_END = 0.6625, 0.885
+FRAMES_X, FRAMES_END = 0.6625, 0.90
 FRAME_CX, FRAME_CY, FRAME_PITCH = 0.0219, 0.0222, 0.0256
-_LINK_RE = re.compile(r'action="ppaction://hlinksldjump"')
 
 
-def is_contents(xml: str, chapters: tuple[Chapter, ...]) -> bool:
-    """Whether pandoc wrote this slide for ``--toc``: every chapter is a link to a slide."""
-    return bool(chapters) and len(_LINK_RE.findall(xml)) >= len(chapters)
-
-
-def _frames(chapter: Chapter, baseline: int) -> list[str]:
-    """The chapter's slides as small frames, the section slide in white."""
+def _frames(chapter: Chapter, baseline: int, pitch: float) -> list[str]:
+    """The chapter's slides as small frames *pitch* apart, the section slide in white."""
     tone = TONES["deep"]
-    pitch = min(FRAME_PITCH, (FRAMES_END - FRAMES_X) / chapter.slides)
-    cx, cy = across(pitch * FRAME_CX / FRAME_PITCH), down(FRAME_CY)
+    scale = pitch / FRAME_PITCH
+    cx, cy = across(scale * FRAME_CX), down(scale * FRAME_CY)
     x, y = across(FRAMES_X), baseline - cy - down(0.004)
     first = freeform("Section slide", Box(x, y, cx, cy), "M0 0H1V1H0Z", (1, 1), fill(tone.title))
     count = chapter.slides - 1
@@ -63,9 +72,40 @@ def _frames(chapter: Chapter, baseline: int) -> list[str]:
 def _name(chapter: Chapter, baseline: int, style: Style, parts: DeckParts, slide: str) -> str:
     """The chapter's name; the whole shape is the link, so the text gets no underline."""
     rel_id = relate(parts, slide, "slide", f"slide{chapter.start}.xml")
-    jump = f'<a:hlinkClick r:id="{rel_id}" action="ppaction://hlinksldjump"/>'
+    jump = f'<a:hlinkClick r:id="{rel_id}" action="{SLIDE_JUMP}"/>'
     text = text_at(f"Chapter {chapter.number}", across(NAME_X), baseline, chapter.title, style)
     return re.sub(r"(<p:cNvPr\b[^>]*?)/>", rf"\1>{jump}</p:cNvPr>", text, count=1)
+
+
+def _title(sp: str, name: str, tone: Tone) -> str:
+    """The title placeholder with *name* on one line."""
+    style = Style(TITLE_MAX, tone.title, bold=True, pitch=1.1)
+    room = across(TITLE_END - TITLE_X)
+    style = fit(name, style, room, smallest=TITLE_MIN)
+    run = f'<a:r><a:rPr lang="en-US" sz="{style.size}"/><a:t>{escape(name)}</a:t></a:r>'
+    body = f"<a:bodyPr/><a:lstStyle/><a:p>{recolor(run, tone.title)}</a:p>"
+    top = down(TITLE_BASELINE) - style.ascent
+    # Wider than its text may be, so no renderer breaks the line.
+    return place(refill(sp, body), Box(across(TITLE_X), top, round(room * 1.03), style.line * 2))
+
+
+def _name_style(chapters: tuple[Chapter, ...], pitch: int, tone: Tone) -> Style:
+    """The largest style in which every name stays off the frames and off the next row."""
+    style = Style(NAME_MAX, tone.title, bold=True)
+    room = across(FRAMES_X - NAME_X - 0.01)
+
+    def fits(size: int) -> bool:
+        at = style.at(size)
+        high = round(ROW_LINES * size / 100 * EMU_PER_POINT)
+        return high <= pitch and all(measure(each.title, at) <= room for each in chapters)
+
+    size = largest(NAME_MAX, NAME_MIN, fits)
+    if size is not None:
+        return style.at(size)
+    if pitch < round(ROW_LINES * NAME_MIN / 100 * EMU_PER_POINT):
+        raise ComponentError(f"{len(chapters)} chapters do not fit; join some of them")
+    longest = max(chapters, key=lambda chapter: measure(chapter.title, style)).title
+    raise ComponentError(f"the chapter name '{longest}' is too long for the contents slide")
 
 
 def draw_contents(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
@@ -74,40 +114,26 @@ def draw_contents(xml: str, parts: DeckParts, slide: str, deck: Deck) -> str:
     if title is None:
         raise ComponentError("the contents slide has no title")
     tone, chapters = TONES["deep"], deck.chapters
-    pitch = min(PITCH_MAX, (LAST_ROW - FIRST_ROW) / max(1, len(chapters) - 1))
-    room = across(FRAMES_X - NAME_X - 0.01)
-    style = Style(NAME_MAX, tone.title, bold=True)
-    size = largest(
-        NAME_MAX,
-        NAME_MIN,
-        lambda s: all(measure(chapter.title, style.at(s)) <= room for chapter in chapters),
-    )
-    if size is None:
-        longest = max(chapters, key=lambda chapter: len(chapter.title)).title
-        raise ComponentError(f"the chapter name '{longest}' is too long for the contents slide")
-    style = style.at(size)
-    head = Style(TITLE_SIZE, tone.title, bold=True, pitch=1.1)
-    name = deck.meta.get("toc-title", "Contents")
-    run = f'<a:r><a:rPr lang="en-US" sz="{TITLE_SIZE}"/><a:t>{escape(name)}</a:t></a:r>'
-    placed = place(
-        refill(title, f"<a:bodyPr/><a:lstStyle/><a:p>{recolor(run, tone.title)}</a:p>"),
-        Box(across(0.0575), down(0.156) - head.ascent, across(0.58), round(head.line * 1.1)),
-    )
-    small = Style(1200, tone.muted)
+    pitch = down(min(PITCH_MAX, (LAST_ROW - FIRST_ROW) / max(1, len(chapters) - 1)))
+    style = _name_style(chapters, pitch, tone)
+    # One pitch for all rows, so that equal chapters look equal.
+    most = max(chapter.slides for chapter in chapters)
+    step = min(FRAME_PITCH, (FRAMES_END - FRAMES_X) / most)
+    key, small = "One frame is one slide", Style(1200, tone.muted)
     shapes = [
-        placed,
-        text_at("Key", across(FRAMES_X), down(0.156), "One frame is one slide", small),
+        _title(title, deck.meta.get("toc-title", "Contents"), tone),
+        text_at("Key", across(FRAMES_X), down(TITLE_BASELINE), key, small),
     ]
     for row, chapter in enumerate(chapters):
-        baseline = down(FIRST_ROW + row * pitch)
+        baseline = down(FIRST_ROW) + row * pitch
         number = replace(style, color=tone.figure)
-        page = Style(min(size, 1400), tone.muted)
+        page = Style(min(style.size, 1400), tone.muted)
         shapes += [
             text_at(
                 f"Number {chapter.number}", across(NUMBER_X), baseline, str(chapter.number), number
             ),
             _name(chapter, baseline, style, parts, slide),
-            *_frames(chapter, baseline),
+            *_frames(chapter, baseline, step),
             text_at(f"Page {chapter.number}", RIGHT, baseline, str(chapter.start), page, align="r"),
         ]
     return set_background(replace_shapes(xml, shapes), tone)

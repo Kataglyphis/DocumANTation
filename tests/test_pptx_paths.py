@@ -29,6 +29,12 @@ def test_a_quarter_arc_is_one_curve_that_ends_where_it_should():
     assert end == pytest.approx((0, 1))
 
 
+@pytest.mark.parametrize(("sweep", "side"), [(1, -5), (0, 5)])
+def test_an_arc_bends_to_the_side_its_sweep_names(sweep: int, side: int):
+    _, first, _ = parse_path(f"M0 0A5 5 0 0 {sweep} 10 0")
+    assert first.points[-1] == pytest.approx((5, side))
+
+
 def test_a_full_circle_from_two_arcs_uses_four_curves():
     kinds = [s.kind for s in parse_path("M0 5A5 5 0 1 1 10 5A5 5 0 1 1 0 5Z")]
     assert kinds == ["M", "C", "C", "C", "C", "Z"]

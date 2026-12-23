@@ -34,6 +34,8 @@ class Context:
     """The deck's directory, where its pictures lie."""
     draw: Callable[[Spec, Box, Context], Drawn]
     """Draws a nested component."""
+    heading: int = 0
+    """The room that ``title=`` takes in this row, whoever has the longest one."""
 
     @property
     def full(self) -> bool:
@@ -46,7 +48,11 @@ class Context:
 
     def within(self, bleed: Box) -> Context:
         """The context for a child that may paint no further than *bleed*."""
-        return replace(self, bleed=bleed)
+        return replace(self, bleed=bleed, heading=0)
+
+    def headed(self, heading: int) -> Context:
+        """The context for a neighbour of components whose titles take *heading*."""
+        return replace(self, heading=heading)
 
     def picture(self, path: str) -> Picture:
         """The picture file *path*, embedded in the deck once."""
