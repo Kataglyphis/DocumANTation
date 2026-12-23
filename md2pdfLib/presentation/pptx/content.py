@@ -1,4 +1,7 @@
-"""Read what components.lua wrote about a component; see docs/deck-components.md#adding-a-component."""
+"""Read what components.lua wrote about a component.
+
+See docs/deck-components.md#adding-a-component.
+"""
 
 from __future__ import annotations
 

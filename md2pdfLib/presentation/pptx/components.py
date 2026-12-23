@@ -1,4 +1,7 @@
-"""Draw the markers components.lua leaves in a deck; see docs/deck-components.md#adding-a-component."""
+"""Draw the markers components.lua leaves in a deck.
+
+See docs/deck-components.md#adding-a-component.
+"""
 
 from __future__ import annotations
 
