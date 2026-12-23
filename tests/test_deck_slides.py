@@ -29,7 +29,7 @@ from pptx_deck import (
     write_deck,
 )
 
-from md2pdfLib.presentation.pptx import registry
+from md2pdfLib.presentation.pptx import deck_info, registry
 from md2pdfLib.presentation.pptx.content import Item, Run
 from md2pdfLib.presentation.pptx.deck_info import read_metadata, slide_text
 from md2pdfLib.presentation.pptx.drawing import ComponentError
@@ -127,6 +127,28 @@ def test_a_title_stands_close_only_when_no_letter_can_touch_the_line_below(
     title: str, lines: int, loose: bool
 ):
     assert title_spacing(title, lines) == ((1.0, 0.600) if loose else (0.907, 0.630))
+
+
+@pytest.mark.parametrize(("title", "baseline"), [("Decision", 0.630), ("Deploying", 0.600)])
+def test_a_title_with_a_descender_stands_higher(title: str, baseline: float, tmp_path: Path):
+    """Its letters would touch the subtitle."""
+    shape = _shapes(slide_xml(draw_deck(tmp_path, title_slide(title))))[0]
+    size = re.search(r'sz="(\d+)"', shape)
+    assert size
+    pitch, _ = title_spacing(title, 1)
+    style = Style(int(size.group(1)), "", bold=True, pitch=pitch)
+    assert boxes(shape)[0].y + style.ascent == pytest.approx(down(baseline), abs=2)
+
+
+def test_a_deck_without_a_deck_yml_has_todays_date(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Pandoc drops LaTeX's \\today, so the title slide it writes has no date."""
+    shared = tmp_path / "metadata.yml"
+    shared.write_text("title: T\ndate: \\today\n", encoding="utf-8")
+    monkeypatch.setattr(deck_info, "PRESENTATION_METADATA", shared)
+    path = write_deck(tmp_path / "shared.pptx", title_slide("T", "S", "Ann"))
+    draw_slides(path)
+    today = slide_text(named(slide_xml(path), "Date"))
+    assert re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, \d{4}", today)
 
 
 def test_several_authors_share_one_line_and_the_subtitle_keeps_its_words(tmp_path: Path):
@@ -252,7 +274,7 @@ def test_only_a_link_to_every_chapter_in_turn_makes_the_contents(tmp_path: Path)
 
 def test_a_contents_slide_without_a_chapter_leaves_the_deck(tmp_path: Path):
     slides = title_slide("T"), contents(), content("Only", lead="a")
-    deck = draw_deck(tmp_path, *slides, yml="toc-title: Table of Contents\n")
+    deck = draw_deck(tmp_path, *slides)
     with zipfile.ZipFile(deck) as z:
         names = z.namelist()
     assert "ppt/slides/slide2.xml" not in names
@@ -261,6 +283,16 @@ def test_a_contents_slide_without_a_chapter_leaves_the_deck(tmp_path: Path):
         assert "slides/slide2.xml" not in part(deck, name)
     assert re.findall(r'r:id="(\w+)"', part(deck, "ppt/presentation.xml")) == ["rId1", "rId3"]
     assert "Only" in slide_xml(deck, 3)
+
+
+@pytest.mark.parametrize(
+    "own",
+    [content("Questions?"), Slide("Title and Content", placeholder('idx="1"', "Questions?"))],
+    ids=["nothing but a title", "no title"],
+)
+def test_an_authors_slide_stays_in_a_deck_without_chapters(own: Slide, tmp_path: Path):
+    deck = draw_deck(tmp_path, title_slide("T"), own, content("Only", lead="a"))
+    assert "Questions?" in slide_xml(deck, 2)
 
 
 def test_the_rows_of_a_long_contents_slide_do_not_touch(tmp_path: Path):

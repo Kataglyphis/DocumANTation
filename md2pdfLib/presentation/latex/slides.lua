@@ -122,18 +122,13 @@ end
 
 -- The deck ----------------------------------------------------------------------------------------
 
-local function is_div(el, class) return el.t == "Div" and el.classes:includes(class) end
-
 -- The notes of a section slide; pandoc would give them a slide of their own.
 local function take_notes(header, body)
-  local notes, rest = body:filter(function(el) return is_div(el, "notes") end), pandoc.List()
-  for _, el in ipairs(body) do
-    if not is_div(el, "notes") then rest:insert(el) end
-  end
-  if #rest == 0 then return notes, rest end
-  if #rest == #rest:filter(function(el) return is_div(el, "source") end) then
+  if parts.lonely_source(body) then
     fail("section '" .. pandoc.utils.stringify(header) .. "'", "::: source belongs on a slide")
   end
+  local notes = body:filter(function(el) return parts.is_div(el, "notes") end)
+  if #notes == #body then return notes, pandoc.List() end
   return pandoc.List(), body
 end
 

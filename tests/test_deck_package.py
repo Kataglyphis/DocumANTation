@@ -1,4 +1,4 @@
-"""The .pptx package as a whole: no part that nothing names, in decks that real pandoc wrote."""
+"""The .pptx package as a whole: its slides and its parts, in decks that real pandoc wrote."""
 
 from __future__ import annotations
 
@@ -22,17 +22,18 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 needs_pandoc = pytest.mark.skipif(
     shutil.which("pandoc") is None, reason="needs pandoc (it lives in the image)"
 )
-Build = Callable[[str], Path]
+Build = Callable[..., Path]
 
 
 @pytest.fixture
 def build(tmp_path: Path) -> Build:
     """Build Markdown with the deck preset and finalize it."""
 
-    def run(markdown: str) -> Path:
+    def run(markdown: str, contents: str = "Contents") -> Path:
         source, yml = tmp_path / "deck.md", tmp_path / "deck.yml"
         source.write_text(markdown, encoding="utf-8")
-        yml.write_text('title: T\nsubtitle: S\ndate: ""\n', encoding="utf-8")
+        meta = f'title: T\nsubtitle: S\ndate: ""\ntoc-title: {contents}\n'
+        yml.write_text(meta, encoding="utf-8")
         config, out = deck(), tmp_path / "deck.pptx"
         config.log_file, config.extra_metadata_files = "", [str(yml)]
         reference = str(build_reference(tmp_path / "reference.pptx"))
@@ -43,6 +44,16 @@ def build(tmp_path: Path) -> Build:
         return out
 
     return run
+
+
+def _slides(path: Path) -> list[str]:
+    """The first text on every slide, in the order of the deck."""
+    order = re.findall(r'<p:sldId\b[^>]*r:id="(\w+)"', part(path, "ppt/presentation.xml"))
+    rels = part(path, "ppt/_rels/presentation.xml.rels")
+    relations = [tag for tag in re.findall(r"<Relationship\b[^>]*>", rels) if "slides/" in tag]
+    files = {re.findall(r'Id="(\w+)"', r)[0]: re.findall(r"slide\d+\.xml", r)[0] for r in relations}
+    slides = [part(path, f"ppt/slides/{files[rel_id]}") for rel_id in order]
+    return [re.findall(r"<a:t>([^<]*)</a:t>", xml)[0] for xml in slides]
 
 
 def _themes(path: Path) -> list[str]:
@@ -86,3 +97,17 @@ def test_a_built_deck_holds_no_part_that_nothing_names(notes: str, themes: int, 
     built = build(f"# One\n\n## A slide\n\n- a\n\n{notes}")
     assert _unnamed(built) == []
     assert len(_themes(built)) == themes, "the speaker notes have a theme of their own"
+
+
+@needs_pandoc
+@pytest.mark.parametrize("contents", ["Contents", '"What\'s inside -- and **why**"'])
+def test_a_deck_without_a_section_has_no_contents_slide(contents: str, build: Build):
+    """Pandoc sets quotes and dashes in the title, so its words are no way to find the slide."""
+    built = build("## One\n\n- a\n\n## Two\n\n- b\n", contents)
+    assert _slides(built) == ["T", "One", "Two"]
+    assert _unnamed(built) == []
+
+
+@needs_pandoc
+def test_a_deck_with_a_section_keeps_its_contents_slide(build: Build):
+    assert _slides(build("# Part\n\n## One\n\n- a\n")) == ["T", "Contents", "1", "One"]

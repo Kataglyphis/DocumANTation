@@ -81,7 +81,11 @@ def placeholder(kind: str, text: str, name: str = "Placeholder", box: Box | None
 
 
 def content(title: str, *specs: Spec, lead: str = "", **attrs: str) -> Slide:
-    """A content slide with *lead* as its own text and *specs* as its components."""
+    """A content slide with *lead* as its own text and *specs* as its components.
+
+    Its heading has an identifier, as every heading that went through components.lua.
+    """
+    attrs.setdefault("id", re.sub(r"\W+", "-", title.lower()).strip("-") or "section")
     body = placeholder('type="title"', title) + (placeholder('idx="1"', lead) if lead else "")
     return Slide(CONTENT, body + "".join(map(marker, specs)), attrs)
 

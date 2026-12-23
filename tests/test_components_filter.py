@@ -209,6 +209,28 @@ def test_what_pandoc_itself_reads_passes():
     assert slide_attributes(markdown) == [{"id": "a"}, {}]
 
 
+@pytest.mark.parametrize("notes", ["", "::: notes\nSay this.\n:::\n\n"])
+@pytest.mark.parametrize("after", ["", "## Next\n\n- a\n", "# Another section\n", "---\n\nText\n"])
+def test_a_source_alone_under_a_section_stops_the_build(notes: str, after: str):
+    """Pandoc would give it a slide of its own; the beamer slides stop with the same words."""
+    result = run_filter(f"# The part\n\n{notes}::: source\nSource: x\n:::\n\n{after}")
+    assert result.returncode != 0
+    assert "section 'The part': ::: source belongs on a slide" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "# Part\n\n::: notes\nSay this.\n:::\n",
+        "# Part\n\n## Slide\n\n::: source\nx\n:::\n",
+        "# Part\n\n---\n\n::: source\nx\n:::\n",
+        "# Part\n\nText of a slide without a title\n\n::: source\nx\n:::\n",
+    ],
+)
+def test_a_source_on_a_slide_and_the_notes_of_a_section_pass(markdown: str):
+    assert run_filter(markdown).returncode == 0
+
+
 # What is refused
 
 

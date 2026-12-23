@@ -1,6 +1,10 @@
 -- Turn a deck's component divs and slide attributes into markers that finalize_deck.py reads;
 -- see docs/deck-components.md#how-it-works.
 
+local parts = dofile(pandoc.path.join({
+  pandoc.path.directory(PANDOC_SCRIPT_FILE), "..", "..", "common", "filters", "slide-parts.lua",
+}))
+
 local KINDS = {}
 for name in ([[
   area band cards chart chip corrections dialog dots flow hero lanes path photo plugs points row
@@ -193,7 +197,28 @@ local function slide_marker(header)
   return header, false
 end
 
+-- A source under a section would get a slide of its own.
+local function check_sections(doc)
+  local section, body = nil, pandoc.List()
+  local function finish()
+    if section and parts.lonely_source(body) then
+      fail("section '" .. pandoc.utils.stringify(section) .. "'", "::: source belongs on a slide")
+    end
+    section, body = nil, pandoc.List()
+  end
+  for _, el in ipairs(doc.blocks) do
+    if el.t == "HorizontalRule" or (el.t == "Header" and el.level <= 2) then
+      finish()
+      if el.t == "Header" and el.level == 1 then section = el end
+    else
+      body:insert(el)
+    end
+  end
+  finish()
+end
+
 return {
+  { Pandoc = check_sections },
   {
     -- Top down, so a row meets its children before they become markers.
     traverse = "topdown",

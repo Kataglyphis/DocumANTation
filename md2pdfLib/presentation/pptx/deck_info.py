@@ -138,7 +138,7 @@ def _jumps(parts: DeckParts, slide: str) -> list[int]:
     return [position(targets[rel_id]) for rel_id in ids if rel_id in targets]
 
 
-def _contents(parts: DeckParts, chapters: tuple[Chapter, ...], metadata: Path | None) -> str:
+def _contents(parts: DeckParts, chapters: tuple[Chapter, ...]) -> str:
     """The slide of ``--toc``: right behind the title slide, one link to each chapter in turn."""
     slides = sorted(parts.slides, key=position)
     behind = 1 if slides and parts.layout_name(slides[0]) == TITLE_LAYOUT else 0
@@ -147,10 +147,9 @@ def _contents(parts: DeckParts, chapters: tuple[Chapter, ...], metadata: Path | 
     slide = slides[behind]
     if chapters:
         return slide if _jumps(parts, slide) == [chapter.start for chapter in chapters] else ""
-    # Without a chapter pandoc still writes the slide, with nothing but its title.
-    xml, key = parts.read(slide), ("toc-title",)
-    title = (_values(PRESENTATION_METADATA, key) | _values(metadata, key)).get("toc-title")
-    return slide if xml.count("<p:sp>") == 1 and slide_title(xml) == title else ""
+    # Without a chapter it is known by its title, the only one that components.lua did not mark.
+    title = title_shape(parts.read(slide))
+    return slide if title and not _SLIDE_MARKER_RE.search(title) else ""
 
 
 def read_deck(parts: DeckParts, metadata: Path | None = None) -> Deck:
@@ -172,7 +171,7 @@ def read_deck(parts: DeckParts, metadata: Path | None = None) -> Deck:
         if "id" in (attrs := take_attributes(parts.read(name))[1])
     }
     folder = metadata.parent if metadata else PRESENTATION_FOLDER
-    contents = _contents(parts, chapters, metadata)
+    contents = _contents(parts, chapters)
     return Deck(read_metadata(metadata), folder, chapters, contents, anchors)
 
 

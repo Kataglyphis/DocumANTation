@@ -1,4 +1,4 @@
--- What brand-divs.lua and presentation/latex/slides.lua both need to know about a slide's Markdown.
+-- What the filters of the slides, for LaTeX and for PowerPoint, all need to know about their Markdown.
 
 local M = {}
 
@@ -11,6 +11,16 @@ function M.latex(text)
   local out = pandoc.write(pandoc.Pandoc({ pandoc.Plain({ pandoc.Str(text) }) }), "latex-smart")
   -- The fonts turn a plain " into a closing quote.
   return (out:gsub('"', "\\textquotedbl{}"))
+end
+
+function M.is_div(el, class) return el.t == "Div" and el.classes:includes(class) end
+
+-- Whether BLOCKS, which stand under a section's heading, hold nothing but a source and notes.
+-- Pandoc would give them a slide of their own.
+function M.lonely_source(blocks)
+  local sources = blocks:filter(function(el) return M.is_div(el, "source") end)
+  local notes = blocks:filter(function(el) return M.is_div(el, "notes") end)
+  return #sources > 0 and #sources + #notes == #blocks
 end
 
 -- Speaker notes as one LaTeX paragraph.
