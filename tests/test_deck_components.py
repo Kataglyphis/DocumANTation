@@ -204,29 +204,12 @@ def test_a_head_with_markup_characters_stays_well_formed(tmp_path: Path):
     assert "R&amp;D" in slide_xml(deck)
 
 
-# Numbers and flows
+# Numbers
 
 
 def test_every_number_of_one_component_has_one_size(context: MakeContext):
     shapes = draw(SAMPLES["stats"], BOX, context()).shapes
     assert len({size for size in _sizes(shapes) if size > 1600}) == 1
-
-
-def test_a_flow_has_one_station_per_step_on_its_line(context: MakeContext):
-    steps = item("A"), item("B", "", "accent"), item("C")
-    shapes = draw(listed("flow", *steps), BOX, context()).shapes
-    track, *stations = (boxes(shape)[0] for shape in shapes[:4])
-    assert all('name="Station"' in shape for shape in shapes[1:4])
-    assert all(abs(each.y + each.cy // 2 - track.y) <= 1 for each in stations)
-    assert stations[1].cx > stations[0].cx
-    assert fill(TONES["white"].key) in shapes[2] and fill(TONES["white"].key) not in shapes[1]
-
-
-def test_only_the_step_that_matters_now_has_the_key_colour(context: MakeContext):
-    tone = TONES["night"]
-    shapes = draw(SAMPLES["flow"], BOX, context("night")).shapes
-    stations = [shape for shape in shapes if 'name="Station"' in shape]
-    assert [fill(tone.key) in shape for shape in stations] == [False, True]
 
 
 def test_small_text_leaves_a_note_for_the_author(tmp_path: Path, capsys: pytest.CaptureFixture):

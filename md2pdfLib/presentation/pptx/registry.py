@@ -26,7 +26,7 @@ COMPONENTS = {
     "corrections": "corrections:draw",
     "dialog": "dialog:draw",
     "dots": "dots:draw",
-    "flow": "flow:draw",
+    "flow": "path:draw",
     "hero": "hero:draw",
     "lanes": "lanes:draw",
     "path": "path:draw",

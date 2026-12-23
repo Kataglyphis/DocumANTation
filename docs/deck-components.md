@@ -55,7 +55,7 @@ A heading takes attributes in braces:
 | `tone` | both | The colours of the slide |
 | `line` | a section | One sentence: under the title beside a picture, else large |
 | `picture`, `focus`, `alt` | a section | A picture on the right half, the point a crop must keep, and its description |
-| `figure` | a section | A drawing on the right half instead. It needs a dark tone |
+| `figure` | a section | A drawing on the right half instead: `chip` or `plugs`. It needs a dark tone |
 | `layout=closing` | a slide | A list of links in two columns, with the author and the date under them. It needs a dark tone |
 
 ### Tones
@@ -96,7 +96,6 @@ Pandoc's columns need a slide without components.
 | `points` | A list of up to 6 short texts. One may be the `.lead`, which is large | `columns` |
 | `cards` | A list like `points`, with more colours for single items | `columns` |
 | `stats` | A list whose bold heads are big numbers | `columns` |
-| `flow` | A list of 2 to 6 steps along a line. `.accent` marks the step that matters now | |
 | `row` | Two or more components side by side | |
 | `source` | One text of at most two lines, set small at the foot of the slide | |
 
@@ -113,8 +112,8 @@ and brackets around the whole item make it the lead:
 
 | Mark on an item | In | Effect |
 | --- | --- | --- |
-| `.accent` | `points`, `cards`, `stats`, `flow` | A coloured head |
-| `.muted` | `cards`, `stats`, `flow` | Grey text |
+| `.accent` | `points`, `cards`, `stats` | A coloured head |
+| `.muted` | `cards`, `stats`, `path` | Grey text |
 | `.dark` | `cards` | A quiet field behind the text |
 | `span=2` | `cards`, `points` | A text two columns wide |
 
@@ -129,6 +128,73 @@ An item takes one mark.
 
 A chart shows every number as you wrote it, with your decimals. With two series the first bars carry their names, so
 there is no legend. `highlight` names the rows in the strong colour, separated by commas.
+
+### Chips
+
+| Div | Content | Attributes |
+| --- | --- | --- |
+| `path` | A list of 2 to 6 steps along a line | |
+| `plugs` | A list of 2 to 6 names, drawn as cards in a socket, and at most one `points` for the socket | `base`, `label` |
+| `chip` | A list: two kinds of cores, then up to 4 other units | `waiting` |
+| `spec` | A pipe table of 2 or 3 kinds of cores, the length of their vectors and, if you like, a text | `unit`, `title` |
+
+```markdown
+::: {.path height=2}
+1. **Build** One recipe
+2. [**Publish**]{split="amd64,arm64,riscv64"} One tag holds three images
+3. [**Pull**]{.key} The board picks its own
+4. [**Run**]{.open} Still to come
+:::
+```
+
+| Mark on a step | Effect |
+| --- | --- |
+| `.key` | The gold station: where the path stands now. One step at most |
+| `.open` | A hollow station. The line is dotted from the last step without this mark |
+| `.muted` | Grey text |
+| `split="a,b,c"` | The line fans out behind this step, once per path, and goes on along the last branch. `split=3` draws branches without names |
+
+A path gives long texts the wider columns and keeps heads on one line. Its text is 16 pt where the slide has room, and
+14 pt otherwise. `flow` is the older name: it takes `.accent` for `.key`, and its text may shrink to 11 pt.
+
+```markdown
+:::: {.plugs base="One runtime" label="In their slots"}
+- Alpha
+- Beta
+- [Delta]{.next cores=8}
+
+::: points
+- **Open** The base has room for short texts.
+:::
+::::
+```
+
+The `.next` card hangs above its slot, one at most, and `cores` draws up to 16 cells on a card. As the last component
+of a slide, the base fills the slide's foot and the source line stands on it. In a row it stays in its column.
+
+```markdown
+::: {.chip waiting=fast}
+- **8 × Big** Ordinary software
+- **8 × Fast** Not used yet
+- **Memory** Up to four units lie on the front edge
+:::
+```
+
+The first item is the white kind of core, the second the green one. Each head starts with its number of cores: 2, 4, 6
+or 8. `waiting` holds a part of a head, and those cores become dashed outlines. In a narrow column a chip without other
+units pulls its layers apart to use the height. The drawing is not to scale, so say that in the source line.
+
+```markdown
+::: {.spec unit=bit title="One bar is one core, as long as its vectors"}
+| Cores | Length | Made for |
+| --- | --- | --- |
+| 8 × Big | 256 | Ordinary software |
+| 4 × Fast | 1024 | Long rows of numbers |
+:::
+```
+
+Each core is one bar, at most 16 of a kind, and the bars are true to scale. The kind with the longest vectors is green,
+and on a light slide it stands on a dark band.
 
 ## What stops the build
 
@@ -146,6 +212,7 @@ A slide is drawn right or not at all. The error names the slide and the componen
 - **A chart has three series.** The brand has only two colours that a colour-blind reader can tell apart. Use a table
   or two charts.
 - **A number cell holds a unit or a negative number.** Write the number alone and set `unit=`. Bars start at zero.
+- **A chip, a path or a socket has no room.** Shorten its texts or give it more `height`.
 - **There are more than 17 chapters**, which the contents slide cannot hold.
 
 Use a non-breaking space (`32\ GB`) to keep a number and its unit on one line.
@@ -204,6 +271,9 @@ def draw(spec: Spec, box: Box, context: Context) -> Drawn:
 | The detector's frame with its name tag | `frames.py` |
 | Pictures with a crop around a focus point | `pictures.py` |
 | Several texts on a grid | `draw_grid()` in `points.py` |
+| Texts side by side, long ones in wider columns | `text_columns()` in `columns.py` |
+| Many polygons or lines as one shape | `polygons()` in `polygons.py` |
+| Solids seen from above at an angle | `isometric.py` |
 | A title over a figure | `draw_heading()` in `headings.py` |
 | The Excel file behind a chart | `workbook()` in `workbook.py` |
 
