@@ -1,0 +1,228 @@
+"""``::: corrections``: what was said, struck through, and what is right, in large type."""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import NamedTuple
+
+# Import as a package module even when run by path; see fit_titles.py.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from md2pdfLib.presentation.pptx.content import Item, Run, Spec, Table, plain  # noqa: E402
+from md2pdfLib.presentation.pptx.context import Context  # noqa: E402
+from md2pdfLib.presentation.pptx.drawing import (  # noqa: E402
+    ComponentError,
+    Drawn,
+    group,
+    line,
+    stroke,
+)
+from md2pdfLib.presentation.pptx.geometry import Box, across, down, points  # noqa: E402
+from md2pdfLib.presentation.pptx.tones import Tone  # noqa: E402
+from md2pdfLib.presentation.pptx.typeset import (  # noqa: E402
+    Paragraph,
+    Style,
+    body_style,
+    fit,
+    largest,
+    measure,
+    text_at,
+    text_box,
+    text_height,
+)
+
+MAX_ROWS = 4
+# The answers share a largest size; a longer one takes less, down to the smallest.
+ANSWER_MAX, ANSWER_SHARED, ANSWER_MIN = 3800, 2600, 2000
+TEXT_SIZE = 1400
+# What was asked, what was said and what is right; without the question the last is the widest.
+WEIGHTS = {2: (1.0, 1.25), 3: (0.30, 0.2925, 0.2175)}
+COLUMN_GAP = across(0.035)
+HEAD_CY = down(0.05)
+ROW_GAP, ROW_GAP_MAX = down(0.028), down(0.06)
+# The line through an answer: its height over the baseline in em, and how far it sticks out.
+STRIKE_AT, STRIKE_OUT, STRIKE_WIDTH = 0.29, across(0.005), 2.2
+SMALL_GAP = points(9)
+
+
+class Answer(NamedTuple):
+    """The large words of a cell and the small ones behind them."""
+
+    large: tuple[Run, ...]
+    small: tuple[Run, ...]
+    style: Style
+
+    @property
+    def width(self) -> int:
+        """How wide the large words are."""
+        return measure(self.large, self.style)
+
+    def small_beside(self, cx: int, small: Style) -> bool:
+        """Whether the small words fit behind the large ones in *cx*."""
+        return bool(self.small) and self.width + SMALL_GAP + measure(self.small, small) <= cx
+
+
+def _strip(runs: Sequence[Run]) -> tuple[Run, ...]:
+    """*runs* without the blanks around them."""
+    text = list(runs)
+    if text:
+        text[0] = text[0]._replace(text=text[0].text.lstrip())
+        text[-1] = text[-1]._replace(text=text[-1].text.rstrip())
+    return tuple(run for run in text if run.text)
+
+
+def _answer(cell: Item, name: str, color: str, cx: int, size: int) -> Answer:
+    """A cell of one of the two large columns at *size*, or as large as its column allows."""
+    large = _strip([run for run in cell.runs if "small" not in run.marks])
+    small = _strip([run for run in cell.runs if "small" in run.marks])
+    if not large:
+        raise ComponentError(f"every row needs an answer under '{name}'")
+    style = fit(large, Style(size, color, bold=True, pitch=1.2), cx, smallest=ANSWER_MIN)
+    return Answer(large, small, style)
+
+
+class Row(NamedTuple):
+    """A question and the two answers to it."""
+
+    question: tuple[Paragraph, ...]
+    said: Answer
+    right: Answer
+    struck: bool
+
+    def lead(self) -> int:
+        """From the top of the row to the baseline of its answers."""
+        first = [self.said.style.ascent, self.right.style.ascent]
+        if self.question:
+            # With a head the answers stand on the line of the question under it.
+            before = self.question[0].style.line if len(self.question) > 1 else 0
+            first.append(before + self.question[-1].style.ascent)
+        return max(first)
+
+
+def _small_style(tone: Tone) -> Style:
+    return body_style(tone, TEXT_SIZE)
+
+
+def _question(cell: Item, tone: Tone) -> tuple[Paragraph, ...]:
+    """What was asked, under the name of the one who was asked."""
+    head = Style(TEXT_SIZE, tone.strong, bold=True)
+    parts = Paragraph(cell.head, head), Paragraph(cell.body, body_style(tone, TEXT_SIZE))
+    return tuple(part for part in parts if plain(part.runs))
+
+
+def _rows(table: Table, columns: Sequence[Box], tone: Tone, size: int) -> list[Row]:
+    """Every row of the table with its answers at *size* or smaller."""
+    rows = []
+    for cells in table.rows:
+        said, right = cells[-2:]
+        # Only an answer has large and small words, and only what was said can be kept.
+        for cell, inner in ((right, (".small",)), *((cell, ()) for cell in cells[:-2])):
+            cell.check(inner=inner)
+        kept = said.mark == "kept"
+        said_name, right_name = (cell.text for cell in table.header[-2:])
+        rows.append(
+            Row(
+                _question(cells[0], tone) if len(cells) > 2 else (),
+                _answer(said, said_name, tone.strong if kept else tone.muted, columns[-2].cx, size),
+                _answer(right, right_name, tone.figure, columns[-1].cx, size),
+                not kept,
+            )
+        )
+    return rows
+
+
+def _depth(row: Row, columns: Sequence[Box], tone: Tone) -> int:
+    """How far the texts of *row* reach below the baseline of its answers."""
+    small, deepest = _small_style(tone), [0]
+    if row.question:
+        cy = text_height(row.question, columns[0].cx)
+        if cy is None:
+            raise ComponentError(f"a word of '{plain(row.question[-1].runs)[:40]}' is too wide")
+        deepest.append(cy - row.lead())
+    for answer, column in zip((row.said, row.right), columns[-2:], strict=True):
+        deepest.append(points(answer.style.size / 100 * 0.22))
+        if answer.small and not answer.small_beside(column.cx, small):
+            cy = text_height([Paragraph(answer.small, small)], column.cx) or 0
+            deepest.append(points(answer.style.size / 100 * 0.12) + cy)
+    return max(deepest)
+
+
+def _answer_shapes(
+    answer: Answer, column: Box, baseline: int, tone: Tone, struck: bool
+) -> list[str]:
+    """The large words, the line through them and the small words beside or under them."""
+    name, small = plain(answer.large), _small_style(tone)
+    shapes = [text_at(name, column.x, baseline, answer.large, answer.style)]
+    if struck:
+        y = baseline - points(answer.style.size / 100 * STRIKE_AT)
+        ends = (column.x - STRIKE_OUT, y), (column.x + answer.width + STRIKE_OUT, y)
+        ink = stroke(tone.key if tone.dark else tone.strong, STRIKE_WIDTH)
+        shapes.append(line(f"Strike {name}", *ends, ink))
+    if answer.small_beside(column.cx, small):
+        x = column.x + answer.width + SMALL_GAP
+        shapes.append(text_at(f"Note {name}", x, baseline, answer.small, small))
+    elif answer.small:
+        y = baseline + points(answer.style.size / 100 * 0.12)
+        text = [Paragraph(answer.small, small)]
+        place = Box(column.x, y, column.cx, text_height(text, column.cx) or 0)
+        shapes.append(text_box(f"Note {name}", place, text))
+    return shapes
+
+
+def _heads(table: Table, columns: Sequence[Box], tone: Tone) -> list[str]:
+    style = Style(1200, tone.muted, pitch=1.2)
+    return [
+        text_at(f"Head {cell.text}", column.x, column.y + style.ascent, cell.runs, style)
+        for cell, column in zip(table.header, columns, strict=True)
+        if cell.text
+    ]
+
+
+def draw(spec: Spec, box: Box, context: Context) -> Drawn:
+    """Two to four rows whose answers stand on one baseline each."""
+    spec.holds(Table)
+    spec.takes()
+    table, tone = spec.table(".kept", inner=(".small",)), context.tone
+    if len(table.header) not in WEIGHTS:
+        raise ComponentError("has the columns 'asked', 'said' and 'right', or the last two")
+    if not 1 <= len(table.rows) <= MAX_ROWS:
+        raise ComponentError(f"holds 1 to {MAX_ROWS} rows, not {len(table.rows)}")
+    for cell in table.header:
+        cell.check()
+    columns = box.columns(WEIGHTS[len(table.header)], COLUMN_GAP)
+    room, gaps = box.cy - HEAD_CY, len(table.rows) - 1
+
+    def heights(size: int) -> list[int]:
+        rows = _rows(table, columns, tone, size)
+        needed = [row.lead() + _depth(row, columns, tone) for row in rows]
+        even = [max(needed)] * len(needed)
+        # Rows of one height stand calmer, where there is room for it.
+        return even if sum(even) + gaps * ROW_GAP <= room else needed
+
+    def fits(size: int) -> bool:
+        return sum(heights(size)) + gaps * ROW_GAP <= room
+
+    size = largest(ANSWER_MAX, ANSWER_SHARED, fits)
+    if size is None:
+        raise ComponentError(
+            f"{len(table.rows)} rows do not fit; shorten the texts or split the slide"
+        )
+    gap = min(ROW_GAP_MAX, (room - sum(heights(size))) // max(1, gaps))
+    shapes, y = _heads(table, columns, tone), box.y + HEAD_CY
+    rows = _rows(table, columns, tone, size)
+    for number, (row, cy) in enumerate(zip(rows, heights(size), strict=True), 1):
+        baseline = y + row.lead()
+        if row.question:
+            place = columns[0]._replace(y=y, cy=cy)
+            shapes.append(text_box(f"Question {number}", place, row.question))
+        shapes += _answer_shapes(row.said, columns[-2], baseline, tone, row.struck)
+        shapes += _answer_shapes(row.right, columns[-1], baseline, tone, False)
+        y += cy + gap
+    used = y - gap - box.y
+    said = "; ".join(f"{plain(row.said.large)}: {plain(row.right.large)}" for row in rows)
+    alt = f"Corrections. {said}."
+    return Drawn([group("Corrections", box._replace(cy=used), shapes, alt=alt)], used)

@@ -16,6 +16,7 @@ from md2pdfLib.presentation.pptx.drawing import ComponentError, Drawn  # noqa: E
 from md2pdfLib.presentation.pptx.geometry import (  # noqa: E402
     FOOT_BASELINE,
     LEFT,
+    SLIDE,
     Box,
     across,
 )
@@ -31,12 +32,18 @@ def _style(tone: Tone) -> Style:
     return Style(SIZE, tone.muted, pitch=1.23, code=tone.muted)
 
 
-def source_top(spec: Spec, tone: Tone) -> int:
+def source_box(clear: Box = SLIDE) -> Box:
+    """Where a source line stands in the part *clear* of the slide, off the page number."""
+    x = max(LEFT, clear.x)
+    return SLIDE._replace(x=x, cx=min(LEFT + SOURCE_CX, clear.right) - x)
+
+
+def source_top(spec: Spec, tone: Tone, cx: int = SOURCE_CX) -> int:
     """The y above which a slide's content must end; the line grows upwards."""
     spec.holds(Prose)
     spec.takes()
     style = _style(tone)
-    lines = wrap(spec.runs(), style, SOURCE_CX)
+    lines = wrap(spec.runs(), style, cx)
     if lines is None or len(lines) > MAX_LINES:
         raise ComponentError(
             f"the source '{plain(spec.runs())[:40]}…' needs more than {MAX_LINES} lines"
@@ -45,8 +52,8 @@ def source_top(spec: Spec, tone: Tone) -> int:
 
 
 def draw(spec: Spec, box: Box, context: Context) -> Drawn:
-    """The line at the slide's foot, whatever *box* a component would have."""
-    style = _style(context.tone)
-    baseline = source_top(spec, context.tone) + style.ascent
-    text = text_at("Source", LEFT, baseline, spec.runs(), style, cx=SOURCE_CX)
+    """The line at the slide's foot, in the columns of *box* that source_box() names."""
+    style, foot = _style(context.tone), source_box(box)
+    baseline = source_top(spec, context.tone, foot.cx) + style.ascent
+    text = text_at("Source", foot.x, baseline, spec.runs(), style, cx=foot.cx)
     return Drawn([text], 0)

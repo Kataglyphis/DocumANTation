@@ -56,6 +56,9 @@ _SIZES = (
     TitleSize(2200, 2, 0.099, 0.24),
 )
 _SHORT = TitleSize(3600, 1, 0.136, 0.20)
+# Beside a picture a title takes a second line before it gets smaller.
+_SHORT_BESIDE = TitleSize(3600, 2, 0.136, 0.30)
+_BESIDE = (_SIZES[0], TitleSize(3000, 2, 0.115, 0.265), *_SIZES[2:])
 NO_TITLE_TOP = 0.08
 # make_reference.py starts plain text and pictures here, under a title on one line.
 PLAIN_TOP = down(0.20)
@@ -66,46 +69,45 @@ def title_style(size: int) -> Style:
     return Style(size, "", bold=True, pitch=TITLE_PITCH)
 
 
-def title_size(text: str) -> TitleSize:
-    """The largest setting whose lines hold *text*."""
-    for setting in (_SHORT, *_SIZES) if len(text) <= SHORT_TITLE else _SIZES:
-        lines = wrap(text, title_style(setting.size), WIDTH)
+def title_size(text: str, cx: int = WIDTH) -> TitleSize:
+    """The largest setting whose lines hold *text* in the width *cx*."""
+    short, sizes = ((_SHORT,), _SIZES) if cx == WIDTH else ((_SHORT, _SHORT_BESIDE), _BESIDE)
+    for setting in (*short, *sizes) if len(text) <= SHORT_TITLE else sizes:
+        lines = wrap(text, title_style(setting.size), cx)
         if lines is not None and len(lines) <= setting.lines:
             return setting
     raise ComponentError("the title needs more than two lines; shorten it")
 
 
-def title_box(setting: TitleSize) -> Box:
+def title_box(setting: TitleSize, x: int = LEFT, cx: int = WIDTH) -> Box:
     """The placeholder that puts a title's first baseline where *setting* wants it."""
     style = title_style(setting.size)
     tail = round((NATURAL_PITCH - TITLE_PITCH) * style.line / TITLE_PITCH)
-    return Box(
-        LEFT, down(setting.baseline) - style.ascent, WIDTH, setting.lines * style.line + tail
-    )
+    return Box(x, down(setting.baseline) - style.ascent, cx, setting.lines * style.line + tail)
 
 
-def set_title(sp: str, setting: TitleSize, color: str = "") -> str:
+def set_title(sp: str, setting: TitleSize, color: str = "", x: int = LEFT, cx: int = WIDTH) -> str:
     """Title placeholder *sp* at *setting*; *color* replaces the one the slide would give it."""
     body = TXBODY_RE.search(sp)
     if body is None:
         return sp
     runs = sized_runs(body.group(2), setting.size)
     title = Paragraph(as_runs(slide_text(sp)), title_style(setting.size))
-    box = title_box(setting)._replace(cx=settled([title], WIDTH))
+    box = title_box(setting, x)._replace(cx=settled([title], cx))
     return place(refill(sp, recolor(runs, color) if color else runs), box)
 
 
-def fit_title(xml: str, sp: str | None, color: str = "") -> str:
-    """*xml* with its title placeholder *sp* set at the size its text allows."""
+def fit_title(xml: str, sp: str | None, color: str = "", x: int = LEFT, cx: int = WIDTH) -> str:
+    """*xml* with its title placeholder *sp* set at the size its text allows in *cx*."""
     if sp is None or not slide_text(sp).strip():
         return xml
-    return xml.replace(sp, set_title(sp, title_size(slide_text(sp)), color), 1)
+    return xml.replace(sp, set_title(sp, title_size(slide_text(sp), cx), color, x, cx), 1)
 
 
-def content_top(sp: str | None) -> int:
-    """The y at which the content of a slide with title placeholder *sp* starts."""
+def content_top(sp: str | None, cx: int = WIDTH) -> int:
+    """The y at which the content under title placeholder *sp*, *cx* wide, starts."""
     text = slide_text(sp).strip() if sp else ""
-    return down(title_size(text).top if text else NO_TITLE_TOP)
+    return down(title_size(text, cx).top if text else NO_TITLE_TOP)
 
 
 def below_title(box: Box, sp: str | None) -> Box:

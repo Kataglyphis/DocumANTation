@@ -61,6 +61,8 @@ from md2pdfLib.presentation.pptx.typeset import Style, body_properties  # noqa: 
 
 LAYOUTS = ("closing",)
 LEAD_GAP = down(0.035)
+# A title in less than this breaks after every word.
+CLEAR_MIN = across(0.2)
 # A fixed field GUID: any stable value is valid; viewers re-evaluate the field.
 _SLDNUM_FLD_ID = "{93BE9E90-0A5C-4E0B-BA7A-1EDB98A1C7DE}"
 
@@ -121,24 +123,54 @@ def _draw_stack(
         return pinned, draw_stack(specs, rest, context)
 
 
-def _draw_body(xml: str, context: Context, region: Box) -> tuple[str, Drawn]:
+def _region(title: str | None, cx: int = WIDTH) -> Box:
+    """The room for text and figures under a *title* that is *cx* wide."""
+    top = content_top(title, cx)
+    return Box(LEFT, top, WIDTH, CONTENT_BOTTOM - top)
+
+
+def _rooms(clear: Box | None) -> tuple[Box, Box]:
+    """Where the title and the source line stand, off what fills the rest of the slide."""
+    whole = SLIDE._replace(x=LEFT, cx=WIDTH)
+    if clear is None:
+        return whole, whole
+    above, below = clear.y <= 0, clear.bottom >= SLIDE.bottom
+    if above and clear.cx < CLEAR_MIN:
+        raise ComponentError(
+            "nothing is left for the title beside the pictures; give each of them scrim=top"
+        )
+    return clear if above else whole, clear if below else whole
+
+
+def _draw_body(xml: str, context: Context, region: Box, foot: Box = SLIDE) -> tuple[str, Drawn]:
     """What stands between the title and the foot: the components, or the slide's plain text."""
     xml, specs = take_markers(xml)
     sourced, main = _split_source(specs)
     if sourced:
-        top = source.source_top(sourced, context.tone)
+        top = source.source_top(sourced, context.tone, source.source_box(foot).cx)
         region = region._replace(cy=min(region.bottom, top - down(0.02)) - region.y)
     if main:
         xml, drawn = _draw_stack(xml, main, context, region)
     else:
         xml = set_plain_slide(xml, context, region)
         drawn = Drawn([], 0)
-    lines = _source_line(sourced, context.on(drawn.foot or context.tone))
+    lines = _source_line(sourced, context.on(drawn.foot or context.tone), foot)
     return xml, drawn._replace(shapes=[*drawn.shapes, *lines])
 
 
-def _source_line(spec: Spec | None, context: Context) -> list[str]:
-    return draw(spec, SLIDE, context).shapes if spec else []
+def _source_line(spec: Spec | None, context: Context, foot: Box = SLIDE) -> list[str]:
+    return draw(spec, foot, context).shapes if spec else []
+
+
+def _draw_around(xml: str, context: Context, title: str | None) -> tuple[str, Drawn]:
+    """The body of a slide, drawn again when it leaves only a part for the title and the source."""
+    added = dict(context.parts.added)
+    body, drawn = _draw_body(xml, context, _region(title))
+    if drawn.clear is None:
+        return body, drawn
+    context.parts.added = added
+    head, foot = _rooms(drawn.clear)
+    return _draw_body(xml, context, _region(title, head.cx), foot)
 
 
 def _close(xml: str, context: Context, deck: Deck, region: Box) -> tuple[str, Drawn]:
@@ -165,18 +197,17 @@ def draw_content(
     tone = named_tone(attrs, "night" if layout == "closing" else "white")
     xml = set_inline_code(xml, tone.figure)
     title = title_shape(xml)
-    top = content_top(title)
-    region = Box(LEFT, top, WIDTH, CONTENT_BOTTOM - top)
     context = Context(parts, slide, tone, SLIDE, deck.folder, draw)
     if layout == "closing":
         if not tone.dark:
             raise ComponentError("layout=closing needs tone=night or tone=deep")
-        xml, drawn = _close(xml, context, deck, region)
+        xml, drawn = _close(xml, context, deck, _region(title))
     else:
-        xml, drawn = _draw_body(xml, context, region)
+        xml, drawn = _draw_around(xml, context, title)
     for note in drawn.notes:
         print(f"Note: slide '{slide_title(xml)}': {note}", file=sys.stderr)
-    xml = fit_title(xml, title, drawn.title)
+    head, _ = _rooms(drawn.clear)
+    xml = fit_title(xml, title, drawn.title, head.x, head.cx)
     xml = lay_behind(xml, drawn.behind)
     xml = lay_on_top(xml, [*drawn.shapes, page_number(drawn.page or drawn.foot or tone)])
     # A white slide keeps the background picture that pandoc may have given it.

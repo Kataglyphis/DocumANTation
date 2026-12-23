@@ -47,6 +47,8 @@ class Drawn(NamedTuple):
     """The tone under the page number, when it is not the slide's."""
     notes: tuple[str, ...] = ()
     """What the build log tells the author, such as text that had to become small."""
+    clear: Box | None = None
+    """The part of the slide where its title and its source line stay readable, if not all of it."""
 
     def around(self, others: Iterable[Drawn]) -> Drawn:
         """This drawing with the wishes of *others* that it holds; the last one wins."""
@@ -58,6 +60,9 @@ class Drawn(NamedTuple):
                 foot=other.foot or out.foot,
                 page=other.page or out.page,
                 notes=(*out.notes, *other.notes),
+                clear=out.clear.common(other.clear)
+                if out.clear and other.clear
+                else other.clear or out.clear,
             )
         return out
 
