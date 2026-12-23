@@ -21,6 +21,11 @@
 \brandCodeBox{boxrule=0.6pt, top=2.5mm, bottom=2.5mm}
 \input{md2pdfLib/common/latex/brand-code-inner.tex}
 
+% Pandoc sets \captionsetup[table]; a document without a table caption fails the strict build on it.
+\usepackage{caption}
+\clearcaptionsetup{table}
+\captionsetup{skip=6pt}
+
 % ::: {.note} and friends, via the brand-divs.lua filter the preset passes.
 \input{md2pdfLib/common/latex/brand-admonitions.tex}
 

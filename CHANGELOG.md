@@ -18,6 +18,8 @@
   a contents slide with one frame per slide, section slides with a number, a sentence and a picture, and a closing
   slide for links. `cards` lost their boxes, tables their filled head and content slides their rule and grey bar. A
   deck written before gets the look without a change.
+- Fix the step that copies the old Beamer theme into the TeX tree: it looked in a folder that no longer exists.
+- Fix the strict build of `example`: Pandoc's setup for table captions counted as a warning in a document without one.
 - A deck's headings take attributes such as `{tone=night}`, and `points` sets text with one large lead. An unknown
   attribute or mark now stops the build. Slide titles are no longer numbered.
 - Fix the PowerPoint decks' content types. A title image had none, so strict readers such as python-pptx refused the
