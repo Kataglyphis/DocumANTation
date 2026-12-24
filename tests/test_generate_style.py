@@ -27,6 +27,8 @@ from style.generate_style import (
     apply_yaml_block,
     desired_outputs,
     load_brand,
+    profile_identity,
+    pull_profile,
     render_api_docs_css,
     render_css_block,
     render_latex,
@@ -37,6 +39,7 @@ from style.generate_style import (
     render_tokens_json,
     render_yaml_block,
     resolve_brand,
+    with_profile,
 )
 
 RAW_BRAND = {
@@ -356,6 +359,48 @@ def test_only_one_stylesheet_is_maintained_in_place():
     generated_css = [p for p in desired_outputs() if p.name == "brand.css"]
     assert len(generated_css) == 1
     assert "{" in desired_outputs()[generated_css[0]]  # it really is a stylesheet
+
+
+PROFILE = {
+    "firstName": "Test",
+    "lastName": "Author",
+    "businessEmail": "contact@example.com",
+    "website": "https://example.com/",
+    "links": {
+        "GitHub": RAW_BRAND["identity"]["github_url"].replace("://", "://www.") + "/",
+        "LinkedIn": "https://www.linkedin.com/in/test-author-1/",
+    },
+}
+
+
+def test_the_profile_gives_the_forms_the_documents_print():
+    known = profile_identity(PROFILE)
+    expected = RAW_BRAND["identity"]
+    assert {k: v for k, v in known.items() if k in expected} == {
+        k: v for k, v in expected.items() if k in known
+    }
+    assert known["linkedin"] == "test-author-1"
+
+
+def test_a_detail_of_the_profile_has_no_second_home():
+    own = {**RAW_BRAND, "identity": {"institute": "Test Institute"}}
+    assert with_profile(own, PROFILE)["identity"]["name"] == "Test Author"
+    with pytest.raises(SystemExit, match="contact_email"):
+        with_profile({**RAW_BRAND, "identity": {"contact_email": "x@example.com"}}, PROFILE)
+
+
+def test_a_broken_profile_never_replaces_the_copy(monkeypatch, tmp_path):
+    copy, source = tmp_path / "profile.json", tmp_path / "source.json"
+    copy.write_text("kept", encoding="utf-8")
+    monkeypatch.setattr(generate_style, "PROFILE_JSON", copy)
+    monkeypatch.setattr(generate_style, "PROFILE_SOURCE", source.as_uri())
+    source.write_text('{"firstName": "Test"}', encoding="utf-8")
+    with pytest.raises(KeyError):
+        pull_profile()
+    assert copy.read_text("utf-8") == "kept"
+    source.write_text(json.dumps(PROFILE), encoding="utf-8")
+    pull_profile()
+    assert json.loads(copy.read_text("utf-8")) == PROFILE
 
 
 def test_resolve_brand_is_idempotent():

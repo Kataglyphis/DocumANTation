@@ -24,7 +24,7 @@ toolchain, not the prose.
 | | Pandoc + template | Eisvogel | Typst | DocumANTation |
 |---|---|---|---|---|
 | Eight targets, one brand + toolchain | Manual | No | No | Book + Beamer + PPTX + component deck + CV + portfolio + showcase + starter |
-| Author/URL/handle as generated tokens | No | No | No | `identity` in `brand.json` → LaTeX, Pandoc, Sphinx |
+| Author/URL/handle as generated tokens | No | No | No | `profile.json` and `brand.json` → LaTeX, Pandoc, Sphinx |
 | Brand-consistent code highlighting | Manual | No | Partial | `brand.json` → all formats |
 | Containerized reproducible build | Manual | No | No | One Dockerfile, pinned Pandoc + uv |
 | Strict build-log warning gates | No | No | No | `STRICT_WARNINGS=1` |
@@ -51,7 +51,8 @@ toolchain, not the prose.
 | `md2pdfLib/pandoc_builder.py` | Builds and runs every Pandoc command |
 | `md2pdfLib/scripts/compile_with_glossaries.sh` | The full LuaLaTeX, bibliography, glossary and nomenclature pipeline for `book` |
 | `md2pdfLib/check_build_log.py` | The strict warning checks over LaTeX and Pandoc logs |
-| `style/brand.json` | The single source of the visual brand (colours, fonts, code palette) and the identity (author, e-mail, URL, GitHub handle, institute); `style/generate_style.py` fans it into every consumer, and `--check` fails on drift |
+| `style/brand.json` | The single source of the visual brand (colours, fonts, code palette) and what only documents need of the identity; `style/generate_style.py` fans it into every consumer, and `--check` fails on drift |
+| `style/profile.json` | Name, contact and accounts: a copy of the [Kataglyphis profile](https://github.com/Kataglyphis/Kataglyphis/tree/develop/profile), fetched by `generate_style.py --pull-profile` |
 
 ## Document Types
 

@@ -15,7 +15,7 @@ if [ -z "${ANTFRASTRUCTURE_DIR:-}" ]; then
     trap 'rm -rf -- "${_ANTFRASTRUCTURE_TMP}"' EXIT
     _GITHUB_HOME="$(python3 -c \
       'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["identity"]["github_url"])' \
-      "${_REPO_ROOT}/style/brand.json")"
+      "${_REPO_ROOT}/style/brand.tokens.json")"
     git clone --quiet --depth 1 --single-branch --branch develop --no-recurse-submodules \
       "${_GITHUB_HOME}/ANTfrastructure.git" "${_ANTFRASTRUCTURE_TMP}/ANTfrastructure"
     ANTFRASTRUCTURE_DIR="${_ANTFRASTRUCTURE_TMP}/ANTfrastructure"

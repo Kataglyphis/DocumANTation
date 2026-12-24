@@ -1,0 +1,25 @@
+{
+  "firstName": "Jonas",
+  "lastName": "Heinle",
+  "role": "Software Engineer",
+  "location": "Germany",
+  "businessEmail": "contact@jonasheinle.de",
+  "website": "https://jonasheinle.de",
+  "quotation": "»As soon as it works, no-one calls it AI anymore.« (John McCarthy)",
+  "photo": "profile/photo.jpg",
+  "skills": {
+    "de": "profile/skills/de.json",
+    "en": "profile/skills/en.json",
+    "fr": "profile/skills/fr.json"
+  },
+  "links": {
+    "GitHub": "https://www.github.com/Kataglyphis/",
+    "LinkedIn": "https://www.linkedin.com/in/jonas-heinle-0b2a301a0/",
+    "Stack Overflow": "https://stackoverflow.com/users/7099847",
+    "YouTube": "https://www.youtube.com/channel/UC3LZiH4sZzzaVBCUV8knYeg",
+    "X": "https://www.twitter.com/Cataglyphis_",
+    "Instagram": "https://www.instagram.com/jotrockenmitlocken",
+    "Facebook": "https://www.facebook.com/jonas.heinle/",
+    "PayPal": "https://www.paypal.me/JonasHeinle"
+  }
+}

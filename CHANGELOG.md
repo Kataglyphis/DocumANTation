@@ -7,6 +7,8 @@
   and the demo's picture or the sky compass. Cards became one ruled index, tables lost their filled header, and
   each code block has a copy button. Corners are square and titles large, as on the slides; the shared button in
   `brand.css` and both API sheets follow.
+- Personal details come from the Kataglyphis profile. `style/profile.json` is its copy, and
+  `generate_style.py --pull-profile` fetches a change. `identity` in `brand.json` keeps only what documents need.
 - `style/brand.json`: `roles` replaces `colors_dark`, and `brand()["roles"]["link"]` is `[light, dark]`. White text on
   the bright accent had a contrast of 1.9 to 1; a test now holds every text role at 4.5 to 1.
 - `family.json` names a site's live demo. The family bar, the start page and the demo's pictures link it from there.
