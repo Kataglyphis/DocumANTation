@@ -39,26 +39,20 @@ EXEMPT = {
     "tests/test_identity_is_single_source.py",
 }
 
-# CV sections name the institute as prose with another meaning; only that key is exempt there.
-EXEMPT_PROSE_PREFIX = ("data/cv/section_",)
-EXEMPT_PROSE_KEYS = frozenset({"institute"})
-
 # Values distinctive enough that a match means it was typed; first or last name alone is not.
-SCANNED = ("name", "email", "contact_email", "url", "url_display", "github_url", "institute")
+SCANNED = ("name", "email", "url", "url_display", "github_url")
 
 
-def _tracked_config_files(prose_exempt_key: str | None = None) -> list[str]:
-    """Tracked files a build reads; CV prose is skipped only for a *prose_exempt_key*."""
+def _tracked_config_files() -> list[str]:
+    """Tracked files a build reads."""
     out = subprocess.run(
         ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout.split()
-    skip_prose = prose_exempt_key in EXEMPT_PROSE_KEYS
     return [
         p
         for p in out
         if (p.endswith(CONFIG_SUFFIXES) or p.rsplit("/", 1)[-1] in CONFIG_BASENAMES)
         and p not in EXEMPT
-        and not (skip_prose and p.startswith(EXEMPT_PROSE_PREFIX))
         # git ls-files still lists a deleted but unstaged file.
         and (REPO_ROOT / p).is_file()
     ]
@@ -76,7 +70,7 @@ def _code_of(rel: str) -> str:
 def test_no_config_file_hardcodes_an_identity_value(key: str):
     value = IDENTITY[key]
     offenders: list[str] = []
-    for rel in _tracked_config_files(prose_exempt_key=key):
+    for rel in _tracked_config_files():
         path = REPO_ROOT / rel
         if not path.is_file():
             continue
@@ -121,6 +115,27 @@ def test_the_url_has_exactly_one_spelling():
     )
 
 
+def test_a_security_report_goes_to_the_profiles_address():
+    policy = (REPO_ROOT / "SECURITY.md").read_text("utf-8")
+    assert re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", policy) == [IDENTITY["email"]]
+
+
+def test_no_tracked_file_names_a_private_mailbox():
+    """The profile's address is the public one; a free mailbox beside it would be a private one."""
+    found = subprocess.run(
+        ["git", "grep", "-lIE", r"@(gmail|googlemail|gmx|web|outlook|hotmail)\.(com|de|net)\b"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert found.returncode == 1, found.stdout + found.stderr
+
+
+def test_a_deck_names_no_institute_it_did_not_choose():
+    shared = (REPO_ROOT / "md2pdfLib/presentation/pandoc/metadata.yml").read_text("utf-8")
+    assert not re.search(r"^institute:", shared, re.MULTILINE)
+
+
 # The manifests EXEMPT excuses, each checked below, so the exemption buys a pin, not a blind spot.
 PINNED_MANIFESTS = ("pyproject.toml", "sphinx-kataglyphis-theme/pyproject.toml")
 
@@ -150,24 +165,21 @@ def test_every_exempt_manifest_is_actually_pinned():
     )
 
 
-def test_the_latex_identity_file_defines_every_macro_the_templates_use():
-    """A template using an undefined macro renders the macro name, or errors."""
-    generated = (REPO_ROOT / "md2pdfLib" / "style" / "brand-identity.tex").read_text("utf-8")
-    defined = set(re.findall(r"\\providecommand\{\\(\w+)\}", generated))
+def test_every_brand_macro_a_document_uses_is_defined():
+    """An undefined macro stops the build, which no CI lane runs."""
+    sources = subprocess.run(
+        ["git", "ls-files", "*.tex", "*.cls", "*.sty"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    code = "\n".join(_code_of(rel) for rel in sources if (REPO_ROOT / rel).is_file())
+    defined = set(re.findall(r"\\(?:new|provide)command\*?\{\\(brand[A-Z]\w*)\}", code))
+    used = set(re.findall(r"\\(brand[A-Z]\w*)", code))
 
-    # Only macros this file owns: `\\brand*` also matches the font and code-box macros.
-    candidates = re.compile(r"\\(" + "|".join(sorted(defined, key=len, reverse=True)) + r")\b")
-    used: set[str] = set()
-    for rel in _tracked_config_files():
-        if not rel.endswith((".tex", ".cls")):
-            continue
-        path = REPO_ROOT / rel
-        if not path.is_file():
-            continue
-        used.update(candidates.findall(path.read_text("utf-8")))
-
-    assert used, "no template reads the identity macros -- the wiring is gone"
-    assert used <= defined
+    assert {"brandName", "brandEmail"} <= used, "no document reads the identity macros"
+    assert not used - defined
 
 
 def test_the_identity_reaches_every_output_kind():

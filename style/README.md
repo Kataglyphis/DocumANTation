@@ -30,7 +30,7 @@ A value of the form `"@other_key"` is an alias, so no literal is written twice. 
 | `roles` | What a colour is for on a web page, as `[light, dark]`: page, panel, line, text, link, the sky compass |
 | `syntax` / `syntax_dark` | Code highlighting, shared by the PDFs (Pandoc) and the website (Pygments) |
 | `fonts` | Main + mono font, for LaTeX, Pandoc and the web |
-| `identity` | What only documents need: the application e-mail, YouTube handle, institute, copyright year. The rest comes from [the profile](#personal-details) — into `brand-identity.tex`, the Pandoc `author`/`institute` keys and `brand()["identity"]` |
+| `identity` | What only documents need: the YouTube handle and the copyright year. The rest comes from [the profile](#personal-details) — into `brand-identity.tex`, the Pandoc `author` key and `brand()["identity"]` |
 
 A web rule reads roles, never the palette, so nothing is written twice for dark mode. Each role is
 one `light-dark()` property, and the element's `color-scheme` picks the side. A part of a page turns
@@ -49,7 +49,7 @@ the sheets below. Edit one, then run `--write`.
 
 ## Personal details
 
-Name, contact e-mail, website and the GitHub and LinkedIn accounts live in the
+Name, e-mail, website and the GitHub and LinkedIn accounts live in the
 [Kataglyphis profile](https://github.com/Kataglyphis/Kataglyphis/blob/develop/profile/README.md), the one source for
 every repository. `profile.json` here is a verbatim copy. Change a detail there, then fetch it:
 
@@ -57,7 +57,12 @@ every repository. `profile.json` here is a verbatim copy. Change a detail there,
 python style/generate_style.py --pull-profile
 ```
 
+`SECURITY.md` and both `pyproject.toml` files name the e-mail by hand; a test fails until they follow.
+
 It is a copy and no submodule: the profile's repository includes the hub, and the hub includes this one.
+
+No document has an institute by default. A PDF deck that sets `institute:` shows it on its contact slide; a PowerPoint
+deck shows none.
 
 ## Generated files — do not edit by hand
 
@@ -66,8 +71,8 @@ It is a copy and no submodule: the profile's repository includes the hub, and th
 | `md2pdfLib/style/brand-colors.tex` | LaTeX: `brandAccent`, `brandLink`, plus `greenAccent`/`myGreenAccent`/`basecolor`/`linkcolor` aliases |
 | `md2pdfLib/style/brand-fonts.tex` | LaTeX: `\brandSetMainFont`, `\brandSetMonoFont` |
 | `md2pdfLib/style/brand-tones.tex` | The Beamer theme: each part of a slide on each of the five tones, `nightTitle` for example, from the table that the PowerPoint slides read (`md2pdfLib/presentation/tone_table.py`) |
-| `md2pdfLib/style/brand-identity.tex` | LaTeX: `\brandName`, `\brandEmail`, `\brandGithub`, `\brandUrl`, `\brandInstitute`, plus the `\myname` / `\myurl` / `\githubBase` aliases the book class and beamer header already used |
-| `md2pdfLib/pandoc/base.yml`, `md2pdfLib/presentation/pandoc/metadata.yml`, `md2pdfLib/example/pandoc/metadata.yml` | Pandoc: `author`, `mainfont`, `monofont`, `monofontoptions`, `linkcolor`, `urlcolor`, `citecolor` — plus `institute` on the presentation only (between `# generated:brand:` markers) |
+| `md2pdfLib/style/brand-identity.tex` | LaTeX: `\brandName`, `\brandEmail`, `\brandGithub`, `\brandUrl`, plus the `\myname` / `\myurl` / `\githubBase` aliases the book class and beamer header already used |
+| `md2pdfLib/pandoc/base.yml`, `md2pdfLib/presentation/pandoc/metadata.yml`, `md2pdfLib/example/pandoc/metadata.yml` | Pandoc: `author`, `mainfont`, `monofont`, `monofontoptions`, `linkcolor`, `urlcolor`, `citecolor` (between `# generated:brand:` markers) |
 | `sphinx-kataglyphis-theme/.../_static/css/custom.css` | Web: the palette as `--brand-*`, the roles as `--kg-*` (between `/* generated:brand-tokens: */` markers) |
 | `md2pdfLib/themes/pygments.theme` | Pandoc code highlighting, dark — used by **all** documents (book, slides, pptx) |
 | `sphinx-kataglyphis-theme/sphinx_kataglyphis/highlight.py` | Pygments styles `kataglyphis-light` / `kataglyphis-dark` — the **website**'s code highlighting |

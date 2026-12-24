@@ -7,7 +7,7 @@ requires-python = ">=3.14"
 license = "MIT"
 # A copy of the root LICENSE: a wheel cannot package a file outside its project; tests/test_theme.py holds the two equal.
 license-files = ["LICENSE"]
-authors = [{ name = "Jonas Heinle", email = "jonasheinle@googlemail.com" }]
+authors = [{ name = "Jonas Heinle", email = "contact@jonasheinle.de" }]
 dependencies = [
     # 7.2.5 added the include-read event the Exhale tree-view fix hooks.
     "sphinx>=7.2.5",

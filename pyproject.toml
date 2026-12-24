@@ -5,7 +5,7 @@ description = "Convert Markdown into modern LaTeX books, beamer slides, pptx dec
 readme = "README.md"
 requires-python = ">=3.14"
 license = { text = "MIT" }
-authors = [{ name = "Jonas Heinle", email = "jonasheinle@googlemail.com" }]
+authors = [{ name = "Jonas Heinle", email = "contact@jonasheinle.de" }]
 keywords = ["pandoc", "latex", "markdown", "pdf", "beamer", "documentation"]
 classifiers = [
     "License :: OSI Approved :: MIT License",

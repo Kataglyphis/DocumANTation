@@ -49,13 +49,11 @@ RAW_BRAND = {
         "name": "Test Author",
         "first_name": "Test",
         "last_name": "Author",
-        "email": "test@example.com",
-        "contact_email": "contact@example.com",
+        "email": "contact@example.com",
         "url": "https://example.com",
         "url_display": "example.com",
         "github": "testhandle",
         "github_url": "https://github.com/testhandle",
-        "institute": "Test Institute",
         "copyright_year": "2025",
     },
     "colors": {
@@ -383,10 +381,10 @@ def test_the_profile_gives_the_forms_the_documents_print():
 
 
 def test_a_detail_of_the_profile_has_no_second_home():
-    own = {**RAW_BRAND, "identity": {"institute": "Test Institute"}}
+    own = {**RAW_BRAND, "identity": {"copyright_year": "2025"}}
     assert with_profile(own, PROFILE)["identity"]["name"] == "Test Author"
-    with pytest.raises(SystemExit, match="contact_email"):
-        with_profile({**RAW_BRAND, "identity": {"contact_email": "x@example.com"}}, PROFILE)
+    with pytest.raises(SystemExit, match="email"):
+        with_profile({**RAW_BRAND, "identity": {"email": "x@example.com"}}, PROFILE)
 
 
 def test_a_broken_profile_never_replaces_the_copy(monkeypatch, tmp_path):

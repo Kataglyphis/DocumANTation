@@ -4,7 +4,7 @@
 
 Report vulnerabilities privately via
 [GitHub security advisories](https://github.com/Kataglyphis/DocumANTation/security/advisories/new)
-or by email to <jonasheinle@googlemail.com>, never in a public issue.
+or by email to <contact@jonasheinle.de>, never in a public issue.
 
 ## Supported Versions
 
