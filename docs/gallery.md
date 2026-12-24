@@ -55,7 +55,7 @@ file.
 
 ## Portfolio
 
-Project slides in the same brand, with a dark cover, key figures and stack diagrams.
+Project slides with the look of the decks. They add key figures and stack diagrams.
 
 ```{image} ../images/portfolio-slides.png
 :alt: Four pages of the example portfolio
@@ -73,8 +73,9 @@ the PDFs' dark palette.
 ```{code-block} text
 style/brand.json
     │
-    ├─► brand-colors.tex     → book, beamer, CV
-    ├─► brand-fonts.tex      → book, beamer, CV
+    ├─► brand-colors.tex     → book, beamer, CV, portfolio
+    ├─► brand-fonts.tex      → book, beamer, CV, portfolio
+    ├─► brand-tones.tex      → beamer, portfolio
     ├─► brand-identity.tex   → author, URLs, handles (book, beamer, CV, portfolio)
     ├─► pandoc metadata      → author/institute + fonts and link colours
     ├─► pygments.theme       → Pandoc code highlighting (all PDFs)

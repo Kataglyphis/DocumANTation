@@ -101,9 +101,10 @@ the CV profile of the same name, so it shares the CV's class, header and footer.
 
 ### `portfolio`
 
-Project slides for an application, written in LaTeX. `brand-portfolio.sty` draws the cover, key
-figures and diagrams. `data/portfolio/` holds a neutral example. A real deck stays in a private
-repository ([how](getting-started.md#portfolio)).
+Project slides for an application, written in LaTeX. They have the look of the Beamer slides, in a
+size for reading. `brand-portfolio.sty` adds the cover, key figures and diagrams. `data/portfolio/`
+holds a neutral example. A real deck stays in a private repository
+([how](getting-started.md#portfolio)).
 
 ## Shared Sphinx theme
 

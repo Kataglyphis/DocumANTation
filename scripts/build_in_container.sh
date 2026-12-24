@@ -171,7 +171,7 @@ case "$TARGET" in
             MOUNTS+=(-v "${PORTFOLIO_DIR}:/data/portfolio" -v "${PORTFOLIO_DIR}/out:/data/out")
         fi
         PORTFOLIO_RUN="lualatex -interaction=nonstopmode -halt-on-error -output-directory=/data/out '${PORTFOLIO_DOC}.tex'"
-        # Twice: the dark pages and the page count come from the first pass's aux file.
+        # Twice: the second pass reads the labels and bookmarks that the first one wrote.
         CMD="mkdir -p /data/out && cd /data/portfolio && ${PORTFOLIO_RUN} && ${PORTFOLIO_RUN}"
         strict_step ". /md2pdf/bin/activate && uv run python /md2pdfLib/check_build_log.py '/data/out/${PORTFOLIO_DOC}.log' --format latex"
         ;;

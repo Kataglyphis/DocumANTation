@@ -38,6 +38,12 @@
   slide. They come from our own theme, `beamerthemebrand`, which replaces `awesome-beamer`. Headings take `tone`,
   `picture`, `focus`, `line` and `layout=closing`, and `::: source` sets the source line. The metadata key `background` is
   now `cover`; `theme`, `toc-color` and `sec-num-depth` are gone.
+- The portfolio has the look of the slides, from the same theme: tones, large titles and flat key figures. A deck needs
+  new commands: `\portfoliocover` and `\portfoliocontact` replace `\darkpage` and `\contactlist`, `\stat` replaces
+  `\tile`, `\portfoliobar` takes no colour, and the colour names `accent`, `mint`, `deep`, `night`, `ink` and `muted`
+  are gone.
+- The one look of slides, portfolio, documents, sites and apps is named kataglyphis-theme.
+- A line that runs off a cover, a contact slide or a portfolio page stops the build and says which line it is.
 - A full Beamer slide shrinks its code, then its pictures, then its text. What still does not fit stops the build with
   the slide's title and page. A `###` heading is a bold line, no longer a block, and an `{.unnumbered}` section counts
   like the others.

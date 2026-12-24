@@ -173,7 +173,7 @@ def test_latex_defines_the_shared_link_colour():
 
 
 def test_latex_defines_the_deep_accent():
-    # The admonitions of the book and the portfolio's theme read it.
+    # The admonitions of the book read it.
     out = render_latex(BRAND)
     assert "\\definecolor{brandAccentDeep}{HTML}{145A3C}" in out
 
