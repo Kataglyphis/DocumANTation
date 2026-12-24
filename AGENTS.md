@@ -111,6 +111,7 @@ Builds and CI:
 | The same through make | `make {book\|beamer\|demo\|example\|pptx\|deck\|cv\|portfolio}` | the image |
 | A letter | `make letter CV_PROFILE=<profile>`; profiles: [data/cv/README.md](data/cv/README.md) | the image |
 | A deck in another repository | `DECK_DIR=<dir> DECK_NAME=<name> ./scripts/build_in_container.sh deck` ([how](docs/deck-components.md)) | the image |
+| Pictures of a deck's slides | `./scripts/preview_deck.sh <deck>.pptx <dir>` | its own image |
 | Strict build | `STRICT_WARNINGS=1 ./scripts/build_in_container.sh book` | the image |
 | A Pandoc target on the host | `uv run python build.py {book\|beamer\|demo\|example\|pptx}` | host |
 | Ruff | `bash ../ANTfrastructure/linux/scripts/refactor-python.sh --root "$PWD" --check` | host |
