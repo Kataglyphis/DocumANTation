@@ -39,26 +39,20 @@ EXEMPT = {
     "tests/test_identity_is_single_source.py",
 }
 
-# CV sections name the institute as prose with another meaning; only that key is exempt there.
-EXEMPT_PROSE_PREFIX = ("data/cv/section_",)
-EXEMPT_PROSE_KEYS = frozenset({"institute"})
-
 # Values distinctive enough that a match means it was typed; first or last name alone is not.
-SCANNED = ("name", "email", "contact_email", "url", "url_display", "github_url", "institute")
+SCANNED = ("name", "email", "url", "url_display", "github_url")
 
 
-def _tracked_config_files(prose_exempt_key: str | None = None) -> list[str]:
-    """Tracked files a build reads; CV prose is skipped only for a *prose_exempt_key*."""
+def _tracked_config_files() -> list[str]:
+    """Tracked files a build reads."""
     out = subprocess.run(
         ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout.split()
-    skip_prose = prose_exempt_key in EXEMPT_PROSE_KEYS
     return [
         p
         for p in out
         if (p.endswith(CONFIG_SUFFIXES) or p.rsplit("/", 1)[-1] in CONFIG_BASENAMES)
         and p not in EXEMPT
-        and not (skip_prose and p.startswith(EXEMPT_PROSE_PREFIX))
         # git ls-files still lists a deleted but unstaged file.
         and (REPO_ROOT / p).is_file()
     ]
@@ -76,7 +70,7 @@ def _code_of(rel: str) -> str:
 def test_no_config_file_hardcodes_an_identity_value(key: str):
     value = IDENTITY[key]
     offenders: list[str] = []
-    for rel in _tracked_config_files(prose_exempt_key=key):
+    for rel in _tracked_config_files():
         path = REPO_ROOT / rel
         if not path.is_file():
             continue
@@ -119,6 +113,16 @@ def test_the_url_has_exactly_one_spelling():
         f"unexpected URL spellings in config files: {sorted(spellings)}; "
         f"the identity defines only {IDENTITY['url']!r} and {IDENTITY['url_display']!r}"
     )
+
+
+def test_a_security_report_goes_to_the_profiles_address():
+    addresses = re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", (REPO_ROOT / "SECURITY.md").read_text("utf-8"))
+    assert addresses == [IDENTITY["email"]]
+
+
+def test_a_deck_names_no_institute_it_did_not_choose():
+    shared = (REPO_ROOT / "md2pdfLib/presentation/pandoc/metadata.yml").read_text("utf-8")
+    assert not re.search(r"^institute:", shared, re.MULTILINE)
 
 
 # The manifests EXEMPT excuses, each checked below, so the exemption buys a pin, not a blind spot.

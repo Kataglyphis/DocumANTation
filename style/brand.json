@@ -85,11 +85,9 @@
       "FreeMono:mode=node;"
     ]
   },
-  "_identity_comment": "Who the documents are by. Colours and fonts were already defined once here; the author name, URLs, GitHub handle and institute were not -- they were typed by hand into 16 files and had already drifted into three URL spellings, two emails and two institute spellings. These are generated into the Pandoc metadata, md2pdfLib/style/brand-identity.tex and the Sphinx configs the same way the colours are. Two emails on purpose: `email` is the one on the CV and in package metadata, `contact_email` is the public one shown on slides.",
+  "_identity_comment": "What only the documents need. Name, e-mail, website and accounts come from profile.json, the copy of the Kataglyphis profile.",
   "identity": {
-    "email": "jonasheinle@googlemail.com",
     "youtube": "jotrockenmitlocken",
-    "institute": "Karlsruhe Institute of Technology (KIT)",
     "copyright_year": "2025"
   }
 }

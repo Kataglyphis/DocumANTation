@@ -77,7 +77,7 @@ style/brand.json
     ├─► brand-fonts.tex      → book, beamer, CV, portfolio
     ├─► brand-tones.tex      → beamer, portfolio
     ├─► brand-identity.tex   → author, URLs, handles (book, beamer, CV, portfolio)
-    ├─► pandoc metadata      → author/institute + fonts and link colours
+    ├─► pandoc metadata      → author + fonts and link colours
     ├─► pygments.theme       → Pandoc code highlighting (all PDFs)
     ├─► highlight.py         → Sphinx website Pygments styles
     ├─► custom.css           → Sphinx website theme

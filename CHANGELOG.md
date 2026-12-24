@@ -9,6 +9,8 @@
   `brand.css` and both API sheets follow.
 - Personal details come from the Kataglyphis profile. `style/profile.json` is its copy, and
   `generate_style.py --pull-profile` fetches a change. `identity` in `brand.json` keeps only what documents need.
+- Every document shows the profile's e-mail, the CV and the portfolio too: `\brandEmail` replaces `\brandContactEmail`.
+  Slides name no institute by default; a deck sets `institute:` itself.
 - `style/brand.json`: `roles` replaces `colors_dark`, and `brand()["roles"]["link"]` is `[light, dark]`. White text on
   the bright accent had a contrast of 1.9 to 1; a test now holds every text role at 4.5 to 1.
 - `family.json` names a site's live demo. The family bar, the start page and the demo's pictures link it from there.

@@ -13,7 +13,7 @@ one containerized build flow for every document type.
 | **Containerized builds** | One Dockerfile, pinned Pandoc (SHA256-verified) and uv, zero host dependencies beyond a container runtime |
 | **Strict build gates** | `STRICT_WARNINGS=1` turns Pandoc/LaTeX warnings into build failures — locally, since CI compiles no LaTeX |
 | **Generated style pipeline** | `generate_style.py` fans `brand.json` into 16 consumer files; `--check` prevents drift |
-| **Identity is a token too** | Author, URL, GitHub handle and institute are generated into LaTeX, Pandoc metadata and Sphinx — never retyped |
+| **Identity is a token too** | Author, e-mail, URL and GitHub handle are generated into LaTeX, Pandoc metadata and Sphinx — never retyped |
 | **Reusable Sphinx theme** | `sphinx-kataglyphis-theme` — pip-installable package with brand tokens and Pygments styles |
 
 The book, the CV and the starter document have sources of their own; they share the brand and the

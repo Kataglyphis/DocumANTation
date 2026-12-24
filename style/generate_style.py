@@ -57,12 +57,11 @@ CSS_TARGETS = [
     PACKAGE / "_static/css/custom.css",
 ]
 
-# Identity keys per document: institute belongs on the slides, not on the book's title page.
-YAML_TARGETS: dict[Path, tuple[str, ...]] = {
-    REPO_ROOT / "md2pdfLib/pandoc/base.yml": (),
-    REPO_ROOT / "md2pdfLib/presentation/pandoc/metadata.yml": ("institute",),
-    REPO_ROOT / "md2pdfLib/example/pandoc/metadata.yml": (),
-}
+YAML_TARGETS = [
+    REPO_ROOT / "md2pdfLib/pandoc/base.yml",
+    REPO_ROOT / "md2pdfLib/presentation/pandoc/metadata.yml",
+    REPO_ROOT / "md2pdfLib/example/pandoc/metadata.yml",
+]
 
 CSS_START = "/* generated:brand-tokens:start */"
 CSS_END = "/* generated:brand-tokens:end */"
@@ -71,7 +70,6 @@ YAML_END = "# generated:brand:end"
 # Keys brand.json owns; hand-written copies outside the generated block are removed.
 MANAGED_YAML_KEYS = (
     "author",
-    "institute",
     "mainfont",
     "monofont",
     "monofontoptions",
@@ -138,7 +136,7 @@ def profile_identity(profile: dict) -> dict[str, str]:
         "name": f"{profile['firstName']} {profile['lastName']}",
         "first_name": profile["firstName"],
         "last_name": profile["lastName"],
-        "contact_email": profile["businessEmail"],
+        "email": profile["businessEmail"],
         "url": url,
         "url_display": url.removeprefix("https://"),
         "github": _handle(github_url),
@@ -211,7 +209,6 @@ def render_latex_identity(brand: dict) -> str:
         ("brandFirstName", "first_name"),
         ("brandLastName", "last_name"),
         ("brandEmail", "email"),
-        ("brandContactEmail", "contact_email"),
         ("brandUrl", "url"),
         ("brandUrlDisplay", "url_display"),
         ("brandGithub", "github"),
@@ -220,7 +217,6 @@ def render_latex_identity(brand: dict) -> str:
         # LinkedIn's handle hyphenates the name, a spelling whole-string scans miss.
         ("brandLinkedin", "linkedin"),
         ("brandYoutube", "youtube"),
-        ("brandInstitute", "institute"),
     )
     # Names bookclass.cls and the beamer header already use, kept as aliases.
     aliases = (
@@ -509,15 +505,14 @@ def render_tokens_json(brand: dict) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
 
-def render_yaml_block(brand: dict, extra_keys: tuple[str, ...] = ()) -> str:
-    """Render the Pandoc keys brand.json owns, plus this document's identity *extra_keys*."""
+def render_yaml_block(brand: dict) -> str:
+    """Render the Pandoc keys the brand owns."""
     identity = brand["identity"]
     return "\n".join(
         [
             YAML_START,
             f"# {NOTE}",
             f"author: {identity['name']}",
-            *[f"{key}: {identity[key]}" for key in extra_keys],
             f"mainfont: {brand['fonts']['main']}",
             f"monofont: {brand['fonts']['mono']}",
             "monofontoptions:",
@@ -587,9 +582,9 @@ def desired_outputs() -> dict[Path, str]:
     for css in CSS_TARGETS:
         current = css.read_text(encoding="utf-8") if css.exists() else ""
         outputs[css] = apply_css_block(current, css_block)
-    for yml, extra_keys in YAML_TARGETS.items():
-        block = render_yaml_block(brand, extra_keys)
-        outputs[yml] = apply_yaml_block(yml.read_text(encoding="utf-8"), block)
+    yaml_block = render_yaml_block(brand)
+    for yml in YAML_TARGETS:
+        outputs[yml] = apply_yaml_block(yml.read_text(encoding="utf-8"), yaml_block)
     return outputs
 
 
