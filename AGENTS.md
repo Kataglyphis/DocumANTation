@@ -143,6 +143,7 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/deck-components.md](docs/deck-components.md) | The `deck` target: its Markdown, slide tones, and how to add a component |
 | [docs/deck-figures.md](docs/deck-figures.md) | The figures of a deck: what each one is for and its Markdown |
 | [docs/films.md](docs/films.md) | Slides, cut-out pictures, films and sound from start to end, and the `md2pdfLib/film/` package |
+| [docs/film-city.md](docs/film-city.md) | A film of a speaker over a chip city: the clock, the cut-out, the flight |
 | [docs/docs-theme.md](docs/docs-theme.md) | `setup_theme()`, the family menu, `family.json`, a start page |
 | [docs/ci.md](docs/ci.md) | The workflows and the theme release |
 | [docs/project-info.md](docs/project-info.md) | Tooling, the version table, dependency updates |

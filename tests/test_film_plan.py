@@ -13,7 +13,7 @@ from film_fakes import FakeArtCraft, mp4
 from pptx_deck import png
 
 from data.film import example
-from md2pdfLib.film import project
+from md2pdfLib.film import ffmpeg
 from md2pdfLib.film.artcraft import ArtCraftError
 from md2pdfLib.film.motion import MIDDLE, View, camera, on_screen, view_at
 from md2pdfLib.film.mp4 import read_film
@@ -277,8 +277,8 @@ def mux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mux:
     """An ffmpeg that writes a film of so many seconds, and the calls it gets."""
     (tmp_path / "a.mp4").write_bytes(mp4(seconds=4))
     (tmp_path / "s.wav").touch()
-    monkeypatch.setenv(project.FFMPEG_VARIABLE, "docker run 'my image'")
-    monkeypatch.setattr(project.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setenv(ffmpeg.FFMPEG_VARIABLE, "docker run 'my image'")
+    monkeypatch.setattr(ffmpeg.shutil, "which", lambda name: f"/bin/{name}")
 
     def install(seconds: float) -> list[list[str]]:
         calls: list[list[str]] = []

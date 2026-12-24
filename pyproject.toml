@@ -26,7 +26,10 @@ dev = [
     "pytest-cov>=5",
     "shellcheck-py>=0.11",
     "sphinx-kataglyphis-theme",
+    "kataglyphis-md2pdf[film]",
 ]
+# The cut-out of a person from a recording (md2pdfLib/film/person.py); no document needs it.
+film = ["numpy>=2.3", "opencv-python-headless>=4.12"]
 # The theme brings the Sphinx stack and the brand, so these docs keep no second baseline.
 docs =["sphinx>=9,<10", "sphinx-kataglyphis-theme"]
 
