@@ -1,5 +1,7 @@
 # Kataglyphis brand style
 
+The style is called kataglyphis-theme. Slides, documents, docs sites and web apps share it.
+
 `brand.json` is the **single source of truth** for every colour and font of the CV, the book, the
 beamer slides, the PowerPoint deck, the docs sites and the web apps. Nothing else defines a brand
 value; everything below is generated from it.

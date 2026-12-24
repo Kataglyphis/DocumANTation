@@ -74,6 +74,13 @@
   \else #4\fi\fi\fi
 }
 
+% \slide@oneline{what}{width}{text}: a text that the page's edge cuts off leaves nothing in the log.
+\newcommand{\slide@oneline}[3]{%
+  \setbox0=\hbox{#3}%
+  \ifdim\wd0>\dimexpr#2\relax
+    \PackageError{brand}{The #1 is too long for its line; shorten it}{}\fi
+  \box0}
+
 % \slide@fit[pitch]{largest}{smallest}{width}{lines}{height}{text} leaves the largest text that fits.
 \newcounter{slide@size}
 \newcommand{\slide@fit}[7][1.1]{%

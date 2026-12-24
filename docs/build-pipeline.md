@@ -163,8 +163,25 @@ make cv-all   # both published variants
 ## Portfolio
 
 `portfolio` runs LuaLaTeX twice on `<PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex`. The default is
-`data/portfolio/portfolio.tex`. The look is in `md2pdfLib/portfolio/latex/brand-portfolio.sty`.
-Its colours, fonts and contact details come from the generated brand files.
+`data/portfolio/portfolio.tex`. The look is in `md2pdfLib/portfolio/latex/brand-portfolio.sty`. It loads the theme of
+the [Beamer slides](#beamer-slides). A frame takes the same tones: `\begin{frame}[tone=night]`. A page that is too full
+stops the build. The text is smaller than on slides.
+
+| Command | Draws |
+| --- | --- |
+| `\portfoliocover[line]{subtitle}{role}{more}` | The first page; `\cover{file=...}` before it adds a picture |
+| `\kicker{text}` | The client and the year under the titles, until the next `\kicker` |
+| `\stat{width}{number}{label}` | A key figure; `\stat*` is the one that matters most |
+| `\portfoliobar{row}{value}{label}{unit}` | A bar; `\portfoliobar*` is the result |
+| `\head[context]{text}`, `\sub{text}` | A heading inside a page, and a quiet line |
+| `\tablehead{text}` | The quiet head of a table column |
+| `\more{url}{text}`, `\gh{repository}{text}` | A link to a page, and to one of the brand's repositories |
+| `box`, `flow`, `layer 1` to `layer 5` | TikZ styles for steps, arrows and a stack; draw the stack on a white page |
+| `\portfoliocontact{title}{sentence}` | The last page, with the contacts from the brand |
+
+Never put `\\` in a title: it then overlaps the text. Join words with `~` instead.
+
+The colours, fonts and contact details come from the generated brand files.
 
 `PORTFOLIO_DIR` may lie outside this repository. The container then mounts it as `/data/portfolio`.
 Its `out/` becomes `/data/out`. Nothing of a private deck lands here.

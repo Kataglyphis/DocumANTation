@@ -18,12 +18,13 @@ ANTfrastructure is checked out beside it. Reports go to ignored `logs/code-quali
 
 `tests/test_brand_divs_filter.py` drives `md2pdfLib/common/filters/brand-divs.lua` through a real
 `pandoc` and skips where none is installed. `tests/test_slides_filter.py` does so for the slides.
-CI installs the Dockerfile's Pandoc first. `tests/test_beamer_build.py` builds small slide decks with
-LuaLaTeX, which CI does not have. So run it in the image after a change to the slides' theme:
+CI installs the Dockerfile's Pandoc first. `tests/test_beamer_build.py` and
+`tests/test_portfolio_target.py` build small decks with LuaLaTeX, which CI does not have. So run them
+in the image after a change to the slides' theme:
 
 ```bash
 nerdctl run --rm --entrypoint "" -v "$(pwd):/repo" -w /repo pandoc_all \
-  sh -c '. /md2pdf/bin/activate && uv pip install -q pytest sphinx && python -m pytest tests/test_*_filter.py tests/test_beamer_build.py -o addopts=""'
+  sh -c '. /md2pdf/bin/activate && uv pip install -q pytest sphinx && python -m pytest tests/test_*_filter.py tests/test_beamer_build.py tests/test_portfolio_target.py -o addopts=""'
 ```
 
 ## External Dependencies

@@ -129,8 +129,7 @@ this repository as a submodule. Then build from outside:
 PORTFOLIO_DIR=. PORTFOLIO_DOC=my_deck third_party/DocumANTation/scripts/build_in_container.sh portfolio
 ```
 
-The PDF lands in that repository's `out/`. `md2pdfLib/portfolio/latex/brand-portfolio.sty` lists the
-slide commands.
+The PDF lands in that repository's `out/`. See the [slide commands](build-pipeline.md#portfolio).
 
 With `make` installed:
 

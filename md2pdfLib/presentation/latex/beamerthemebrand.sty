@@ -168,8 +168,8 @@
   \slide@credits{#1}{\insertauthor}{\insertdate}%
 }
 \newcommand{\slide@credits}[3]{%
-  \slide@put{#1}{0.878}{\slidefont{14.25}{1.2}{\bfseries\color{slideTitle}#2}%
-    \hskip12.75\slidept{\color{slideMuted}#3}}}
+  \slide@put{#1}{0.878}{\slide@oneline{text at the foot of slide \insertframenumber}{0.94\paperwidth-#1\paperwidth}{%
+    \slidefont{14.25}{1.2}{\bfseries\color{slideTitle}#2}\hskip12.75\slidept{\color{slideMuted}#3}}}}
 
 \newcommand{\slide@titlecanvas}{%
   \ifx\slide@cover\@empty

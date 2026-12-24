@@ -87,11 +87,11 @@ docs-tooling/source_templates/sphinx-book/README.md | avg-sentence | 17.8
 docs-tooling/source_templates/sphinx-book/README.md | long-share | 12.5
 docs-tooling/source_templates/sphinx-book/README.md | ids-per-k | 0.0
 docs-tooling/source_templates/sphinx-book/README.md | bold-per-k | 1.0
-docs/build-pipeline.md | avg-sentence | 12.2
+docs/build-pipeline.md | avg-sentence | 12.0
 docs/build-pipeline.md | long-share | 1.6
 docs/build-pipeline.md | ids-per-k | 0.0
 docs/build-pipeline.md | bold-per-k | 0.0
-docs/gallery.md | avg-sentence | 14.2
+docs/gallery.md | avg-sentence | 13.3
 docs/gallery.md | long-share | 0.0
 docs/gallery.md | ids-per-k | 0.0
 docs/gallery.md | bold-per-k | 0.0
@@ -99,8 +99,8 @@ docs/getting-started.md | avg-sentence | 10.3
 docs/getting-started.md | long-share | 0.0
 docs/getting-started.md | ids-per-k | 0.0
 docs/getting-started.md | bold-per-k | 4.0
-docs/overview.md | avg-sentence | 14.4
-docs/overview.md | long-share | 4.2
+docs/overview.md | avg-sentence | 14.3
+docs/overview.md | long-share | 4.0
 docs/overview.md | ids-per-k | 0.0
 docs/overview.md | bold-per-k | 0.0
 docs/project-info.md | avg-sentence | 14.7
@@ -111,7 +111,7 @@ images/logos/README.md | avg-sentence | 25.2
 images/logos/README.md | long-share | 33.3
 images/logos/README.md | ids-per-k | 1.0
 images/logos/README.md | bold-per-k | 0.0
-style/README.md | avg-sentence | 16.0
-style/README.md | long-share | 4.3
+style/README.md | avg-sentence | 15.7
+style/README.md | long-share | 4.2
 style/README.md | ids-per-k | 0.0
 style/README.md | bold-per-k | 4.0
