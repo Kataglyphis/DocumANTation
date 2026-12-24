@@ -86,8 +86,17 @@ html[data-theme] {
   --pst-color-table-row-zebra-high-bg: transparent;
   --pst-color-table-row-zebra-low-bg: transparent;
   --pst-color-table-row-hover-bg: var(--kg-tint);
+  --bs-border-radius: 0;
+  --bs-border-radius-lg: 0;
+  --bs-border-radius-sm: 0;
   font-family: var(--brand-font-main);
   accent-color: var(--kg-accent);
+}
+
+/* Square like the slides; these round themselves without a variable. */
+html[data-theme] :is([class*="highlight-"], blockquote, .bd-search, .sd-btn, .sd-badge, .sd-dropdown, .sd-tab-set),
+html[data-theme] :is(.sd-dropdown, .sd-tab-set) > :is(summary, summary + div, label, input + label, .sd-tab-content):nth-child(n) {
+  border-radius: 0;
 }
 
 /* -- Primary sidebar --------------------------------------------- */
@@ -124,7 +133,7 @@ html[data-theme] {
 .search-button-field {
   min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .search-button-field:hover {
@@ -133,7 +142,7 @@ html[data-theme] {
 }
 
 .search-button-field:focus-visible {
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 nav.bd-links {
@@ -154,7 +163,7 @@ nav.bd-links p.caption:first-child {
 nav.bd-links li > a {
   margin-right: 0;
   padding: 0.3125rem 0.625rem;
-  border-radius: 8px;
+  border-radius: 0;
   line-height: 1.4;
 }
 
@@ -192,7 +201,7 @@ nav.bd-links .current > a {
   height: 2.5rem;
   margin: 0;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 1.125rem;
 }
 
@@ -214,7 +223,7 @@ nav.bd-links .current > a {
 }
 
 .bd-header-article .dropdown-menu {
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--kg-panel);
 }
 
@@ -307,33 +316,31 @@ nav.bd-links .current > a {
 
 .bd-article-container :is(h1, h2, h3, h4, h5, h6) {
   color: var(--kg-text);
+  font-weight: 700;
   letter-spacing: -0.012em;
   text-wrap: balance;
 }
 
 .bd-article-container h1 {
-  font-size: clamp(1.875rem, 1.2rem + 2.6vw, 2.625rem);
-  font-weight: 700;
+  font-size: clamp(2.125rem, 1.4rem + 3vw, 3rem);
   letter-spacing: -0.022em;
-  line-height: 1.12;
+  line-height: 1.1;
 }
 
 .bd-article-container h2 {
   margin: 3.25rem 0 1rem;
-  font-size: 1.625rem;
-  font-weight: 650;
+  font-size: 1.875rem;
+  line-height: 1.15;
 }
 
 .bd-article-container h3 {
   margin: 2.25rem 0 0.75rem;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.375rem;
 }
 
 .bd-article-container h4 {
   margin: 1.75rem 0 0.5rem;
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-size: 1.125rem;
 }
 
 /* A link in running text differs by more than its colour; the line grows full on hover. */
@@ -353,7 +360,7 @@ nav.bd-links .current > a {
 .bd-article-container :is(code, .docutils.literal) {
   padding: 0.125em 0.35em;
   border: 0;
-  border-radius: 5px;
+  border-radius: 0;
   background: var(--kg-tint);
   color: inherit;
   font-size: 0.875em;
@@ -390,7 +397,7 @@ nav.bd-links .current > a {
   color-scheme: dark;
   overflow: hidden;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--kg-panel);
 }
 
@@ -438,7 +445,6 @@ div.literal-block-wrapper div.code-block-caption {
   height: 2.25rem;
   padding: 0;
   border: 1px solid var(--kg-line);
-  border-radius: 8px;
   background: var(--kg-panel);
   color: var(--kg-text-muted);
   cursor: pointer;
@@ -479,7 +485,7 @@ html[data-theme] kbd {
   padding: 0.125em 0.45em;
   border: 1px solid var(--kg-line);
   border-bottom-width: 2px;
-  border-radius: 6px;
+  border-radius: 0;
   box-shadow: none;
   background: var(--kg-panel);
   color: var(--kg-text-muted);
@@ -537,7 +543,7 @@ html[data-theme] kbd {
   margin: 1.5rem 0;
   padding: 0.875rem 1.125rem;
   border: 1px solid color-mix(in srgb, var(--kg-tone) 35%, var(--kg-page));
-  border-radius: 10px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--kg-tone) 6%, var(--kg-page));
 }
 
@@ -591,7 +597,7 @@ html[data-theme] .bd-article-container div.admonition > .admonition-title {
   max-width: none;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .prev-next-area a:hover {
@@ -646,10 +652,6 @@ footer.bd-footer-content {
   margin: 1.5rem 0;
 }
 
-.bd-article-container div[align="center"] img {
-  border-radius: 10px;
-}
-
 html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
   border-radius: 0;
   background: none;
@@ -672,7 +674,8 @@ html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
 
 .bd-article-container .kg-hero h1 {
   margin: 0;
-  font-size: clamp(2rem, 1.1rem + 3.4vw, 3.25rem);
+  font-size: clamp(2.375rem, 1.2rem + 4.4vw, 4rem);
+  line-height: 1.05;
 }
 
 .kg-hero__lead {
@@ -697,7 +700,6 @@ html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
   display: block;
   overflow: hidden;
   border: 1px solid var(--kg-line);
-  border-radius: 14px;
   background: var(--kg-panel);
 }
 
@@ -763,7 +765,6 @@ html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
 .bd-article .sd-container-fluid:has(.sd-card) {
   overflow: hidden;
   border: 1px solid var(--kg-line);
-  border-radius: 14px;
   background: var(--kg-panel);
 }
 
@@ -783,7 +784,7 @@ html[data-theme="dark"] .bd-content img:not(.only-dark, .dark-light) {
 .bd-content .sd-card.sd-card {
   width: 100%;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
   background: none;
   box-shadow: none !important;
 }
@@ -860,7 +861,6 @@ html[data-theme="dark"] .kg-family {
   gap: 0.5rem;
   min-height: 2rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 6px;
   color: var(--brand-white);
   font-weight: 500;
   text-decoration: none;
@@ -905,7 +905,6 @@ html[data-theme="dark"] .kg-family {
 
 .kg-family__tile {
   display: block;
-  border-radius: 5px;
 }
 
 .kg-family__switch {
@@ -939,7 +938,6 @@ html[data-theme="dark"] .kg-family {
   overflow-y: auto;
   padding: 0.5rem;
   border: 1px solid var(--kg-line);
-  border-radius: 12px;
   background: var(--kg-panel);
   color: var(--kg-text);
   box-shadow: 0 18px 40px rgb(0 0 0 / 22%);
@@ -970,7 +968,6 @@ html[data-theme="dark"] .kg-family {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.625rem;
-  border-radius: 8px;
   color: inherit;
   text-decoration: none;
 }
@@ -983,11 +980,6 @@ html[data-theme="dark"] .kg-family {
 .kg-family__logo {
   display: block;
   flex: none;
-  border-radius: 9px;
-}
-
-.kg-family__site[aria-current] .kg-family__logo {
-  box-shadow: 0 0 0 2px var(--kg-panel), 0 0 0 4px var(--kg-mark);
 }
 
 .kg-family__text {
