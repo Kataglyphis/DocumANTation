@@ -96,8 +96,9 @@ def find_person(picture: np.ndarray) -> np.ndarray:
     hints[core] = cv2.GC_FGD
     # Plain cloth is as smooth as a blurred room, only its colour tells them apart.
     hints[outside & _alike(small, core, outside)] = cv2.GC_PR_FGD
-    models = np.zeros((1, 65)), np.zeros((1, 65))
-    cv2.grabCut(small, hints, None, *models, 3, cv2.GC_INIT_WITH_MASK)
+    back, front = np.zeros((1, 65)), np.zeros((1, 65))
+    # With hints of its own GrabCut reads no box.
+    cv2.grabCut(small, hints, (0, 0, 1, 1), back, front, 3, cv2.GC_INIT_WITH_MASK)
     found = np.isin(hints, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
     found = _largest(cv2.morphologyEx(found, cv2.MORPH_OPEN, _disc(5)))
     found = cv2.morphologyEx(found, cv2.MORPH_CLOSE, _disc(7))
@@ -145,9 +146,10 @@ def _cleaned(frames: Sequence[tuple[np.ndarray, np.ndarray]], at: int) -> np.nda
     gray = cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY)
     here = picture.astype(np.float32)
     total, weight, alphas = here.copy(), np.ones((*gray.shape, 1), np.float32), [own]
+    still = np.zeros((*gray.shape, 2), np.float32)
     rows, columns = np.mgrid[0 : gray.shape[0], 0 : gray.shape[1]].astype(np.float32)
     for other, alpha in (frame for number, frame in enumerate(frames) if number != at):
-        moved = flow.calc(gray, cv2.cvtColor(other, cv2.COLOR_BGR2GRAY), None)
+        moved = flow.calc(gray, cv2.cvtColor(other, cv2.COLOR_BGR2GRAY), still.copy())
         x, y = columns + moved[..., 0], rows + moved[..., 1]
         border = cv2.BORDER_REPLICATE
         there = cv2.remap(other, x, y, cv2.INTER_CUBIC, borderMode=border).astype(np.float32)

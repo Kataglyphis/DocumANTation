@@ -292,8 +292,6 @@ dependencies = [
 
 [package.optional-dependencies]
 dev = [
-    { name = "numpy" },
-    { name = "opencv-python-headless" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
@@ -312,7 +310,6 @@ film = [
 
 [package.metadata]
 requires-dist = [
-    { name = "kataglyphis-md2pdf", extras = ["film"], marker = "extra == 'dev'" },
     { name = "numpy", marker = "extra == 'film'", specifier = ">=2.3" },
     { name = "opencv-python-headless", marker = "extra == 'film'", specifier = ">=4.12" },
     { name = "pygments", specifier = ">=2.17" },

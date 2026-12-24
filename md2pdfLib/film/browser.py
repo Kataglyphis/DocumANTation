@@ -88,16 +88,20 @@ class _Studio(ThreadingHTTPServer):
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: _Studio
+    @property
+    def studio(self) -> _Studio:
+        """The server of this request, which is always a studio."""
+        assert isinstance(self.server, _Studio)
+        return self.server
 
     def do_GET(self) -> None:
         """Send one of the page's files, a drawing, or a frame of the person."""
         path = urlsplit(self.path).path
-        if path in self.server.files:
+        if path in self.studio.files:
             kind = _KINDS.get(Path(path).suffix, "text/plain")
-            return self._send(200, self.server.files[path], kind)
-        if (found := _PERSON_RE.fullmatch(path)) and self.server.person:
-            picture = self.server.person / f"{found[1]}.webp"
+            return self._send(200, self.studio.files[path], kind)
+        if (found := _PERSON_RE.fullmatch(path)) and self.studio.person:
+            picture = self.studio.person / f"{found[1]}.webp"
             if picture.is_file():
                 return self._send(200, picture.read_bytes(), "image/webp")
         return self._send(404, b"", "text/plain")
@@ -106,9 +110,9 @@ class _Handler(BaseHTTPRequestHandler):
         """Take a finished frame, or a page's last word."""
         data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if found := _FRAME_RE.fullmatch(self.path):
-            (self.server.out / f"{found[1]}.jpg").write_bytes(data)
+            (self.studio.out / f"{found[1]}.jpg").write_bytes(data)
         elif self.path == "/over":
-            self.server.over(data.decode("utf-8", "replace"))
+            self.studio.over(data.decode("utf-8", "replace"))
         else:
             return self._send(404, b"", "text/plain")
         return self._send(204, b"", "text/plain")

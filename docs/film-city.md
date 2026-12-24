@@ -18,7 +18,7 @@ uv run python -m data.film.city        # city.mp4 and city.jpg, into data/film/o
 | The pictures | Chrome and a graphics card with WebGL 2 | Installed, or named in `CHROME_EXECUTABLE` |
 | The film | ffmpeg | [As for new sound](films.md#sound-and-marks-for-a-finished-film) |
 | The names of the districts | Roboto as TTF files | Installed, or in the folder that `BRAND_FONT_DIR` names |
-| The speaker | NumPy and OpenCV | `uv sync --extra film` |
+| The speaker | NumPy and OpenCV, which free-threaded Python cannot have | `uv sync --extra film` |
 
 Everything stays on your machine. The page and its pictures go through a server that only this machine can reach.
 

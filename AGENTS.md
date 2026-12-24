@@ -118,14 +118,14 @@ Builds and CI:
 | Ruff | `bash ../ANTfrastructure/linux/scripts/refactor-python.sh --root "$PWD" --check` | host |
 | ty | `ANTFRASTRUCTURE_DIR=../ANTfrastructure bash scripts/check-python-types.sh` | host |
 | ShellCheck | `git ls-files -z '*.sh' \| xargs -0 uv run --extra dev shellcheck` | host |
-| Tests | `uv run --extra dev pytest tests/ -q` | host |
+| Tests | `uv run --extra dev --extra film pytest tests/ -q` | host |
 | Brand drift | `uv run python style/generate_style.py --check` | host |
 | Logos | `python scripts/make_repo_logos.py` | host |
 | Docs site | `uv run --extra docs sphinx-build -W -b html docs docs/_build/html` | host |
 | Dependency updates | `bash scripts/renovate-local.sh --apply --dry-run` | host |
 
-`--extra dev` brings ty, pytest and the theme package. The Pandoc filter tests skip without
-`pandoc`; run them in the image ([how](docs/project-info.md#development-tooling)). Debug one stage
+`--extra dev` brings ty, pytest and the theme package. `--extra film` brings OpenCV. Free-threaded
+Python has none. The Pandoc filter tests skip without `pandoc`; run them in the image ([how](docs/project-info.md#development-tooling)). Debug one stage
 by hand: [getting-started.md § Running the container manually](docs/getting-started.md#running-the-container-manually).
 
 Workflows, each described in [docs/ci.md](docs/ci.md): `linux-x64.yml`, `docs.yml`, `release.yml`,
