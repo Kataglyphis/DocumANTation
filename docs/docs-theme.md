@@ -110,6 +110,8 @@ Sites built by the hub's markdown builder get their start page from the README; 
   `uv run python style/generate_style.py --write`; never type a colour into the CSS.
 - A rule reads a role such as `--kg-panel`, which knows its light and its dark side. Write no second rule
   for dark mode ([how the roles work](../style/README.md#sections)).
+- The look is the slides' own: square corners, flat parts, large titles. Only a layer above the page, such as the
+  family menu, has a shadow. A test refuses a rounded corner.
 - The docs sites' rules live in `sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css`, below its
   generated token block. What the apps share is in `parts.css` beside it.
 - The API pages have their own sheets: `style/dartdoc-layout.css` and `style/rustdoc-layout.css`.

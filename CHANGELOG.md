@@ -5,7 +5,8 @@
 - Every docs site has a new look. Web rules read roles such as `--kg-panel`, each with a light and a dark side, so
   the theme has no second set of rules for dark mode. The start page opens with a hero: the tagline, the first steps,
   and the demo's picture or the sky compass. Cards became one ruled index, tables lost their filled header, and
-  each code block has a copy button.
+  each code block has a copy button. Corners are square and titles large, as on the slides; the shared button in
+  `brand.css` and both API sheets follow.
 - Personal details come from the Kataglyphis profile. `style/profile.json` is its copy, and
   `generate_style.py --pull-profile` fetches a change. `identity` in `brand.json` keeps only what documents need.
 - `style/brand.json`: `roles` replaces `colors_dark`, and `brand()["roles"]["link"]` is `[light, dark]`. White text on

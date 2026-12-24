@@ -570,6 +570,13 @@ def test_a_hand_written_sheet_types_no_colour(sheet):
     assert set(re.findall(r"#[0-9a-fA-F]{3,8}\b", _hand_written(sheet))) <= {"#000"}
 
 
+@pytest.mark.parametrize("sheet", [*CSS_TARGETS, PARTS_CSS, *API_LAYOUTS], ids=lambda p: p.name)
+def test_a_hand_written_sheet_rounds_no_corner(sheet):
+    """The look is square; only the sky compass is a full circle."""
+    radii = re.findall(r"radius[\w-]*:\s*([^;]+);", _hand_written(sheet))
+    assert set(radii) <= {"0", "50%"}
+
+
 def test_the_dartdoc_sheet_opens_and_closes_on_its_markers():
     """dartdoc-build.sh truncates at the START line, so it must come first or rebuilds stack."""
     lines = render_api_docs_css(load_brand(), "Dartdoc").splitlines()

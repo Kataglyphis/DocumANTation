@@ -150,7 +150,7 @@
 
 .rustdoc .docblock :is(h2, h3, h4) {
   border-bottom: 0;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .docblock :is(p, li) {
@@ -165,7 +165,7 @@ nav.sidebar {
 .example-wrap > pre {
   color-scheme: dark;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
   color: var(--kg-text);
 }
 /* Kataglyphis brand overrides for Rustdoc END */

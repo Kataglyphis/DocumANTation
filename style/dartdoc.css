@@ -141,7 +141,7 @@ header {
 .sidebar ol li a {
   display: block;
   padding: 0.25rem 0.625rem;
-  border-radius: 8px;
+  border-radius: 0;
   color: var(--kg-text-muted);
   overflow-wrap: anywhere;
 }
@@ -159,7 +159,7 @@ header {
 
 #sidebar-nav .self-crumb {
   padding: 0.25rem 0.625rem;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--kg-tint);
   color: var(--kg-accent);
   font-weight: 600;
@@ -188,12 +188,12 @@ h1 {
 
 h2 {
   margin: 2.25rem 0 0.75rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 h3 {
   margin: 1.75rem 0 0.5rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 :is(p, li, dd, td, th) {
@@ -239,7 +239,7 @@ pre {
   overflow-x: auto;
   padding: 0.875rem 1.125rem;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--kg-panel);
   color: var(--kg-text);
   line-height: 1.6;
@@ -253,7 +253,7 @@ pre :is(code, .hljs) {
 
 :not(pre) > code {
   padding: 0.125em 0.35em;
-  border-radius: 5px;
+  border-radius: 0;
   background: var(--kg-tint);
   color: inherit;
 }
@@ -300,7 +300,7 @@ table thead th {
 .tt-wrapper .typeahead {
   font-family: inherit;
   border: 1px solid var(--kg-line);
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .tt-wrapper .typeahead:focus {
@@ -310,7 +310,7 @@ table thead th {
 
 .tt-wrapper .tt-menu {
   border: 1px solid var(--kg-line);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--kg-panel);
   box-shadow: 0 18px 40px rgb(0 0 0 / 22%);
 }
