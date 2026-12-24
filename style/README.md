@@ -57,9 +57,12 @@ every repository. `profile.json` here is a verbatim copy. Change a detail there,
 python style/generate_style.py --pull-profile
 ```
 
+`SECURITY.md` and both `pyproject.toml` files name the e-mail by hand; a test fails until they follow.
+
 It is a copy and no submodule: the profile's repository includes the hub, and the hub includes this one.
 
-No document has an institute by default. A deck that needs one sets `institute:` in its own front matter.
+No document has an institute by default. A PDF deck that sets `institute:` shows it on its contact slide; a PowerPoint
+deck shows none.
 
 ## Generated files — do not edit by hand
 
