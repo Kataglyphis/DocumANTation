@@ -24,6 +24,15 @@ DECK_DIR=docs/slides/my-deck DECK_NAME=My-Deck STRICT_WARNINGS=1 \
 `#` starts a section with its own slide, and `##` starts a slide. A deck without a section has no
 contents slide. Speaker notes go into Pandoc's own `::: notes` div, on a section slide too.
 
+### Look at the slides
+
+`preview_deck.sh` turns a finished deck into a PDF and one picture per slide. LibreOffice draws them, so no PowerPoint is
+needed. Films show their still picture. The first run builds a small image with LibreOffice:
+
+```bash
+path/to/DocumANTation/scripts/preview_deck.sh docs/slides/my-deck/out/My-Deck.pptx preview
+```
+
 ### deck.yml
 
 Write each key on one line. `author` may hold a list, which becomes one line on the slide.
