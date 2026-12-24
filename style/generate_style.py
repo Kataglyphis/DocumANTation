@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render every brand consumer from style/brand.json; --check fails on drift, --write fixes it."""
+"""Render every brand consumer from brand.json and profile.json; --check fails on drift."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ import argparse
 import json
 import re
 import sys
+import urllib.request
 from dataclasses import fields
 from pathlib import Path
+from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -17,6 +19,11 @@ if str(REPO_ROOT) not in sys.path:
 from md2pdfLib.presentation.tone_table import Tone, palette, tones_of  # noqa: E402
 
 BRAND_JSON = REPO_ROOT / "style" / "brand.json"
+# A copy: as a submodule its repository would bring the hub, which brings this one.
+PROFILE_JSON = REPO_ROOT / "style" / "profile.json"
+PROFILE_SOURCE = (
+    "https://raw.githubusercontent.com/Kataglyphis/Kataglyphis/develop/profile/profile.json"
+)
 # Resolved tokens at a stable repo path for non-Python readers and inside the package for pip.
 TOKENS_TARGETS = [
     REPO_ROOT / "style" / "brand.tokens.json",
@@ -118,9 +125,49 @@ def resolve_brand(raw: dict) -> dict:
     }
 
 
+def _handle(url: str) -> str:
+    """The account in a profile URL: its last path segment."""
+    return url.rstrip("/").rsplit("/", 1)[-1]
+
+
+def profile_identity(profile: dict) -> dict[str, str]:
+    """The identity values the profile holds, in the forms the documents print."""
+    url = profile["website"].rstrip("/")
+    github_url = profile["links"]["GitHub"].rstrip("/").replace("://www.", "://")
+    return {
+        "name": f"{profile['firstName']} {profile['lastName']}",
+        "first_name": profile["firstName"],
+        "last_name": profile["lastName"],
+        "contact_email": profile["businessEmail"],
+        "url": url,
+        "url_display": url.removeprefix("https://"),
+        "github": _handle(github_url),
+        "github_url": github_url,
+        "github_host": urlsplit(github_url).netloc,
+        "linkedin": _handle(profile["links"]["LinkedIn"]),
+    }
+
+
+def with_profile(raw: dict, profile: dict) -> dict:
+    """Add the profile's values to *raw*'s identity; a value in both would have two homes."""
+    known = profile_identity(profile)
+    if twice := sorted(known.keys() & raw["identity"].keys()):
+        raise SystemExit(f"brand.json: the profile already holds identity {twice}; remove it there")
+    return {**raw, "identity": {**known, **raw["identity"]}}
+
+
 def load_brand() -> dict:
-    """Load brand.json with every ``@alias`` resolved to its literal value."""
-    return resolve_brand(json.loads(BRAND_JSON.read_text(encoding="utf-8")))
+    """Load brand.json and the profile, with every ``@alias`` resolved to its literal value."""
+    raw = json.loads(BRAND_JSON.read_text(encoding="utf-8"))
+    return resolve_brand(with_profile(raw, json.loads(PROFILE_JSON.read_text(encoding="utf-8"))))
+
+
+def pull_profile() -> None:
+    """Replace the copy of the profile; a file the documents cannot use never lands."""
+    with urllib.request.urlopen(PROFILE_SOURCE, timeout=30) as answer:
+        text = answer.read().decode("utf-8")
+    profile_identity(json.loads(text))
+    PROFILE_JSON.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _hex(value: str) -> str:
@@ -552,7 +599,13 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true", help="Fail if derived files are stale.")
     parser.add_argument("--write", action="store_true", help="Regenerate derived files in place.")
+    parser.add_argument(
+        "--pull-profile", action="store_true", help="Fetch the owner's profile, then --write."
+    )
     args = parser.parse_args()
+    if args.pull_profile:
+        pull_profile()
+        args.write = True
 
     outputs = desired_outputs()
 

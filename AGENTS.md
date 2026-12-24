@@ -75,8 +75,9 @@ Shell:
 
 LaTeX, Pandoc and the brand:
 
-- Never set a colour, a font or an identity value by hand: they come from `style/brand.json`
-  ([style/README.md](style/README.md)). `tests/test_identity_is_single_source.py` fails a copy.
+- Never set a colour, a font or an identity value by hand. They come from
+  [`style/`](style/README.md) and the [profile](style/README.md#personal-details).
+  `tests/test_identity_is_single_source.py` fails a copy.
 - Use `\providecommand`, never `\newcommand`, in LaTeX headers, so metadata can override a value.
 - Use LuaLaTeX only, with `-output-directory=data/out`.
 - Keep book templates only in `md2pdfLib/book/template/latex/`; never copy one.

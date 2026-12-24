@@ -30,7 +30,7 @@ A value of the form `"@other_key"` is an alias, so no literal is written twice. 
 | `roles` | What a colour is for on a web page, as `[light, dark]`: page, panel, line, text, link, the sky compass |
 | `syntax` / `syntax_dark` | Code highlighting, shared by the PDFs (Pandoc) and the website (Pygments) |
 | `fonts` | Main + mono font, for LaTeX, Pandoc and the web |
-| `identity` | Author name, e-mail addresses, URL, GitHub/LinkedIn/YouTube handles, institute, copyright year — into `brand-identity.tex`, the Pandoc `author`/`institute` keys and `brand()["identity"]` |
+| `identity` | What only documents need: the application e-mail, YouTube handle, institute, copyright year. The rest comes from [the profile](#personal-details) — into `brand-identity.tex`, the Pandoc `author`/`institute` keys and `brand()["identity"]` |
 
 A web rule reads roles, never the palette, so nothing is written twice for dark mode. Each role is
 one `light-dark()` property, and the element's `color-scheme` picks the side. A part of a page turns
@@ -46,6 +46,18 @@ identity values, never structure.
 Three sheets are hand-written, with every colour a `var()`: `dartdoc-layout.css` and
 `rustdoc-layout.css` here, and the theme's `parts.css`. The generator puts each behind the tokens in
 the sheets below. Edit one, then run `--write`.
+
+## Personal details
+
+Name, contact e-mail, website and the GitHub and LinkedIn accounts live in the
+[Kataglyphis profile](https://github.com/Kataglyphis/Kataglyphis/blob/develop/profile/README.md), the one source for
+every repository. `profile.json` here is a verbatim copy. Change a detail there, then fetch it:
+
+```bash
+python style/generate_style.py --pull-profile
+```
+
+It is a copy and no submodule: the profile's repository includes the hub, and the hub includes this one.
 
 ## Generated files — do not edit by hand
 

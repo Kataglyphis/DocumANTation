@@ -18,7 +18,7 @@ def test_missing_hub_bootstraps_and_cleans_up(tmp_path: Path) -> None:
     scripts.mkdir(parents=True)
     style.mkdir()
     shutil.copy2(source / "scripts/renovate-local.sh", scripts / "renovate-local.sh")
-    shutil.copy2(source / "style/brand.json", style / "brand.json")
+    shutil.copy2(source / "style/brand.tokens.json", style / "brand.tokens.json")
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -53,7 +53,8 @@ def test_missing_hub_bootstraps_and_cleans_up(tmp_path: Path) -> None:
     )
 
     subprocess.run(["bash", str(scripts / "renovate-local.sh"), "--help"], check=True, env=env)
-    home = json.loads((style / "brand.json").read_text(encoding="utf-8"))["identity"]["github_url"]
+    tokens = json.loads((style / "brand.tokens.json").read_text(encoding="utf-8"))
+    home = tokens["identity"]["github_url"]
     assert f"{home}/ANTfrastructure.git" in clone_log.read_text(encoding="utf-8").splitlines()
     assert driver_log.read_text(encoding="utf-8").splitlines() == [str(repo), "--help"]
     assert not list(scratch.iterdir())

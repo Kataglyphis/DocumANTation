@@ -1,4 +1,4 @@
-"""Identity comes from style/brand.json; prose may name it, no template or config may copy it."""
+"""Identity comes from the profile and brand.json; no template or config may copy a value."""
 
 from __future__ import annotations
 
@@ -19,8 +19,9 @@ CONFIG_BASENAMES = ("Makefile", "Dockerfile")
 
 # Files that legitimately carry a literal, each for a stated reason.
 EXEMPT = {
-    # The source of truth itself.
+    # The sources of truth themselves.
     "style/brand.json",
+    "style/profile.json",
     # Generated from it -- that is the point.
     "style/brand.tokens.json",
     "md2pdfLib/style/brand.tokens.json",
@@ -88,7 +89,7 @@ def test_no_config_file_hardcodes_an_identity_value(key: str):
             offenders.append(rel)
     assert not offenders, (
         f"identity.{key} ({value!r}) is written by hand in: {offenders}. "
-        "Read it from style/brand.json instead -- brand-identity.tex for LaTeX, "
+        "Read it from the brand instead -- brand-identity.tex for LaTeX, "
         "the generated Pandoc metadata for Pandoc, brand()['identity'] for Python."
     )
 
