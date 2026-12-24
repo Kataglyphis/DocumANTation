@@ -27,6 +27,8 @@ dev = [
     "shellcheck-py>=0.11",
     "sphinx-kataglyphis-theme",
 ]
+# For md2pdfLib/film/person.py alone, and apart from dev: OpenCV has no wheel for free-threaded Python.
+film = ["numpy>=2.3", "opencv-python-headless>=4.12"]
 # The theme brings the Sphinx stack and the brand, so these docs keep no second baseline.
 docs =["sphinx>=9,<10", "sphinx-kataglyphis-theme"]
 

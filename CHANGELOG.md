@@ -36,6 +36,9 @@
 - `md2pdfLib/film/` makes pictures, films and their sound in the brand's look with ArtCraft: cut a subject out of a photo,
   set it on a new ground, plan a film with texts, frames and camera moves, and score it. `docs/films.md` goes the whole
   way, and `data/film/` is a complete example.
+- A talk over a chip city: `md2pdfLib/film/` cuts a speaker out of a recording, keeps picture and voice together over
+  every cut, and flies over a city whose districts light up when they are named. `docs/film-city.md` explains it, and
+  the new extra `film` brings NumPy and OpenCV for the cut-out.
 - A film on a slide: `film=` beside a picture in a `photo` plays it on the place of its still, and `opening` in `deck.yml`
   plays one over the title slide by itself.
 - The Beamer slides have the look of the PowerPoint decks: tones, cover, contents, sections, quiet panels and a contact

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import os
-import shlex
 import shutil
-import subprocess
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from md2pdfLib.film import artcraft
 from md2pdfLib.film.artcraft import ArtCraftError, Command
+from md2pdfLib.film.ffmpeg import ffmpeg
 from md2pdfLib.film.motion import FPS, MIDDLE, SIZE, Key, fade, on_frame, wobble
 from md2pdfLib.film.mp4 import read_film
 from md2pdfLib.film.plan import Clip, Plan, plates
@@ -19,7 +17,6 @@ from md2pdfLib.presentation.pptx.tones import NIGHT
 
 # FilmCraft's own unit of time.
 TICKS = 254016000000
-FFMPEG_VARIABLE = "FFMPEG"
 # A mark on a finished film: its picture, and from when to when it shows.
 Mark = tuple[Path, float, float]
 
@@ -163,24 +160,9 @@ def put_sound_under(film: Path, sound: Path, out: Path) -> Path:
     if out.resolve() in (film.resolve(), sound.resolve()):
         raise ArtCraftError(f"{out.name} would overwrite what it is made from")
     before = read_film(film)
-    program = shlex.split(os.environ.get(FFMPEG_VARIABLE) or "ffmpeg")
     take = ["-i", film.name, "-i", sound.name, "-map", "0:v", "-map", "1:a", "-c:v", "copy"]
-    options = ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out.name]
-    # Windows looks for a bare name in its own way, so give it the whole path.
-    found = shutil.which(program[0])
-    if found is None:
-        raise ArtCraftError(f"no {program[0]}: name a command that runs it in {FFMPEG_VARIABLE}")
-    done = subprocess.run(
-        [found, *program[1:], "-nostdin", "-v", "error", "-y", *take, *options],
-        cwd=folder,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if done.returncode or not out.is_file():
-        raise ArtCraftError(f"ffmpeg failed: {done.stderr[-600:]}")
+    options = ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+    ffmpeg([*take, *options], out)
     if abs(read_film(out).seconds - before.seconds) > 0.1:
         raise ArtCraftError(f"{sound.name} is not as long as {film.name}")
     return out

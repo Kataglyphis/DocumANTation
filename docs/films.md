@@ -208,6 +208,9 @@ Three more that no program finds:
 | `project.py` | The FilmCraft project, its export, and new sound for a finished film |
 | `score.py` | The voices and events of the sound |
 | `mp4.py` | The size and length of a film, read from its header |
+| `ffmpeg.py` | Runs ffmpeg, also from a container |
+
+[A talk over a chip city](film-city.md) has the modules that show a speaker in front of an animated city.
 
 The tests replace the programs by `FakeArtCraft`, as CI has none, and they run the Python on this page. After a change
 to a command, run the example once with the real programs. To learn a command, ask the program, for example

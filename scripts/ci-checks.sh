@@ -5,6 +5,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 hub_root="${ANTFRASTRUCTURE_DIR:-${repo_root}/antfrastructure-tools}"
 cd "${repo_root}"
+extras="$(bash scripts/python_extras.sh)"
+read -r -a python_extras <<<"${extras}"
 
 uv run --locked python style/generate_style.py --check
 bash "${hub_root}/linux/scripts/refactor-python.sh" --root "${repo_root}" --check
@@ -22,4 +24,4 @@ dpkg-deb -x "${pandoc_dir}/pandoc.deb" "${pandoc_dir}/root"
 PATH="${pandoc_dir}/root/usr/bin:${PATH}"
 pandoc --version | head -1
 
-uv run --locked --extra dev pytest tests/ -q
+uv run --locked "${python_extras[@]}" pytest tests/ -q

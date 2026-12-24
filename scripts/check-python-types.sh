@@ -22,4 +22,11 @@ mapfile -d '' -t python_files < "${tracked_list}"
 }
 
 cd "${repo_root}"
-uv run --locked --extra dev ty check -- "${python_files[@]}"
+extras="$(bash scripts/python_extras.sh)"
+read -r -a python_extras <<<"${extras}"
+if [[ "${extras}" != *film* ]]; then
+  for i in "${!python_files[@]}"; do
+    if [[ "${python_files[i]}" == md2pdfLib/film/person.py ]]; then unset 'python_files[i]'; fi
+  done
+fi
+uv run --locked "${python_extras[@]}" ty check -- "${python_files[@]}"

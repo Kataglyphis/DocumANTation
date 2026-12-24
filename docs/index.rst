@@ -78,6 +78,7 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
    deck-components
    deck-figures
    films
+   film-city
    docs-theme
    ci
    project-info
