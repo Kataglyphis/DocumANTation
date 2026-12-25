@@ -1,6 +1,11 @@
 # Repo specifics for the hub's quality-report.sh and agents-drift gate.
 schema_version = 1
 
+# The flags of the hub's run-lint-gates.sh, for lint-gates.yml and a call by hand.
+[lint-gates]
+ratchets = true
+agents-drift = true
+
 [docs]
 build_list = "docs/index.rst"
 source = "docs"
