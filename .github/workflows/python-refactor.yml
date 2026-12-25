@@ -16,5 +16,4 @@ jobs:
     uses: Kataglyphis/ANTfrastructure/.github/workflows/python-refactor.yml@develop
     with:
       path: ${{ inputs.path }}
-      ratchets: false
       hub-checkout: true
