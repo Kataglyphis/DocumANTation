@@ -69,6 +69,7 @@
   without one.
 - CI runs on pushes to `main` and `develop` and on pull requests into them, one run per ref. CodeQL
   runs from `codeql.yml`, weekly and on `main`.
+- Remove `.github/actionlint.yaml`: the hub's lint gate brings the runner labels.
 
 ## 0.2.0
 
