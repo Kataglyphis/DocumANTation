@@ -37,11 +37,11 @@ into a local TeX tree.
 | Component | Version | Source |
 | --- | --- | --- |
 | Ubuntu | 26.04 | `FROM ubuntu:26.04` in the `Dockerfile` |
-| Pandoc | 3.14 | `ARG PANDOC_VERSION`, a SHA256-checked `.deb`, synced from ANTfrastructure |
+| Pandoc | 3.15 | `ARG PANDOC_VERSION`, a SHA256-checked `.deb`, synced from ANTfrastructure |
 | TeX Live | 2025 | Ubuntu's `texlive-full`, on purpose |
-| uv | 0.13.13 | `ARG UV_VERSION`, a pinned installer, synced from ANTfrastructure |
+| uv | 0.14.0 | `ARG UV_VERSION`, a pinned installer, synced from ANTfrastructure |
 | Pygments | >=2.17, locked in `uv.lock` | a runtime dependency in `pyproject.toml` |
-| Python | 3.15.2 | `ARG PYTHON_VERSION`, uv-managed, synced from ANTfrastructure |
+| Python | 3.15.3 | `ARG PYTHON_VERSION`, uv-managed, synced from ANTfrastructure |
 
 The `Dockerfile` and `uv.lock` are authoritative; `tests/test_docs_versions.py` fails when the
 Ubuntu, Pandoc, uv or Python row differs from the `Dockerfile`.
