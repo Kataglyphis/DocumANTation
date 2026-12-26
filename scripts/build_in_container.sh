@@ -25,7 +25,7 @@ CONTAINER_RUNTIME="${CONTAINER_RUNTIME:-nerdctl}"
 IMAGE="${IMAGE:-pandoc_all}"
 STRICT_WARNINGS="${STRICT_WARNINGS:-0}"
 CV_LANG="${CV_LANG:-english}"
-# CV section set and summary, one file per target; see data/cv/profiles/README.md.
+# CV section set and summary, one file per target; see data/cv/README.md.
 CV_PROFILE="${CV_PROFILE:-default}"
 # Replaces CV_LANG in the basename of a tailored CV; the name half never comes from the caller.
 CV_JOB_SUFFIX="${CV_JOB_SUFFIX:-}"

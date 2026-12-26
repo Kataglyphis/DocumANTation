@@ -142,8 +142,8 @@ root on `sys.path` and imports its siblings as `md2pdfLib.presentation.pptx.*`. 
 1. LuaLaTeX runs once to create the auxiliary files.
 2. LuaLaTeX runs a second time to stabilize the output.
 
-Both runs write to `data/out/` with `-jobname=CV_Jonas_Heinle_<language>`, the filename the CV is
-published under, so the deliverable is a build output, not a committed binary. A tailored profile
+Both runs write to `data/out/` with `-jobname=CV_Jonas_Heinle_<language>`, so the PDF is a
+build output, not a committed binary. A tailored profile
 (`CV_PROFILE`, one file per application in `data/cv/profiles/`) swaps the language for its
 `CV_JOB_SUFFIX`.
 
@@ -157,7 +157,7 @@ that picks one. It also selects the `datetime2` style, so a German CV does not p
 
 ```bash
 CV_LANG=german ./scripts/build_in_container.sh cv
-make cv-all   # both published variants
+make cv-all   # both languages
 ```
 
 `CV_DIR` names a CV folder outside this repository. Both targets read it. The PDFs land in its `out/`.
@@ -247,6 +247,6 @@ own preset, as `demo` has.
 ./scripts/build_in_container.sh pptx
 ./scripts/build_in_container.sh deck
 ./scripts/build_in_container.sh cv
-CV_PROFILE=parallel-ai ./scripts/build_in_container.sh letter
+./scripts/build_in_container.sh letter
 ./md2pdfLib/scripts/compile_with_glossaries.sh --type book
 ```

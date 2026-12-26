@@ -88,8 +88,8 @@ LaTeX, Pandoc and the brand:
 - A new metadata file goes into `YAML_TARGETS` in `style/generate_style.py`, or it builds without the
   brand ([adding a document type](docs/build-pipeline.md#adding-a-document-type)).
 - Keep a real portfolio in a private repository ([how](docs/getting-started.md#portfolio)).
-- CV facts stay in the shared bilingual sections; profiles and their provenance are in
-  `data/cv/profiles/README.md`.
+- Keep a real CV and its letters in a private repository; `data/cv/` holds placeholders
+  ([how](docs/getting-started.md#cv)).
 
 Builds and CI:
 
@@ -110,7 +110,7 @@ Builds and CI:
 | Build the image, once | `nerdctl build . -t pandoc_all` | host |
 | Build a document | `./scripts/build_in_container.sh {book\|beamer\|demo\|example\|pptx\|deck\|cv\|letter\|portfolio}` | the image, started by the script |
 | The same through make | `make {book\|beamer\|demo\|example\|pptx\|deck\|cv\|portfolio}` | the image |
-| A letter | `make letter CV_PROFILE=<profile>`; profiles: [data/cv/README.md](data/cv/README.md) | the image |
+| A CV or letter in another repository | `CV_DIR=<dir> CV_PROFILE=<profile> ./scripts/build_in_container.sh {cv\|letter}` ([how](docs/getting-started.md#cv)) | the image |
 | A deck in another repository | `DECK_DIR=<dir> DECK_NAME=<name> ./scripts/build_in_container.sh deck` ([how](docs/deck-components.md)) | the image |
 | Pictures of a deck's slides | `./scripts/preview_deck.sh <deck>.pptx <dir>` | its own image |
 | Strict build | `STRICT_WARNINGS=1 ./scripts/build_in_container.sh book` | the image |
@@ -149,4 +149,4 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/project-info.md](docs/project-info.md) | Tooling, the version table, dependency updates |
 | [docs/gallery.md](docs/gallery.md) | What each output looks like |
 | [style/README.md](style/README.md) | The brand and every file generated from it |
-| [data/cv/README.md](data/cv/README.md) | CV profiles, letters and their make targets |
+| [data/cv/README.md](data/cv/README.md) | The example CV and letter |

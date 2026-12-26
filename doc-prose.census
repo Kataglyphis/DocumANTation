@@ -55,14 +55,6 @@ data/book/chapters/12-primitives-showcase.md | avg-sentence | 13.5
 data/book/chapters/12-primitives-showcase.md | long-share | 2.7
 data/book/chapters/12-primitives-showcase.md | ids-per-k | 0.0
 data/book/chapters/12-primitives-showcase.md | bold-per-k | 6.0
-data/cv/README.md | avg-sentence | 16.2
-data/cv/README.md | long-share | 8.1
-data/cv/README.md | ids-per-k | 1.0
-data/cv/README.md | bold-per-k | 2.0
-data/cv/profiles/README.md | avg-sentence | 15.5
-data/cv/profiles/README.md | long-share | 4.5
-data/cv/profiles/README.md | ids-per-k | 5.3
-data/cv/profiles/README.md | bold-per-k | 2.4
 data/example/chapters/02-getting-started.md | avg-sentence | 9.8
 data/example/chapters/02-getting-started.md | long-share | 0.0
 data/example/chapters/02-getting-started.md | ids-per-k | 0.0
@@ -95,7 +87,7 @@ docs/gallery.md | avg-sentence | 13.3
 docs/gallery.md | long-share | 0.0
 docs/gallery.md | ids-per-k | 0.0
 docs/gallery.md | bold-per-k | 0.0
-docs/getting-started.md | avg-sentence | 10.3
+docs/getting-started.md | avg-sentence | 9.2
 docs/getting-started.md | long-share | 0.0
 docs/getting-started.md | ids-per-k | 0.0
 docs/getting-started.md | bold-per-k | 4.0
