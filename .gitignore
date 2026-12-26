@@ -48,5 +48,5 @@ docs/_build/
 
 /logs/
 
-# Contact details stay out of the public source, see data/cv/README.md.
+# An older checkout may still hold a phone number here.
 data/cv/private.tex

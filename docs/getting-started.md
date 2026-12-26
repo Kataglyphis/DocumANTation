@@ -93,28 +93,21 @@ project.
 
 ### CV
 
-`make cv-scaleway-backend letter-scaleway-backend STRICT_WARNINGS=1` builds the English CV
-and cover letter for Scaleway's HDV Backend Software Engineer (Python / DevOps) role.
-
-`make letter-skillcorner-cv STRICT_WARNINGS=1` builds the English SkillCorner application letter.
-
-`make cv-chipiron-ai STRICT_WARNINGS=1` builds the English Chipiron AI Engineer application:
-data/out/CV_Jonas_Heinle_Chipiron_AI_Engineer.pdf (build output).
-`make letter-chipiron-ai STRICT_WARNINGS=1` builds its matching English cover letter.
-
-The Scaleway profile includes the shared, opt-in repository-maintenance fact; selection and
-provenance are documented in `data/cv/profiles/README.md` in the repository.
-
 ```bash
-./scripts/build_in_container.sh cv                  # English
+./scripts/build_in_container.sh cv                  # the example in data/cv/, English
 CV_LANG=german ./scripts/build_in_container.sh cv   # German
-CV_PROFILE=parallel-ai ./scripts/build_in_container.sh letter  # data/cv/letters/<CV_PROFILE>.tex
+./scripts/build_in_container.sh letter              # its cover letter
 ```
 
-The CV lands as `CV_Jonas_Heinle_<language>.pdf`. `CV_PROFILE` selects a tailored section set
-from `data/cv/profiles/`, and `letter` typesets that profile's cover letter
-(`data/cv/letters/<CV_PROFILE>.tex`) in the same class; `data/cv/README.md` in the repository has
-both.
+This repository is public. Keep a real CV in a private one. Copy the example there and add this repository as a
+submodule. Then build from outside:
+
+```bash
+CV_DIR=cv CV_PROFILE=my_job CV_JOB_SUFFIX=My_Job third_party/DocumANTation/scripts/build_in_container.sh cv
+```
+
+A profile is one file in `profiles/`. It picks the sections for one application. The letter has the same name in
+`letters/`. The PDFs land in `cv/out/`. Ignore that folder in git.
 
 ### Portfolio
 
@@ -143,8 +136,8 @@ make deck
 make cv
 make portfolio
 make cv CV_LANG=german
-make cv-all              # both published CV variants
-make cv-scaleway-software STRICT_WARNINGS=1  # Scaleway Software Engineer, English
+make cv-all              # both languages
+make letter              # the letter for the default profile
 ```
 
 ## 6) Enable Strict Warning Checks

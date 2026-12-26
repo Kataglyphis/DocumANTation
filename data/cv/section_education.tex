@@ -1,154 +1,21 @@
-% YAAC Another Awesome CV LaTeX Template
-%
-% This template has been downloaded from:
-% https://github.com/darwiin/yaac-another-awesome-cv
-%
-% Author:
-% Christophe Roger
-%
-% Template license:
-% CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
-
-%Section: Scholarships and additional info
 \IfLanguageName{english}{
-    
     \sectionTitle{Education}{\faMortarBoard}
-    % Owner-confirmed 2026-10-25; coursework does not change the degree titles.
-    \ifcvshowmedicalcoursework
-    \noindent Medical imaging: electrical-engineering coursework during both bachelor's and master's studies.\par
-    \fi
     \begin{experiences}
-    \education
-    {\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2023}{09}{30}}   {Master of Science Computer Science}{Karlsruhe}{Karlsruhe Institute of Technology}
-    {\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2020}{04}{01}}
-    % "1.9/ US-GPA: 3.1" had the slash glued to the number, which reads as an
-    % unfinished fraction. More importantly the scale was missing: German grades
-    % run 1.0 (best) to 4.0 (pass), so a reader used to higher-is-better -- an
-    % American, or a French one on the 0-20 scale -- reads 1.9 as a poor result.
-    % The US-GPA beside it only half fixes that; naming the scale fixes it.
-    % The German branch keeps the bare "Gesamtnote: 1,9" on purpose: for a German
-    % reader the scale is not in question, and the US-GPA would be noise.
-    {Overall grade: 1.9 (German scale, 1.0 = best), US-GPA: 3.1}
-    {
-        % Thesis lines are the first education detail a profile can afford to
-        % lose: the degree, its dates, its grade and its subject tags all stay,
-        % and a thesis title is rarely what an industry reader is deciding on.
-        % Dropping whole entries instead would leave visible holes in the dates.
-        \ifcvshowthesislines
-        \begin{itemize}
-            \item Thesis: Designing User-adaptive Guidance for Mixed Reality Using Eye Tracking
-        \end{itemize}
-        \fi
-    }
-    % Python added 2026-09-22 (owner). The list before, kept for reference:
-    % {AI, Computer Graphics and Geometry Processing, Anthropomatics and Cognitive Systems}
-    {AI, Computer Graphics and Geometry Processing, Anthropomatics and Cognitive Systems, Python}
-    \emptySeparator
-    \education{\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2020}{03}{01}}
-    {Bachelor of Science Computer Science}
-    {Karlsruhe}
-    {Karlsruhe Institute of Technology}
-    { \DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2015}{10}{01}}
-    {Overall grade: 2.5 (German scale, 1.0 = best), US-GPA: 2.5}
-    {
-    \ifcvshowthesislines
-    \begin{itemize}
-        \item Thesis: Temporally Stable Blue Noise Error Distribution in Screen Space for Real Time Applications
-    \end{itemize}
-    \fi
-    }
-    {Path Tracing, Blue Noise, C++, Real-Time Systems, Low Latency, High Performance}
-    \ifcvshowschool
-    \emptySeparator
-    \education{2014}
-    {Pupil | Higher education entrance qualification (A-levels)}
-    {Schwäbisch Hall}
-    {Gymnasium bei St. Michael}
-    {2006}
-    {Overall grade: 2.2 (German scale, 1.0 = best), US-GPA: 2.8}
-    {
-        % Commented out to fit the CV on one page -- restore by uncommenting.
-        %\begin{itemize}
-        %    \item First steps in Procedural programming: Sudoku project
-        %    \item Started learning Java autodidactically
-        %\end{itemize}
-    }
-    {Delphi, Pascal, Java}
-    \fi
+        \education
+        {\DTMlangsetup*{showdayofmonth=false}\DTMdisplaydate{2019}{12}{01}}{Example degree}{City}{Example university}
+        {\DTMlangsetup*{showdayofmonth=false}\DTMdisplaydate{2015}{10}{01}}
+        {Grade}
+        {Title of the thesis}
+        {Subject, Another subject}
     \end{experiences}
-
 }{
-    
     \sectionTitle{Bildung}{\faMortarBoard}
-    \ifcvshowmedicalcoursework
-    \noindent Medizinische Bildgebung: Elektrotechnik-Lehrveranstaltungen im Bachelor- und Masterstudium.\par
-    \fi
     \begin{experiences}
-    % german
-    \education
-    {\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2023}{09}{30}}   {Master of Science Informatik}{Karlsruhe}{Karlsruher Institut für Technologie}
-    {\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2020}{04}{01}}
-    {Gesamtnote: 1,9}
-    {
-        % Siehe die Anmerkung im englischen Zweig.
-        \ifcvshowthesislines
-        \begin{itemize}
-            % "Thesis:" ist im deutschen Lebenslauf ein Anglizismus -- die
-            % Arbeiten heißen Master- und Bachelorarbeit. Das englische
-            % "Thesis:" drüben bleibt, es ist dort das richtige Wort.
-            \item Masterarbeit: Entwurf von benutzeranpassbarem Szeneninhalt für Mixed Reality mit Hilfe von Augen- und Handnachverfolgung
-        \end{itemize}
-        \fi
-    }
-    % KI, nicht AI: die deutschen Aufzählungspunkte schreiben durchgehend
-    % KI-Kamera-Pipelines und Hailo-KI-Beschleuniger.
-    % Python seit 2026-09-22. Die Liste davor, zum Nachschlagen erhalten:
-    % {KI, Computergrafik und Geometrieverarbeitung, Anthropomatik und Kognitive Systeme}
-    {KI, Computergrafik und Geometrieverarbeitung, Anthropomatik und Kognitive Systeme, Python}
-    \emptySeparator
-    \education{\DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2020}{03}{01}}
-    {Bachelor of Science Informatik}
-    {Karlsruhe}
-    {Karlsruher Institut für Technologie}
-    { \DTMlangsetup*{showdayofmonth=false}
-    \DTMdisplaydate{2015}{10}{01}}
-    {Gesamtnote: 2,5}
-    {
-    % Siehe die Anmerkung im englischen Zweig.
-    \ifcvshowthesislines
-    \begin{itemize}
-        % Siehe die Anmerkung beim Master.
-        \item Bachelorarbeit: Zeitlich stabile Blue Noise Fehlerverteilung im Bildraum für Echtzeitanwendungen
-    \end{itemize}
-    \fi
-    }
-    {Path Tracing, Blue Noise, C++, Echtzeitsysteme, Low Latency, High Performance}
-    \ifcvshowschool
-    \emptySeparator
-    \education{2014}
-    {Schüler | Allgemeine Hochschulreife}
-    {Schwäbisch Hall}
-    {Gymnasium bei St. Michael}
-    {2006}
-    {Gesamtnote: 2,2}
-    {
-        % Commented out to fit the CV on one page -- restore by uncommenting.
-        %\begin{itemize}
-        %    \item erste Schritte in proceduraler Programmierung: Sudokuprojekt
-        %    \item Java autodidaktisch gelernt
-        %\end{itemize}
-    }
-    {Delphi, Pascal, Java}
-    \fi
+        \education
+        {\DTMlangsetup*{showdayofmonth=false}\DTMdisplaydate{2019}{12}{01}}{Beispielabschluss}{Stadt}{Beispieluniversität}
+        {\DTMlangsetup*{showdayofmonth=false}\DTMdisplaydate{2015}{10}{01}}
+        {Note}
+        {Titel der Abschlussarbeit}
+        {Fach, Weiteres Fach}
     \end{experiences}
 }
-  
-
-

@@ -15,7 +15,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Markdown about a directory rather than built from it; everything else must belong to a preset.
 PROSE_EXEMPT = {
     "data/cv/README.md",
-    "data/cv/profiles/README.md",
 }
 
 

@@ -34,8 +34,6 @@ DUPLICATED_ON_PURPOSE |= {
 UNREFERENCED_ON_PURPOSE = {
     # The vector master the raster logos are re-exported from.
     "images/logo-t3-wireframe.svg",
-    # myCV_METADATA.cls still offers \photo; only the current CV layout omits it.
-    "data/cv/images/portrait.jpg",
 }
 
 
