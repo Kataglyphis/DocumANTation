@@ -21,13 +21,13 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
     rm -rf /var/lib/apt/lists/*
 
 # Pinned uv installer (reproducible; avoids "curl | sh" pulling a moving target).
-ARG UV_VERSION=0.13.13
+ARG UV_VERSION=0.14.0
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
 
 # Delete the project metadata after install, or a runtime `uv run` finds it at / and spawns a stray .venv.
 COPY pyproject.toml uv.lock /tmp/deps/
 # The family pin as uv's own build: this image is not the family image, whose interpreter would cost its whole pull.
-ARG PYTHON_VERSION=3.15.2
+ARG PYTHON_VERSION=3.15.3
 RUN uv python install "${PYTHON_VERSION}" && \
     uv venv --managed-python --python "${PYTHON_VERSION}" md2pdf && \
     . md2pdf/bin/activate && \
@@ -35,10 +35,10 @@ RUN uv python install "${PYTHON_VERSION}" && \
     uv pip install -r /tmp/requirements.txt && \
     rm -rf /tmp/deps /tmp/requirements.txt
 
-ARG PANDOC_VERSION=3.14
+ARG PANDOC_VERSION=3.15
 # SHA256 of the official pandoc .deb releases (verify tamper-free downloads).
-ARG PANDOC_SHA256_AMD64=dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915
-ARG PANDOC_SHA256_ARM64=3e8e676a641ff752284d474951fe7a7f4a08c04cb3915fe0b20049c1be27f6c4
+ARG PANDOC_SHA256_AMD64=8cb01c687bb34322bbd52e8f159ef91132cba729030f047ffcb4a9cc8b2f35e4
+ARG PANDOC_SHA256_ARM64=78dd618967876d37e7afea776b0bf074a866751b28be55c44216c3fbae6f1794
 ARG TARGETARCH
 RUN set -eu; \
     case "$TARGETARCH" in \
