@@ -160,6 +160,8 @@ CV_LANG=german ./scripts/build_in_container.sh cv
 make cv-all   # both published variants
 ```
 
+`CV_DIR` names a CV folder outside this repository. Both targets read it. The PDFs land in its `out/`.
+
 ## Portfolio
 
 `portfolio` runs LuaLaTeX twice on `<PORTFOLIO_DIR>/<PORTFOLIO_DOC>.tex`. The default is

@@ -87,8 +87,8 @@ docs-tooling/source_templates/sphinx-book/README.md | avg-sentence | 17.8
 docs-tooling/source_templates/sphinx-book/README.md | long-share | 12.5
 docs-tooling/source_templates/sphinx-book/README.md | ids-per-k | 0.0
 docs-tooling/source_templates/sphinx-book/README.md | bold-per-k | 1.0
-docs/build-pipeline.md | avg-sentence | 12.0
-docs/build-pipeline.md | long-share | 1.6
+docs/build-pipeline.md | avg-sentence | 11.9
+docs/build-pipeline.md | long-share | 1.5
 docs/build-pipeline.md | ids-per-k | 0.0
 docs/build-pipeline.md | bold-per-k | 0.0
 docs/gallery.md | avg-sentence | 13.3
