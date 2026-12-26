@@ -52,6 +52,8 @@
 \newif\ifcvshowcudakernels \cvshowcudakernelstrue
 % The coding-agent bullet, four lines; default ON, off only where a posting has no use for LLM serving.
 \newif\ifcvshowagent \cvshowagenttrue
+% The DeepSeek sentence at the end of that bullet; default OFF, the tailored profiles have no line to spare.
+\newif\ifcvshowdeepseek \cvshowdeepseekfalse
 % The AI-gateway bullet, and the only flag here that defaults OFF: it is the
 % one place the CV claims Go, so a profile opts in rather than every existing
 % profile paying two lines it did not budget for. \ifcvrelocate is the same
@@ -346,8 +348,7 @@
 		%\youtube{\brandYoutube}
 	\end{minipage}%
 	\hspace{1.5em}%
-	% Widest column: it carries the German "Geburtstag: ..., Schwäbisch Hall",
-	% which is longer than its English counterpart. Sized for the German build.
+	% Widest column: sized for the German build.
 	\begin{minipage}[t]{0.395\linewidth}
 		\raggedright
 		\address{Stuttgart}\newline
@@ -358,25 +359,6 @@
 		\infos{\IfLanguageName{english}{German Citizen}{Deutscher Staatsbürger}}\newline
 		% ", Germany" dropped: the citizenship line above already says it, and
 		% this is the longest entry in the column.
-		% Geburtsort commented out per request -- the date stays, the place is
-		% gone. Restore by putting ", Schwäbisch Hall" back inside both branches:
-		%   {Birthday: \DTMdisplaydate{1995}{12}{25}, Schwäbisch Hall}
-		%   {Geburtstag: \DTMdisplaydate{1995}{12}{25}, Schwäbisch Hall}
-		% This was the widest entry in the column and the one the column width
-		% was sized for (see the note above the minipage); with it gone the
-		% column has slack, so nothing needs re-measuring until it comes back.
-		% The empty fourth argument is required, not decoration: \DTMdisplaydate
-		% takes {year}{month}{day}{dow}. The old line got away with three brace
-		% groups because the ", Schwäbisch Hall" that followed handed it a comma
-		% as the day-of-week, which the date style then printed as nothing. Take
-		% the place away and the macro swallows the closing brace instead --
-		% "Argument of \DTMdisplaydate has an extra }", and no PDF at all.
-		% Date of birth commented out on request -- the birthplace went earlier,
-		% now the date follows. Costs the layout nothing: this column drops from
-		% five entries to four, and the contact column on the left still sets the
-		% header height at five. Restore by uncommenting; note the empty fourth
-		% argument to \DTMdisplaydate is required (see the note above).
-		%\infos{\IfLanguageName{english}{Birthday: \DTMdisplaydate{1995}{12}{25}{}}{Geburtstag: \DTMdisplaydate{1995}{12}{25}{}}}\newline
 		% The \newline moves inside the flag, or a hidden phone leaves an empty last line.
 		\infos{\IfLanguageName{english}{Driving License: Class B}{Führerschein: Klasse B}}%
 		\ifcvshowphone\ifx\cvphone\empty\else\newline
