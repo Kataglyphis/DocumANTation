@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `CV_DIR` builds a CV and its letters from a folder outside this repository, as `PORTFOLIO_DIR` does for a portfolio.
 - The container follows the hub: uv 0.14.0, Python 3.15.3 and Pandoc 3.15.
 - Every docs site has a new look. Web rules read roles such as `--kg-panel`, each with a light and a dark side, so
   the theme has no second set of rules for dark mode. The start page opens with a hero: the tagline, the first steps,

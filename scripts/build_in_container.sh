@@ -6,6 +6,8 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # A portfolio deck may live in another, private repository; its output then lands in that directory's out/.
 PORTFOLIO_DIR="$(cd "${PORTFOLIO_DIR:-${PROJECT_ROOT}/data/portfolio}" && pwd)"
 PORTFOLIO_DOC="${PORTFOLIO_DOC:-portfolio}"
+# A CV may live in a private repository too, with its profiles/ and letters/.
+CV_DIR="$(cd "${CV_DIR:-${PROJECT_ROOT}/data/cv}" && pwd)"
 # A PowerPoint deck may live in the repository it is about; its output then lands in that directory's out/.
 DECK_DIR="$(cd "${DECK_DIR:-${PROJECT_ROOT}/data/deck}" && pwd)"
 DECK_NAME="${DECK_NAME:-deck}"
@@ -15,6 +17,7 @@ case "$(uname -s)" in
         PROJECT_ROOT="$(cygpath -m "$PROJECT_ROOT")"
         PORTFOLIO_DIR="$(cygpath -m "$PORTFOLIO_DIR")"
         DECK_DIR="$(cygpath -m "$DECK_DIR")"
+        CV_DIR="$(cygpath -m "$CV_DIR")"
         export MSYS_NO_PATHCONV=1
         ;;
 esac
@@ -45,6 +48,7 @@ usage() {
     printf '             CV_PROFILE=<data/cv/profiles/*>   (cv target only, default: default)\n' >&2
     printf '             CV_JOB_SUFFIX=<tag>               (cv target only, default: the language)\n' >&2
     printf '             CV_JOB=<output basename>          (cv target only, overrides both)\n' >&2
+    printf '             CV_DIR=<directory>                (cv and letter, default: data/cv)\n' >&2
     printf '             PORTFOLIO_DIR=<directory>         (portfolio only, default: data/portfolio)\n' >&2
     printf '             PORTFOLIO_DOC=<basename>          (portfolio only, default: portfolio)\n' >&2
     printf '             DECK_DIR=<directory>              (deck only, default: data/deck)\n' >&2
@@ -126,19 +130,23 @@ case "$TARGET" in
                 ;;
         esac
         # The job name is the published filename, so the CV is a build output, not a committed binary.
-        if [ ! -f "${PROJECT_ROOT}/data/cv/profiles/${CV_PROFILE}.tex" ]; then
-            printf 'Unknown CV_PROFILE "%s": data/cv/profiles/%s.tex does not exist\n' \
-                "$CV_PROFILE" "$CV_PROFILE" >&2
+        if [ ! -f "${CV_DIR}/profiles/${CV_PROFILE}.tex" ]; then
+            printf 'Unknown CV_PROFILE "%s": %s/profiles/%s.tex does not exist\n' \
+                "$CV_PROFILE" "$CV_DIR" "$CV_PROFILE" >&2
             exit 2
         fi
         CV_PREFIX="CV"
         if [ "$TARGET" = "letter" ]; then
-            if [ ! -f "${PROJECT_ROOT}/data/cv/letters/${CV_PROFILE}.tex" ]; then
-                printf 'No cover letter for CV_PROFILE "%s": data/cv/letters/%s.tex does not exist\n' \
-                    "$CV_PROFILE" "$CV_PROFILE" >&2
+            if [ ! -f "${CV_DIR}/letters/${CV_PROFILE}.tex" ]; then
+                printf 'No cover letter for CV_PROFILE "%s": %s/letters/%s.tex does not exist\n' \
+                    "$CV_PROFILE" "$CV_DIR" "$CV_PROFILE" >&2
                 exit 2
             fi
             CV_PREFIX="Cover_Letter"
+        fi
+        if [ "$CV_DIR" != "${PROJECT_ROOT}/data/cv" ]; then
+            mkdir -p "${CV_DIR}/out"
+            MOUNTS+=(-v "${CV_DIR}:/data/cv" -v "${CV_DIR}/out:/data/out")
         fi
         # The tag is set with the profile (see the Makefile), never derived from its slug.
         CV_NAME="$(identity_value first_name)_$(identity_value last_name)"
