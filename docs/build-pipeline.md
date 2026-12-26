@@ -160,8 +160,7 @@ CV_LANG=german ./scripts/build_in_container.sh cv
 make cv-all   # both published variants
 ```
 
-`CV_DIR` names a CV folder outside this repository, for `cv` and `letter`. Its `out/` receives the PDFs, so nothing of a
-private CV lands here.
+`CV_DIR` names a CV folder outside this repository. Both targets read it. The PDFs land in its `out/`.
 
 ## Portfolio
 
