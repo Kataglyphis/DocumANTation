@@ -17,6 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from md2pdfLib.presentation.tone_table import Tone, palette, tones_of  # noqa: E402
+from style.consumer_themes import render_dart_brand, render_flet_theme  # noqa: E402
 
 BRAND_JSON = REPO_ROOT / "style" / "brand.json"
 # A copy: as a submodule its repository would bring the hub, which brings this one.
@@ -31,6 +32,9 @@ TOKENS_TARGETS = [
     # The build container mounts only md2pdfLib/ and data/, so the pptx builder needs a copy.
     REPO_ROOT / "md2pdfLib" / "style" / "brand.tokens.json",
 ]
+CONSUMER_ROOT = REPO_ROOT / "style" / "consumers"
+ANTHOLOGY_BRAND_DART = CONSUMER_ROOT / "anthology" / "kataglyphis_brand.dart"
+ORCHESTRANT_THEME_JSON = CONSUMER_ROOT / "orchestrant" / "kataglyphis-theme.json"
 
 STY_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-colors.tex"
 FONTS_PATH = REPO_ROOT / "md2pdfLib" / "style" / "brand-fonts.tex"
@@ -563,6 +567,8 @@ def apply_css_block(text: str, block: str) -> str:
 
 def desired_outputs() -> dict[Path, str]:
     brand = load_brand()
+    tokens = render_tokens_json(brand)
+    token_payload = json.loads(tokens)
     outputs: dict[Path, str] = {
         STY_PATH: render_latex(brand),
         FONTS_PATH: render_latex_fonts(brand),
@@ -574,8 +580,9 @@ def desired_outputs() -> dict[Path, str]:
         DARTDOC_CSS: render_api_docs_css(brand, "Dartdoc"),
         DARTDOC_CSS_PACKAGED: render_api_docs_css(brand, "Dartdoc"),
         RUSTDOC_CSS: render_api_docs_css(brand, "Rustdoc"),
+        ANTHOLOGY_BRAND_DART: render_dart_brand(token_payload),
+        ORCHESTRANT_THEME_JSON: render_flet_theme(token_payload),
     }
-    tokens = render_tokens_json(brand)
     for target in TOKENS_TARGETS:
         outputs[target] = tokens
     css_block = render_css_block(brand)
