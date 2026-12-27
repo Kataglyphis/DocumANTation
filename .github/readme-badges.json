@@ -1,8 +1,0 @@
-{
- "workflows": {
-  "docs.yml": {"group": "Build"}
- },
- "extra": [
-  {"path": "github-code-scanning/codeql", "label": "CodeQL"}
- ]
-}

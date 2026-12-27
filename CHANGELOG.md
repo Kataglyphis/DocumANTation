@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-27 — The same badges as every repository
+
+- The badges follow the hub's one set: the same names in the same order in every repository, and the rest behind
+  `All workflows`. A badge turns red only for a run on the default branch.
+
 - `data/cv/` is an example with placeholder text now. The real CV, its profiles and letters moved to a private repository,
   and their make targets with them.
 - `CV_DIR` builds a CV and its letters from a folder outside this repository, as `PORTFOLIO_DIR` does for a portfolio.
