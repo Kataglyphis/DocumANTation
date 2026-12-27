@@ -9,3 +9,7 @@ agents-drift = true
 [docs]
 build_list = "docs/index.rst"
 source = "docs"
+
+[parity]
+manifest = "docs/parity.toml"
+matrix = "docs/rendering-evidence.md"

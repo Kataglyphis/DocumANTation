@@ -1,0 +1,28 @@
+# Only the four scoped real-builder evidence cells are rated.
+schema_version = 1
+
+[[target]]
+id = "deck-pptx"
+name = "Deck builder → PPTX"
+accelerator = "Pandoc + finalize (software)"
+
+[[target]]
+id = "sphinx-html"
+name = "Sphinx builder → HTML"
+accelerator = "Sphinx -W (software)"
+
+[[feature]]
+id = "B1"
+title = "Real builder emits and inspects final artifact"
+
+[[feature]]
+id = "B2"
+title = "Emitted artifact navigation and structure"
+
+[cells.deck-pptx]
+B1 = { test = "tests/test_deck_package.py::test_a_built_deck_holds_no_part_that_nothing_names" }
+B2 = { test = "tests/test_deck_package.py::test_a_deck_with_a_section_keeps_its_contents_slide" }
+
+[cells.sphinx-html]
+B1 = { test = "tests/test_pages.py::test_the_start_page_opens_with_name_tagline_and_first_steps" }
+B2 = { test = "tests/test_pages.py::test_a_quick_start_on_the_page_is_the_first_step_without_a_guide" }
