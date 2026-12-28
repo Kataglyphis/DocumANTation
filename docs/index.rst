@@ -32,6 +32,12 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
 
       The stages of each target, the strict checks, and adding a document type.
 
+   .. grid-item-card:: Rendering evidence
+      :link: rendering-evidence
+      :link-type: doc
+
+      The scoped B1/B2 real-builder evidence and its limits.
+
    .. grid-item-card:: Deck components
       :link: deck-components
       :link-type: doc
@@ -75,6 +81,7 @@ One brand, one toolchain: Markdown becomes a book, slides, a PowerPoint deck, a 
    getting-started
    overview
    build-pipeline
+   rendering-evidence
    deck-components
    deck-figures
    films

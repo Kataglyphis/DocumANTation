@@ -140,6 +140,7 @@ and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-them
 | [docs/getting-started.md](docs/getting-started.md) | Clone, build the image, build each document, live rebuilds |
 | [docs/overview.md](docs/overview.md) | The document types, the layout and the entry points |
 | [docs/build-pipeline.md](docs/build-pipeline.md) | Each target's stages, the pptx package, strict checks, a new document type |
+| [docs/rendering-evidence.md](docs/rendering-evidence.md) | Scoped B1/B2 builder evidence; regenerate with `python3 ../ANTfrastructure/linux/scripts/parity_manifest.py --root . --write` |
 | [docs/deck-components.md](docs/deck-components.md) | The `deck` target: its Markdown, slide tones, and how to add a component |
 | [docs/deck-figures.md](docs/deck-figures.md) | The figures of a deck: what each one is for and its Markdown |
 | [docs/films.md](docs/films.md) | Slides, cut-out pictures, films and sound from start to end, and the `md2pdfLib/film/` package |

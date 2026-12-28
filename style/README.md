@@ -1,10 +1,10 @@
 # Kataglyphis brand style
 
-The style is called kataglyphis-theme. Slides, documents, docs sites and web apps share it.
+The style is called kataglyphis-theme. Slides, documents, docs sites, web apps,
+Dart and Flet share it.
 
-`brand.json` is the **single source of truth** for every colour and font of the CV, the book, the
-beamer slides, the PowerPoint deck, the docs sites and the web apps. Nothing else defines a brand
-value; everything below is generated from it.
+`brand.json` is the **single source of truth** for every colour and font in every output. Nothing
+else defines a brand value; everything below is generated from it.
 
 Every colour and role declared here has a reader. A test fails when one is added that nothing
 reads, so `brand.json` cannot fill up with values that only look central.
@@ -83,6 +83,8 @@ deck shows none.
 | `style/brand.tokens.json` | Anything: `brand.json` with aliases resolved |
 | `sphinx-kataglyphis-theme/sphinx_kataglyphis/brand.tokens.json` | Same, shipped inside the pip package |
 | `md2pdfLib/style/brand.tokens.json` | Same, reachable from the build container (it mounts only `md2pdfLib/` and `data/`) |
+| `style/consumers/anthology/kataglyphis_brand.dart` | ANThology: drop-in `KataglyphisColors` roles for both brightnesses and square corners |
+| `style/consumers/orchestrant/kataglyphis-theme.json` | OrchestrANT Flet: drop-in light and dark `ColorScheme` slots |
 
 ## Reusing the brand in another project
 
@@ -209,6 +211,24 @@ book's code colours too:
   "fonts":       { "main": "Roboto", ... }
 }
 ```
+
+### Dart and Flet artifacts
+
+`style/consumer_themes.py` renders both from the resolved payload emitted as `brand.tokens.json`.
+The generator writes only these DocumANTation copies, and the existing `--write` and `--check` modes
+cover them. Never edit or hand-copy a generated file:
+
+- ANThology declares `brand-dart` at `lib/Theme/kataglyphis_brand.dart`.
+- OrchestrANT declares `brand-flet-json` at `orchestrant/pipeline/ui/kataglyphis-theme.json`.
+
+ANTfrastructure republishes both artifacts under those IDs. Consumers declare them in
+`.antfrastructure-shared.manifest` and refresh them with `sync-shared-config.sh --write`; the
+[shared-asset contract](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/shared/config/README.md#dart-and-flet-brand-artifacts)
+owns the two-stage copy and its checks.
+
+Flet inverse roles use the opposite brightness. Primary and tertiary containers mix 14% of the accent
+or link over the current page, rounded to the nearest channel. Keep their derived literals out of
+`brand.json`.
 
 ## Deliberately not brand-wide
 
