@@ -94,7 +94,7 @@ Install the released wheel, pinned with its hash (uv: `sphinx-kataglyphis-theme 
 under `[tool.uv.sources]`):
 
 ```bash
-pip install https://github.com/Kataglyphis/DocumANTation/releases/download/v0.2.0/sphinx_kataglyphis_theme-0.2.0-py3-none-any.whl
+pip install https://github.com/Kataglyphis/DocumANTation/releases/download/v0.3.0/sphinx_kataglyphis_theme-0.3.0-py3-none-any.whl
 ```
 
 A shell script asks the installed package for a sheet instead of knowing its layout:

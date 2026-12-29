@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 ### 2026-12-29 — A release is built once
 
 - `release.yml` with `candidate=true` builds a release on `develop` and keeps its files. `main` then publishes them for
