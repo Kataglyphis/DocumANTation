@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-29 — `main` repeats no check
+
+- `linux-x64.yml` and `docs.yml` no longer run on a push to `main`, which only takes a commit that `develop` has checked.
+
 ## 0.3.0
 
 ### 2026-12-29 — A release is built once

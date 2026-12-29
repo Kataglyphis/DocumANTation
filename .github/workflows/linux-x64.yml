@@ -3,8 +3,9 @@ name: Linux x64 · build + test
 # No LaTeX here (the texlive image is ~8.5 GB): build locally with STRICT_WARNINGS=1 ./scripts/build_in_container.sh.
 
 on:
+  # Not on main: it only takes a commit that develop has checked, and without a candidate release.yml runs the lane itself.
   push:
-    branches: [main, develop]
+    branches: [develop]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:

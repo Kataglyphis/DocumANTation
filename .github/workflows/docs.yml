@@ -1,8 +1,9 @@
 name: Docs · publish
 
 on:
+  # Pages shows develop, and main only takes a commit that develop has built.
   push:
-    branches: [main, develop]
+    branches: [develop]
   workflow_dispatch:
 
 permissions:

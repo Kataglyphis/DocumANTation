@@ -6,14 +6,15 @@ build the documents locally before a release
 
 ## Workflows
 
-Every pull request into `main` or `develop`, and every push to them, runs the checks below; a
+Every pull request into `main` or `develop`, and every push to them, runs the checks below. `linux-x64.yml` and
+`docs.yml` skip the push to `main`: it takes a commit that `develop` has already checked. A
 feature branch is graded by its pull request. A newer run cancels an older one on any ref but
 `develop`. The repository has no nightly lane: `linux-x64.yml` is its only build, and it is short.
 
 | Workflow | Runs |
 | --- | --- |
 | `linux-x64.yml` | `scripts/ci-checks.sh` in the family image, on its Python X.Y and X.Yt: brand drift, Ruff, ty, ShellCheck and the tests. X.Yt leaves out the speaker's cut-out, as OpenCV has no wheel for it |
-| `docs.yml` | This site with `sphinx-build -W` on pushes to `main` and `develop`; GitHub Pages deploys `develop` |
+| `docs.yml` | This site with `sphinx-build -W` on pushes to `develop`, which GitHub Pages then shows |
 | `release.yml` | By hand on `develop`: a release candidate. Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
 | `lint-gates.yml` | The hub's lint gates, with the flags in `quality-report.toml` |
 | `python-static.yml` | The hub's strict Ruff and ty lane |
