@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-29 — A release is built once
+
+- `release.yml` with `candidate=true` builds a release on `develop` and keeps its files. `main` then publishes them for
+  exactly that commit ([how](docs/ci.md#releasing-the-theme)).
+
 ### 2026-12-27 — The same badges as every repository
 
 - The badges follow the hub's one set: the same names in the same order in every repository, and the rest behind

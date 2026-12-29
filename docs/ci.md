@@ -14,7 +14,7 @@ feature branch is graded by its pull request. A newer run cancels an older one o
 | --- | --- |
 | `linux-x64.yml` | `scripts/ci-checks.sh` in the family image, on its Python X.Y and X.Yt: brand drift, Ruff, ty, ShellCheck and the tests. X.Yt leaves out the speaker's cut-out, as OpenCV has no wheel for it |
 | `docs.yml` | This site with `sphinx-build -W` on pushes to `main` and `develop`; GitHub Pages deploys `develop` |
-| `release.yml` | Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
+| `release.yml` | By hand on `develop`: a release candidate. Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
 | `lint-gates.yml` | The hub's lint gates, with the flags in `quality-report.toml` |
 | `python-static.yml` | The hub's strict Ruff and ty lane |
 | `python-refactor.yml` | The hub's refactor preview |
@@ -29,12 +29,14 @@ building it on every push cost more than it caught.
 
 ## Releasing the theme
 
-Every push to `main` is a release. `release.yml` runs the Linux lane, then
-`scripts/build-theme-dist.sh` in the family image. The hub's `release-publish.yml` then publishes
-`v<version>` with the wheel and the sdist.
+Every push to `main` is a release. It publishes `v<version>` with the wheel and the sdist that a candidate run of the
+same commit built on `develop`
+([how](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/release-build-once.md)). Without a candidate,
+`release.yml` runs the Linux lane and `scripts/build-theme-dist.sh` in the family image first.
 
 1. Raise `sphinx-kataglyphis-theme/VERSION.txt`.
 2. Add a `## <version>` section to `CHANGELOG.md`.
-3. The owner moves `main`.
+3. Build the candidate: `gh workflow run release.yml --ref develop -f candidate=true`.
+4. The owner moves `main` to that commit.
 
 Prove a change to the release with a dry run: `gh workflow run release.yml --ref develop -f dry-run=true`.

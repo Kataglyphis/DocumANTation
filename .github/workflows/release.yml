@@ -1,14 +1,18 @@
-# Every push to main is a release: the lane once more on that commit, then v<version> with the theme's wheel and sdist (https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/branch-and-release-strategy.md).
+# Every push to main is a release: the lane on that commit, unless develop finished a candidate of it, then v<version> with the theme's wheel and sdist (https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/branch-and-release-strategy.md).
 name: Release · theme wheel, then v<version>
 
 on:
   push:
     branches: [main]
-  # On main: the release again, when the pushed run can no longer be rerun. Elsewhere: a dry run.
+  # On main: the release again, when the pushed run can no longer be rerun. Elsewhere: a dry run, or on develop a candidate.
   workflow_dispatch:
     inputs:
       dry-run:
         description: Run the lane and collect the release files on this branch, but tag and publish nothing
+        type: boolean
+        default: false
+      candidate:
+        description: On develop, finish the release and keep its files; main then publishes them without building again
         type: boolean
         default: false
 
@@ -20,9 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A minute, so a merge without a new version stops before the lane; elsewhere only a dry run runs.
+  # A minute, so a merge without a new version stops before the lane; elsewhere only a dry run or a candidate runs.
   version:
-    if: github.ref == 'refs/heads/main' || inputs.dry-run
+    if: github.ref == 'refs/heads/main' || inputs.dry-run || inputs.candidate
     # The grant covers the publish job of the same file; the check job itself takes contents: read.
     permissions:
       contents: write
@@ -32,15 +36,31 @@ jobs:
       name: DocumANTation
       version-file: sphinx-kataglyphis-theme/VERSION.txt
       dry-run: ${{ inputs.dry-run == true }}
+      candidate: ${{ inputs.candidate == true }}
+
+  # On main, publishes a finished candidate of this commit; run then names it, and nothing below builds.
+  finished:
+    needs: version
+    permissions:
+      contents: write
+      actions: read
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/release-finished.yml@develop
+    with:
+      name: DocumANTation
+      version-file: sphinx-kataglyphis-theme/VERSION.txt
+      # Else a dry run on main would publish the candidate.
+      dry-run: ${{ inputs.dry-run == true }}
 
   linux-x64:
-    needs: version
+    needs: finished
+    if: needs.finished.outputs.run == ''
     permissions:
       contents: read
     uses: ./.github/workflows/linux-x64.yml
 
   package:
-    needs: version
+    needs: finished
+    if: needs.finished.outputs.run == ''
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -77,6 +97,7 @@ jobs:
       name: DocumANTation
       version-file: sphinx-kataglyphis-theme/VERSION.txt
       dry-run: ${{ inputs.dry-run == true }}
+      candidate: ${{ inputs.candidate == true }}
       artifacts: theme-dist
       collect: |
         --include *.whl
