@@ -21,3 +21,8 @@ jobs:
     with:
       submodules: 'true'
       hub-checkout: true
+      # Each took a runner of its own for a check of seconds (hub one-lint-job.md).
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      submodule-pins: true

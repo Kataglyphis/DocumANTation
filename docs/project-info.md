@@ -82,8 +82,7 @@ Renovate and reads a GitHub CLI login or `GITHUB_COM_TOKEN` for GitHub dependenc
 The shared driver updates the direct `awesome-beamer` and `smile` submodules to the latest commit
 on each remote default branch during `--apply`. It initializes missing checkouts first. The report
 and dry run show the target commits without cloning the submodules.
-The read-only `renovate-entrypoint.yml` workflow checks the wrapper and shared preset on pushes
-and pull requests.
+The lint job checks the wrapper and shared preset on pushes and pull requests.
 See [ANTfrastructure's dependency update guide](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/dependency-updates.md)
 for the driver's exit codes and lockfile rules.
 
