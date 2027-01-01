@@ -16,13 +16,10 @@ feature branch is graded by its pull request. A newer run cancels an older one o
 | `linux-x64.yml` | `scripts/ci-checks.sh` in the family image, on its Python X.Y and X.Yt: brand drift, Ruff, ty, ShellCheck and the tests. X.Yt leaves out the speaker's cut-out, as OpenCV has no wheel for it |
 | `docs.yml` | This site with `sphinx-build -W` on pushes to `develop`, which GitHub Pages then shows |
 | `release.yml` | By hand on `develop`: a release candidate. Every push to `main`: the theme's wheel and sdist, published as `v<version>` |
-| `lint-gates.yml` | The hub's lint gates, with the flags in `quality-report.toml` |
-| `python-static.yml` | The hub's strict Ruff and ty lane |
+| `lint-gates.yml` | The hub's lint gates, with the flags in `quality-report.toml`. [The same job](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/one-lint-job.md) runs Ruff and ty, the lockfile audit, the Renovate check and the pin suite over `awesome-beamer` and `smile` |
 | `python-refactor.yml` | The hub's refactor preview |
 | `code-quality-report.yml` | The hub's code quality measurements |
-| `security-audit.yml` | The hub's lockfile audit, on pushes and weekly |
-| `submodule-pins.yml` | The hub's pin suite over `awesome-beamer` and `smile` |
-| `renovate-entrypoint.yml` | Checks the Renovate wrapper and the shared preset |
+| `security-audit.yml` | The hub's lockfile audit with every finding, weekly |
 | `codeql.yml` | The hub's CodeQL scan, weekly and on every push to `main` |
 
 No workflow builds the `Dockerfile` or a document. The `texlive-full` image is about 8.5 GB, and
@@ -36,7 +33,8 @@ same commit built on `develop`
 `release.yml` runs the Linux lane and `scripts/build-theme-dist.sh` in the family image first.
 
 1. Raise `sphinx-kataglyphis-theme/VERSION.txt`.
-2. Add a `## <version>` section to `CHANGELOG.md`.
+2. Join the entries of `changelog.d/` into a `## <version>` section of `CHANGELOG.md`
+   ([how](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/changelog-entries.md#join-them)).
 3. Build the candidate: `gh workflow run release.yml --ref develop -f candidate=true`.
 4. The owner moves `main` to that commit.
 

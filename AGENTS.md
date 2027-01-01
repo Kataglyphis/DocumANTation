@@ -44,7 +44,9 @@ never a submodule: it vendors this repository, so a link back would be a cycle.
 ## 3. Critical invariant: submodule pins
 
 - `md2pdfLib/third_party/awesome-beamer` and `md2pdfLib/third_party/smile` are recorded gitlinks.
-  `git submodule update --init --recursive` restores them; `submodule-pins.yml` checks them.
+  `git submodule update --init --recursive` restores them; `lint-gates.yml` checks them.
+- A change adds a file to `changelog.d/` and leaves `CHANGELOG.md` alone
+  ([how](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/changelog-entries.md)).
 - Pandoc, uv and Python in the `Dockerfile` are synced from the hub's `versions.env`. Bump them
   there, never here ([how](docs/project-info.md#external-dependencies)).
 - The hub vendors this repository and pins it. A theme change reaches a family site only after the
@@ -129,8 +131,7 @@ Python has none. The Pandoc filter tests skip without `pandoc`; run them in the 
 by hand: [getting-started.md § Running the container manually](docs/getting-started.md#running-the-container-manually).
 
 Workflows, each described in [docs/ci.md](docs/ci.md): `linux-x64.yml`, `docs.yml`, `release.yml`,
-`lint-gates.yml`, `python-static.yml`, `python-refactor.yml`, `code-quality-report.yml`,
-`security-audit.yml`, `submodule-pins.yml`, `renovate-entrypoint.yml`, `codeql.yml`. Only the owner moves `main`,
+`lint-gates.yml`, `python-refactor.yml`, `code-quality-report.yml`, `security-audit.yml`, `codeql.yml`. Only the owner moves `main`,
 and every push to `main` is a theme release ([how](docs/ci.md#releasing-the-theme)).
 
 ## 6. Docs owned by this repo
