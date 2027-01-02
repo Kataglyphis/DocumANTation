@@ -71,6 +71,7 @@ Everything lands in `data/out/`. Every target, live rebuilds and the docs site:
 | Tooling, pinned versions, dependency updates | [docs/project-info.md](docs/project-info.md) |
 | The brand and the files generated from it | [style/README.md](style/README.md) |
 | The example CV and letter | [data/cv/README.md](data/cv/README.md) |
+| What it does with your data | [PRIVACY.md](PRIVACY.md) |
 | Known work and changes | [BACKLOG.md](BACKLOG.md), [CHANGELOG.md](CHANGELOG.md) |
 | Reporting a vulnerability | [SECURITY.md](SECURITY.md) |
 | Rules and commands for agents and contributors | [AGENTS.md](AGENTS.md) |
