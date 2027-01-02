@@ -32,7 +32,8 @@ overrides stylesheet.
 Every page carries a bar above the book theme's header. It links the family overview on the hub's
 site and opens a menu of every family site, with the current one marked. The live demos stand at its
 right end; a narrow screen finds them in the menu. Every footer gets one line that links the hub's
-shared pages: contributing, licence and contact.
+shared pages, contributing, licence and contact, and the privacy policy of all sites. An entry of `shared` has a `page`
+on the hub's site or a whole `url`.
 
 - The sites, their logos and the shared pages come from
   [`family.json`](../sphinx-kataglyphis-theme/sphinx_kataglyphis/family.json), the only list of them.

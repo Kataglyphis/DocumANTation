@@ -63,7 +63,10 @@ def menu(repository_url: str, project: str, override: str = "") -> dict:
         "name": data["name"],
         "logo": data["logo"],
         "overview": home["url"] + data["overview"],
-        "shared": [{"title": s["title"], "url": home["url"] + s["page"]} for s in data["shared"]],
+        "shared": [
+            {"title": s["title"], "url": s.get("url") or home["url"] + s["page"]}
+            for s in data["shared"]
+        ],
         "sites": sites,
         "current": here,
     }
