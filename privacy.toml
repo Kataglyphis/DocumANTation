@@ -1,0 +1,25 @@
+# The facts behind PRIVACY.md and PRIVACY.de.md: https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/privacy-facts.md
+name = "DocumANTation"
+changed = 2027-01-02
+scope = { en = "For the document tools and the theme of the documentation sites.", de = "Für die Dokumentwerkzeuge und das Aussehen der Dokumentationsseiten." }
+summary = { en = "The tools turn your texts into documents on your own device, and send nothing.", de = "Die Werkzeuge machen aus deinen Texten Dokumente, auf deinem eigenen Gerät, und senden nichts." }
+deleting = { en = "Delete the documents that you had it write.", de = "Lösche die Dokumente, die du hast schreiben lassen." }
+
+[[section]]
+title = { en = "What it works with", de = "Womit es arbeitet" }
+
+[[section.row]]
+data = { en = "Your texts and pictures", de = "Deine Texte und Bilder" }
+what = { en = "Read from the folder you name. The documents are written beside them or where you say.", de = "Werden aus dem Ordner gelesen, den du angibst. Die Dokumente landen daneben oder dort, wo du willst." }
+
+[[section.row]]
+data = { en = "Light or dark on a site with this theme", de = "Hell oder dunkel auf einer Seite mit diesem Aussehen" }
+what = { en = "Your browser remembers it. It is not sent.", de = "Dein Browser merkt es sich. Es wird nicht gesendet." }
+
+[[quiet]]
+files = ["sphinx-kataglyphis-theme/sphinx_kataglyphis/family.json", "style/profile.json"]
+why = "links to the sites, repositories and profiles of the family; nothing opens them on its own"
+
+[[quiet]]
+hosts = ["github.com", "raw.githubusercontent.com"]
+why = "the link to the repository, and where a person updating the tools copies the profile from"
