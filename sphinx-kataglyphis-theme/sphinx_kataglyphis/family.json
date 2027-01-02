@@ -6,7 +6,8 @@
   "shared": [
     {"title": "contributing", "page": "repository-family.html#contributing"},
     {"title": "licence", "page": "repository-family.html#licence"},
-    {"title": "contact", "page": "repository-family.html#contact"}
+    {"title": "contact", "page": "repository-family.html#contact"},
+    {"title": "privacy", "url": "https://jonasheinle.de/#/privacyPolicy"}
   ],
   "sites": [
     {

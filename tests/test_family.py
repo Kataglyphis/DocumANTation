@@ -59,8 +59,14 @@ def test_every_site_is_complete_and_unique():
 def test_the_home_site_and_its_shared_pages():
     data = family()
     assert data["home"] in {s["name"] for s in data["sites"]}
-    for page in (data["overview"], *(s["page"] for s in data["shared"])):
+    for page in (data["overview"], *(s["page"] for s in data["shared"] if "page" in s)):
         assert re.fullmatch(r"[a-z0-9-]+\.html(#[a-z0-9-]+)?", page), page
+
+
+def test_every_site_links_the_privacy_policy():
+    """One policy covers every site, so its address is whole and not a page of the hub's site."""
+    links = {s["title"]: s["url"] for s in menu("", "")["shared"]}
+    assert links["privacy"] == "https://jonasheinle.de/#/privacyPolicy"
 
 
 @pytest.mark.parametrize(
@@ -103,7 +109,8 @@ def test_every_page_gets_the_menu_and_the_footer_line(build_site):
             if site["name"] != "OrchestrANT":
                 assert f'href="{site["url"]}"' in html, (page, site["name"])
         for link in data["shared"]:
-            assert f'href="{home}{link["page"]}"' in html, (page, link)
+            address = link.get("url") or home + link["page"]
+            assert f'href="{address}"' in html, (page, link)
         # A demo is one click away: in the bar itself, and in the panel for a narrow screen.
         for demo in (s["demo"] for s in menu("", "")["sites"] if "demo" in s):
             assert html.count(f'href="{demo["url"]}"') == 2, (page, demo)
