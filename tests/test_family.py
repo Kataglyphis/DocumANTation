@@ -66,7 +66,7 @@ def test_the_home_site_and_its_shared_pages():
 def test_every_site_links_the_privacy_policy():
     """One policy covers every site, so its address is whole and not a page of the hub's site."""
     links = {s["title"]: s["url"] for s in menu("", "")["shared"]}
-    assert links["privacy"] == "https://jonasheinle.de/#/privacyPolicy"
+    assert links["privacy"] == f"{brand()['identity']['url']}/#/privacyPolicy"
 
 
 @pytest.mark.parametrize(
